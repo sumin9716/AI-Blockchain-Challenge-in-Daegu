@@ -59,7 +59,7 @@ def test_registry_trust_and_one_way_revocation(env):
 def test_grant_pay_settle_happy_path(env):
     chain, shop, kid = env
     v = chain.voucher.functions
-    chain.transact("지급", v.grant(kid.address, 50_000, ISSUER, 42, NULL1), "operator")
+    chain.transact("지급", v.grant(kid.address, 50_000, ISSUER, 42, NULL1, THUMB), "operator")
     assert v.balanceOf(kid.address).call() == 50_000
 
     res, _ = pay(chain, kid, shop, 8_500)
@@ -77,12 +77,12 @@ def test_grant_pay_settle_happy_path(env):
 def test_contract_refuses_grant_for_revoked_credential(env):
     chain, _, kid = env
     chain.transact("폐기", chain.registry.functions.revoke(ISSUER, 42), "issuer")
-    expect("CredentialRevoked", lambda: chain.transact("지급", chain.voucher.functions.grant(kid.address, 1, ISSUER, 42, NULL1), "operator"))
+    expect("CredentialRevoked", lambda: chain.transact("지급", chain.voucher.functions.grant(kid.address, 1, ISSUER, 42, NULL1, THUMB), "operator"))
 
 
 def test_revocation_blocks_spending_immediately(env):
     chain, shop, kid = env
-    chain.transact("지급", chain.voucher.functions.grant(kid.address, 50_000, ISSUER, 42, NULL1), "operator")
+    chain.transact("지급", chain.voucher.functions.grant(kid.address, 50_000, ISSUER, 42, NULL1, THUMB), "operator")
     pay(chain, kid, shop, 5_000)
     chain.transact("폐기", chain.registry.functions.revoke(ISSUER, 42), "issuer")
     expect("CredentialRevoked", lambda: pay(chain, kid, shop, 5_000))
@@ -91,7 +91,7 @@ def test_revocation_blocks_spending_immediately(env):
 def test_payment_restrictions(env):
     chain, shop, kid = env
     v = chain.voucher.functions
-    chain.transact("지급", v.grant(kid.address, 10_000, ISSUER, 42, NULL1), "operator")
+    chain.transact("지급", v.grant(kid.address, 10_000, ISSUER, 42, NULL1, THUMB), "operator")
 
     expect("MerchantNotAllowed", lambda: pay(chain, kid, merchant_address("PC-BANG"), 1_000))
     expect("ExceedsPerPaymentLimit", lambda: pay(chain, kid, shop, 9_001))
@@ -106,7 +106,7 @@ def test_payment_restrictions(env):
 def test_nobody_else_can_spend_or_replay(env):
     chain, shop, kid = env
     v = chain.voucher.functions
-    chain.transact("지급", v.grant(kid.address, 10_000, ISSUER, 42, NULL1), "operator")
+    chain.transact("지급", v.grant(kid.address, 10_000, ISSUER, 42, NULL1, THUMB), "operator")
 
     thief = Account.create()
     expect("BadSignature", lambda: pay(chain, kid, shop, 1_000, signer=thief))
@@ -127,39 +127,39 @@ def test_batch_whitelist_from_public_data(env):
     assert v.merchants(addrs[59]).call()[0] is True
     expect("LengthMismatch", lambda: chain.transact("불일치", v.setMerchants(addrs[:2], [MEAL], [MEAL, MEAL], True), "operator"))
 
-    chain.transact("지급", v.grant(kid.address, 5_000, ISSUER, 42, NULL1), "operator")
+    chain.transact("지급", v.grant(kid.address, 5_000, ISSUER, 42, NULL1, THUMB), "operator")
     pay(chain, kid, addrs[30], 5_000)
 
 
 def test_only_operator_manages_program(env):
     chain, shop, kid = env
     v = chain.voucher.functions
-    expect("NotOperator", lambda: chain.transact("지급", v.grant(kid.address, 1, ISSUER, 1, NULL1), "governor"))
+    expect("NotOperator", lambda: chain.transact("지급", v.grant(kid.address, 1, ISSUER, 1, NULL1, THUMB), "governor"))
     expect("NotOperator", lambda: chain.transact("가맹점", v.setMerchant(shop, b"\0" * 32, MEAL, True), "issuer"))
 
 
 def test_same_household_cannot_receive_twice(env):
     chain, _, kid = env
     v = chain.voucher.functions
-    chain.transact("지급", v.grant(kid.address, 50_000, ISSUER, 42, NULL1), "operator")
+    chain.transact("지급", v.grant(kid.address, 50_000, ISSUER, 42, NULL1, THUMB), "operator")
     # 재발급된 새 증명(상태 인덱스 43)이어도 가명 번호가 같으면 거부
-    expect("AlreadyGranted", lambda: chain.transact("재지급", v.grant(kid.address, 50_000, ISSUER, 43, NULL1), "operator"))
+    expect("AlreadyGranted", lambda: chain.transact("재지급", v.grant(kid.address, 50_000, ISSUER, 43, NULL1, THUMB), "operator"))
     other = Account.create()
-    expect("AlreadyGranted", lambda: chain.transact("새 지갑으로 재지급", v.grant(other.address, 50_000, ISSUER, 43, NULL1), "operator"))
+    expect("AlreadyGranted", lambda: chain.transact("새 지갑으로 재지급", v.grant(other.address, 50_000, ISSUER, 43, NULL1, THUMB), "operator"))
     assert v.balanceOf(kid.address).call() == 50_000 and v.totalSupply().call() == 50_000
-    chain.transact("다른 가구", v.grant(other.address, 50_000, ISSUER, 44, NULL2), "operator")
+    chain.transact("다른 가구", v.grant(other.address, 50_000, ISSUER, 44, NULL2, THUMB), "operator")
 
 
 def test_rebind_after_reissue_keeps_balance_without_new_money(env):
     chain, shop, kid = env
     r, v = chain.registry.functions, chain.voucher.functions
-    chain.transact("지급", v.grant(kid.address, 50_000, ISSUER, 42, NULL1), "operator")
+    chain.transact("지급", v.grant(kid.address, 50_000, ISSUER, 42, NULL1, THUMB), "operator")
     pay(chain, kid, shop, 5_000)
 
     chain.transact("구 증명 폐기", r.revoke(ISSUER, 42), "issuer")
     expect("CredentialRevoked", lambda: pay(chain, kid, shop, 1_000))
 
-    res = chain.transact("재발급 연결", v.rebind(NULL1, kid.address, 43), "operator")
+    res = chain.transact("재발급 연결", v.rebind(NULL1, kid.address, 43, THUMB), "operator")
     assert [e["event"] for e in res.events] == ["Rebound"]
     assert v.totalSupply().call() == 45_000  # 새로 발행된 돈 없음
     pay(chain, kid, shop, 5_000)
@@ -169,11 +169,11 @@ def test_rebind_after_reissue_keeps_balance_without_new_money(env):
 def test_rebind_to_new_wallet_after_phone_loss(env):
     chain, shop, kid = env
     r, v = chain.registry.functions, chain.voucher.functions
-    chain.transact("지급", v.grant(kid.address, 50_000, ISSUER, 42, NULL1), "operator")
+    chain.transact("지급", v.grant(kid.address, 50_000, ISSUER, 42, NULL1, THUMB), "operator")
     chain.transact("구 증명 폐기", r.revoke(ISSUER, 42), "issuer")
 
     new_phone = Account.create()
-    chain.transact("새 지갑으로 연결", v.rebind(NULL1, new_phone.address, 43), "operator")
+    chain.transact("새 지갑으로 연결", v.rebind(NULL1, new_phone.address, 43, THUMB), "operator")
     assert v.balanceOf(kid.address).call() == 0 and v.balanceOf(new_phone.address).call() == 50_000
     assert v.nullifierOwner(NULL1).call() == new_phone.address
     expect("InsufficientBalance", lambda: pay(chain, kid, shop, 1_000))  # 잃어버린 지갑으로는 못 쓴다
@@ -183,14 +183,14 @@ def test_rebind_to_new_wallet_after_phone_loss(env):
 def test_rebind_guards(env):
     chain, _, kid = env
     r, v = chain.registry.functions, chain.voucher.functions
-    expect("UnknownGrant", lambda: chain.transact("없는 지급", v.rebind(NULL1, kid.address, 43), "operator"))
-    chain.transact("지급", v.grant(kid.address, 50_000, ISSUER, 42, NULL1), "operator")
+    expect("UnknownGrant", lambda: chain.transact("없는 지급", v.rebind(NULL1, kid.address, 43, THUMB), "operator"))
+    chain.transact("지급", v.grant(kid.address, 50_000, ISSUER, 42, NULL1, THUMB), "operator")
     chain.transact("폐기", r.revoke(ISSUER, 43), "issuer")
-    expect("CredentialRevoked", lambda: chain.transact("폐기된 새 증명", v.rebind(NULL1, kid.address, 43), "operator"))
+    expect("CredentialRevoked", lambda: chain.transact("폐기된 새 증명", v.rebind(NULL1, kid.address, 43, THUMB), "operator"))
     other = Account.create()
-    chain.transact("다른 가구 지급", v.grant(other.address, 10_000, ISSUER, 50, NULL2), "operator")
-    expect("BeneficiaryInUse", lambda: chain.transact("남의 주소로", v.rebind(NULL1, other.address, 44), "operator"))
-    expect("NotOperator", lambda: chain.transact("권한 없음", v.rebind(NULL1, kid.address, 44), "issuer"))
+    chain.transact("다른 가구 지급", v.grant(other.address, 10_000, ISSUER, 50, NULL2, THUMB), "operator")
+    expect("BeneficiaryInUse", lambda: chain.transact("남의 주소로", v.rebind(NULL1, other.address, 44, THUMB), "operator"))
+    expect("NotOperator", lambda: chain.transact("권한 없음", v.rebind(NULL1, kid.address, 44, THUMB), "issuer"))
 
 
 def test_routine_key_rotation_keeps_old_credentials_but_leak_retires_them(env):
@@ -215,7 +215,7 @@ def test_deactivated_issuer_blocks_trust_grant_and_revocation(env):
     r, v = chain.registry.functions, chain.voucher.functions
     chain.transact("정지", r.setIssuerActive(ISSUER, False), "governor")
     assert not r.isTrustedKey(ISSUER, THUMB).call()
-    expect("IssuerInactive", lambda: chain.transact("지급", v.grant(kid.address, 1, ISSUER, 1, NULL1), "operator"))
+    expect("IssuerInactive", lambda: chain.transact("지급", v.grant(kid.address, 1, ISSUER, 1, NULL1, THUMB), "operator"))
     expect("IssuerInactive", lambda: chain.transact("폐기", r.revoke(ISSUER, 1), "issuer"))
 
 
@@ -227,11 +227,11 @@ def test_program_end_blocks_grant_and_payment():
     shop = merchant_address("SHOP-1")
     chain.transact("가맹점", v.setMerchant(shop, to_bytes32("SHOP-1"), MEAL, True), "operator")
     kid = Account.create()
-    chain.transact("지급", v.grant(kid.address, 10_000, ISSUER, 42, NULL1), "operator")
+    chain.transact("지급", v.grant(kid.address, 10_000, ISSUER, 42, NULL1, THUMB), "operator")
 
     chain.w3.provider.ethereum_tester.time_travel(now + 7200)  # 사업 종료 후로 이동
     chain.w3.provider.ethereum_tester.mine_blocks(1)
-    expect("ProgramEnded", lambda: chain.transact("종료 후 지급", v.grant(Account.create().address, 1, ISSUER, 43, NULL2), "operator"))
+    expect("ProgramEnded", lambda: chain.transact("종료 후 지급", v.grant(Account.create().address, 1, ISSUER, 43, NULL2, THUMB), "operator"))
     expect("ProgramEnded", lambda: pay(chain, kid, shop, 1_000, deadline=now + 99_999))
 
 
@@ -253,3 +253,39 @@ def test_revocation_bitmap_isolates_every_index(env):
         if idx not in picked:
             assert not r.isRevoked(ISSUER, idx).call(), idx
     assert not r.isRevoked(to_bytes32("다른-구청"), picked[0]).call()  # 발급기관끼리 비트맵이 섞이지 않는다
+
+
+def test_retired_key_freezes_spending_until_rebound_with_new_key(env):
+    """유출된 키로 만든 가짜 증명은 발급대장에 없어 개별 폐기할 수 없다 — 키 폐기만으로 잔액 사용이 멈춰야 한다."""
+    chain, shop, kid = env
+    r, v = chain.registry.functions, chain.voucher.functions
+    chain.transact("지급", v.grant(kid.address, 50_000, ISSUER, 42, NULL1, THUMB), "operator")
+    pay(chain, kid, shop, 5_000)
+
+    chain.transact("유출 키 폐기", r.retireKey(ISSUER, THUMB), "issuer")
+    expect("UntrustedIssuerKey", lambda: pay(chain, kid, shop, 1_000))
+    other = Account.create()
+    expect("UntrustedIssuerKey", lambda: chain.transact("유출 키로 지급", v.grant(other.address, 1, ISSUER, 50, NULL2, THUMB), "operator"))
+
+    K2 = b"\x44" * 32
+    expect("UntrustedIssuerKey", lambda: chain.transact("유출 키로 연결", v.rebind(NULL1, kid.address, 43, THUMB), "operator"))
+    chain.transact("새 키 등록", r.rotateKey(ISSUER, K2, False), "issuer")
+    chain.transact("새 키 증명으로 연결", v.rebind(NULL1, kid.address, 43, K2), "operator")
+    pay(chain, kid, shop, 1_000)
+    assert v.totalSupply().call() == 44_000  # 새 돈은 발행되지 않았다
+
+
+def test_routine_rotation_keeps_existing_grants_spendable(env):
+    chain, shop, kid = env
+    r, v = chain.registry.functions, chain.voucher.functions
+    chain.transact("지급", v.grant(kid.address, 10_000, ISSUER, 42, NULL1, THUMB), "operator")
+    chain.transact("정기 교체", r.rotateKey(ISSUER, b"\x55" * 32, False), "issuer")
+    pay(chain, kid, shop, 1_000)
+
+
+def test_deactivated_issuer_freezes_its_grants(env):
+    chain, shop, kid = env
+    r, v = chain.registry.functions, chain.voucher.functions
+    chain.transact("지급", v.grant(kid.address, 10_000, ISSUER, 42, NULL1, THUMB), "operator")
+    chain.transact("발급기관 정지", r.setIssuerActive(ISSUER, False), "governor")
+    expect("UntrustedIssuerKey", lambda: pay(chain, kid, shop, 1_000))

@@ -28,7 +28,7 @@ py -3 -m venv .venv
 
 브라우저에서 **http://127.0.0.1:8700** 을 엽니다. 서버를 켤 때마다 컨트랙트를 새로 배포하고, 대구 서구 아동급식카드 가맹점 259곳을 온체인 화이트리스트에 등록합니다(약 3초).
 
-테스트: `.venv/bin/python -m pytest` (62개 — 표준 구현체 교차 검증 3개는 `pip install -r requirements-dev.txt` 후 함께 돌아갑니다)
+테스트: `.venv/bin/python -m pytest` (66개 — 표준 구현체 교차 검증 3개는 `pip install -r requirements-dev.txt` 후 함께 돌아갑니다)
 
 검증한 환경: macOS에서 Python 3.9 · 3.12 · 3.14 설치·테스트·서버 실행, 한국어 윈도우와 같은 EUC-KR 기본 인코딩에서 전체 테스트. 윈도우 실기기에서는 아직 확인하지 못했습니다.
 

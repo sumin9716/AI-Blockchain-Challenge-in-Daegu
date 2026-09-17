@@ -31,11 +31,11 @@ for seed in range(1, N + 1):
     ev = fraud.evaluate(rep, truth)
     recall_hits += ev["fraud_recommended"]
     recall_total += ev["fraud_total"]
-    for s in ev["false_recommendations"]:
-        false_recs[seed] += 1
+    if ev["false_recommendations"]:
+        false_recs[seed] += len(ev["false_recommendations"])
     for name, level in ev["benign_edge_levels"].items():
         edge_levels[name][level] += 1
-    for s, info in ev["fraud_ranks"].items():
+    for info in ev["fraud_ranks"].values():
         pattern_hits[info["pattern"]][1] += 1
         pattern_hits[info["pattern"]][0] += info["level"] == "정지 권고"
         ranks.append(info["rank"])
@@ -71,7 +71,7 @@ for intensity in (1.0, 0.5, 0.3, 0.2, 0.1):
         ev = fraud.evaluate(rep, truth)
         hits += ev["fraud_recommended"]; total += ev["fraud_total"]; false += len(ev["false_recommendations"])
         feats = {r["shop_id"]: r for r in rep["rows"]}
-        for s, info in ev["fraud_ranks"].items():
+        for info in ev["fraud_ranks"].values():
             by_pat[info["pattern"]][1] += 1
             by_pat[info["pattern"]][0] += info["level"] == "정지 권고"
             if info["level"] in ("정지 권고", "확인 필요"):

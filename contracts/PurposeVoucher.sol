@@ -19,6 +19,7 @@ contract PurposeVoucher {
     struct GrantRef {
         bytes32 issuerId;
         uint256 statusIndex;
+        bytes32 keyThumbprint; // 이 지급의 근거가 된 증명에 서명한 발급기관 키 — 키가 폐기되면 잔액 사용도 멈춘다
         bool exists;
     }
 
@@ -53,6 +54,7 @@ contract PurposeVoucher {
     error AlreadyGranted();
     error UnknownGrant();
     error BeneficiaryInUse();
+    error UntrustedIssuerKey();
     error IssuerInactive();
     error CredentialRevoked();
     error MerchantNotAllowed();
@@ -105,17 +107,23 @@ contract PurposeVoucher {
     /// @notice 검증을 통과한 수급자에게 지원금을 지급한다.
     ///         폐기된 증명이거나, 같은 가명 번호로 이미 지급했으면 컨트랙트가 직접 거부한다.
     /// @param nullifier 발급기관이 증명에 넣은 사업·기간 전용 가명 번호. 가구를 식별하지 않는다.
-    function grant(address beneficiary, uint256 amount, bytes32 issuerId, uint256 statusIndex, bytes32 nullifier)
-        external
-        onlyOperator
-    {
+    /// @param keyThumbprint 검증에 쓴 발급기관 서명키 지문. 나중에 이 키가 유출로 폐기되면 잔액 사용이 멈춘다.
+    function grant(
+        address beneficiary,
+        uint256 amount,
+        bytes32 issuerId,
+        uint256 statusIndex,
+        bytes32 nullifier,
+        bytes32 keyThumbprint
+    ) external onlyOperator {
         if (block.timestamp > validUntil) revert ProgramEnded();
         if (!registry.isActiveIssuer(issuerId)) revert IssuerInactive();
+        if (!registry.isTrustedKey(issuerId, keyThumbprint)) revert UntrustedIssuerKey();
         if (registry.isRevoked(issuerId, statusIndex)) revert CredentialRevoked();
         if (nullifierOwner[nullifier] != address(0)) revert AlreadyGranted();
 
         nullifierOwner[nullifier] = beneficiary;
-        grantRef[beneficiary] = GrantRef(issuerId, statusIndex, true);
+        grantRef[beneficiary] = GrantRef(issuerId, statusIndex, keyThumbprint, true);
         balanceOf[beneficiary] += amount;
         totalSupply += amount;
         emit Transfer(address(0), beneficiary, amount);
@@ -124,11 +132,15 @@ contract PurposeVoucher {
 
     /// @notice 재발급된 증명에 기존 지원금을 다시 연결한다. 추가 지급은 없다.
     ///         지갑을 잃어버려 주소가 바뀐 경우 남은 잔액을 새 주소로 옮긴다.
-    function rebind(bytes32 nullifier, address newBeneficiary, uint256 newStatusIndex) external onlyOperator {
+    function rebind(bytes32 nullifier, address newBeneficiary, uint256 newStatusIndex, bytes32 newKeyThumbprint)
+        external
+        onlyOperator
+    {
         address old = nullifierOwner[nullifier];
         if (old == address(0)) revert UnknownGrant();
         bytes32 issuerId = grantRef[old].issuerId;
         if (!registry.isActiveIssuer(issuerId)) revert IssuerInactive();
+        if (!registry.isTrustedKey(issuerId, newKeyThumbprint)) revert UntrustedIssuerKey();
         if (registry.isRevoked(issuerId, newStatusIndex)) revert CredentialRevoked();
 
         uint256 bal = balanceOf[old];
@@ -139,7 +151,7 @@ contract PurposeVoucher {
             delete grantRef[old];
             emit Transfer(old, newBeneficiary, bal);
         }
-        grantRef[newBeneficiary] = GrantRef(issuerId, newStatusIndex, true);
+        grantRef[newBeneficiary] = GrantRef(issuerId, newStatusIndex, newKeyThumbprint, true);
         nullifierOwner[nullifier] = newBeneficiary;
         emit Rebound(old, newBeneficiary, bal);
     }
@@ -179,6 +191,7 @@ contract PurposeVoucher {
 
         GrantRef storage g = grantRef[beneficiary];
         if (registry.isRevoked(g.issuerId, g.statusIndex)) revert CredentialRevoked();
+        if (!registry.isTrustedKey(g.issuerId, g.keyThumbprint)) revert UntrustedIssuerKey();
 
         nonces[beneficiary] += 1;
         balanceOf[beneficiary] -= amount;

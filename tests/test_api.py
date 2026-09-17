@@ -1,5 +1,6 @@
 """시연 시나리오 6단계를 HTTP API로 끝까지 돌린다."""
 import json
+import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -64,8 +65,10 @@ def test_full_scenario_over_http(client):
 
     # 체인 로그 어디에도 증명 속 개인정보가 없다
     log = json.dumps(client.get("/api/state").json()["chain"]["log"], ensure_ascii=False)
-    for secret in ("김보호", "김하늘", "소득 하위", "2016"):
-        assert secret not in log
+    values = re.sub(r"0x[0-9a-fA-F]+", "", log)  # 해시·주소는 16진수라 우연히 숫자열이 겹칠 수 있어 뺀다
+    for secret in ("김보호", "김하늘", "소득 하위"):
+        assert secret not in values
+    assert not re.search(r"(?<!\d)2016(?!\d)", values)  # 출생연도가 값으로 기록됐는지 (시각·가스 수치의 일부는 제외)
 
     # 5. 폐기 → 6. 재검증 실패, 결제도 거절
     client.post("/api/issuer/revoke")
@@ -147,14 +150,39 @@ def test_issuer_key_rotation_and_leak_response(client):
     assert routine["old"] == key1 and not routine["old_retired"]
     assert client.post("/api/program/reverify").json()["verification"]["ok"]  # 키1 증명은 여전히 유효
 
+    shop = next(x for x in client.get("/api/state").json()["merchants"]["featured"] if not x.get("demo"))
+    assert client.post("/api/wallet/pay", json={"shop_id": shop["shop_id"], "amount": 5000}).json()["ok"]
+    balance = client.get("/api/state").json()["wallet"]["balance"]
+
     client.post("/api/issuer/retire-key", json={"thumbprint": key1})          # 키1 유출 확인 → 폐기
     v = client.post("/api/program/reverify").json()["verification"]
     assert v["ok"] is False and v["error"]["code"] == "UNTRUSTED_ISSUER"
     assert [s["state"] for s in v["steps"]][0] == "fail"                         # 1단계(온체인 신뢰 목록)에서 멈춘다
+    frozen = client.post("/api/wallet/pay", json={"shop_id": shop["shop_id"], "amount": 1000}).json()
+    assert frozen["ok"] is False and frozen["error"]["code"] == "UntrustedIssuerKey"  # 이미 받은 잔액도 멈춘다
 
     client.post("/api/issuer/issue")                       # 새 키로 재발급 → 다시 통과, 추가 지급은 없음
     again = client.post("/api/program/enroll", json={"disclose": NEED}).json()
     assert again["verification"]["ok"] and again["grant"].get("rebound")
+    assert again["balance"] == balance
+    assert client.post("/api/wallet/pay", json={"shop_id": shop["shop_id"], "amount": 1000}).json()["ok"]
 
     bad = client.post("/api/issuer/retire-key", json={"thumbprint": "0x" + "ab" * 32})
     assert bad.status_code == 400 and bad.json()["error"]["code"] == "NO_KEY"
+
+
+def test_unexpected_errors_reach_the_screen_as_readable_messages(client, monkeypatch):
+    import app.main as main
+
+    def boom():
+        raise RuntimeError("시연 중 사고")
+
+    monkeypatch.setattr(main.world, "issue", boom)
+    quiet = TestClient(app, raise_server_exceptions=False)  # with 없이 열어 서버 시작 절차(새 World 생성)를 다시 돌리지 않는다
+    r = quiet.post("/api/issuer/issue")
+    assert r.status_code == 500
+    err = r.json()["error"]
+    assert err["code"] == "INTERNAL" and "RuntimeError" in err["message"] and "처음부터 다시" in err["message"]
+
+    bad = client.post("/api/wallet/pay", json={"shop_id": "x", "amount": -5})
+    assert bad.status_code == 422 and "amount" in bad.json()["error"]["message"]

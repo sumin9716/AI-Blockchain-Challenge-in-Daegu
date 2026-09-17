@@ -83,8 +83,9 @@ button.wide { width: 100%; }
   flex: none; width: 22px; height: 22px; display: grid; place-items: center;
   border: 1px solid var(--line); font-family: var(--mono); font-size: 11px; background: var(--sunk);
 }
+.step > div { min-width: 0; }
 .step strong { display: block; font-weight: 600; font-size: 13px; color: var(--ink); }
-.step span.d { font-size: 11.5px; }
+.step span.d { display: block; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .step.done .n { background: var(--ok); border-color: var(--ok); color: #fff; }
 .step.current { box-shadow: inset 0 -3px 0 var(--accent); }
 .step.current .n { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -262,8 +263,12 @@ details.key td { padding: 4px 6px; border-bottom: 1px solid var(--hair); vertica
 .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: r .8s linear infinite; vertical-align: -2px; }
 @keyframes r { to { transform: rotate(360deg); } }
 
-@media (max-width: 1280px) {
-  .stage { grid-template-columns: 370px minmax(0, 1fr); }
+/* 1280×720 프로젝터에서도 체인 기록이 첫 화면에 보이도록 3단을 유지한다 */
+@media (max-width: 1400px) {
+  .stage { grid-template-columns: 340px minmax(0, 1fr) 300px; gap: 16px; padding: 16px; }
+}
+@media (max-width: 1180px) {
+  .stage { grid-template-columns: 340px minmax(0, 1fr); }
   .chain-col { grid-column: 1 / -1; }
   .txs { max-height: none; }
 }

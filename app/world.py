@@ -14,7 +14,6 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from pathlib import Path
 from typing import Optional
 
 from eth_account import Account
@@ -372,12 +371,13 @@ class World:
             idx = cred["status_idx"]
             nullifier = bytes.fromhex(result["disclosed"]["program_pseudonym"][2:])
             kids = int(result["disclosed"]["eligible_children"])
+            key_thumb = bytes.fromhex(result["issuer_key_thumbprint"][2:])
             amount = self.settings.monthly_amount * kids  # 급식 지원은 아동 1인 기준
             owner = v.nullifierOwner(nullifier).call()
             self.operator.children[self.wallet.address] = kids
             if int(owner, 16) == 0:
                 tx = self._tx("집행기관이 목적성 지원금 지급", v.grant(
-                    self.wallet.address, amount, self.issuer.issuer_id, idx, nullifier), "operator")
+                    self.wallet.address, amount, self.issuer.issuer_id, idx, nullifier, key_thumb), "operator")
                 self.operator.enrollments[nullifier.hex()] = {"beneficiary": self.wallet.address, "amount": amount, "at": _now()}
                 out["grant"] = {"amount": amount, "children": kids, "tx": tx}
                 self._event("grant", f"지원금 {amount:,}원(아동 {kids}명)이 목적성 토큰으로 지갑에 들어옴",
@@ -385,7 +385,7 @@ class World:
             elif owner == self.wallet.address and v.grantRef(owner).call()[1] == idx:
                 out["grant"] = {"skipped": True, "message": "이 가구는 이번 기간 지원금을 이미 받았습니다."}
             else:
-                tx = self._tx("재발급된 증명에 기존 지원금 연결 (추가 지급 없음)", v.rebind(nullifier, self.wallet.address, idx), "operator")
+                tx = self._tx("재발급된 증명에 기존 지원금 연결 (추가 지급 없음)", v.rebind(nullifier, self.wallet.address, idx, key_thumb), "operator")
                 out["grant"] = {"rebound": True, "tx": tx,
                                 "message": "같은 가구의 재발급 증명입니다. 추가 지급 없이 남은 지원금을 새 증명에 연결했습니다."}
                 self._event("rebind", "재발급된 증명에 기존 지원금을 연결", "가명 번호가 같아 새 돈은 발행되지 않았습니다.", tx)
@@ -406,6 +406,7 @@ class World:
     def _verify(self, presentation: str, nonce: str) -> dict:
         steps = {key: {"key": key, "label": label, "where": where, "state": "pending"} for key, label, where in VERIFY_STEPS}
         disclosed: dict = {}
+        used_key: dict = {}  # 검증에 실제로 쓴 발급기관 키 지문 — 지급 기록에 남긴다
         try:
             self.operator.consume(nonce)
 
@@ -415,8 +416,10 @@ class World:
                 if jwk is None:
                     raise sdjwt.VerificationError("UNTRUSTED_ISSUER", "신뢰 목록에 없는 발급기관이거나 알 수 없는 키입니다.")
                 issuer_id = to_bytes32(kid.partition("#")[0])
-                if not self.chain.registry.functions.isTrustedKey(issuer_id, sdjwt.jwk_thumbprint(jwk)).call():
+                thumb = sdjwt.jwk_thumbprint(jwk)
+                if not self.chain.registry.functions.isTrustedKey(issuer_id, thumb).call():
                     raise sdjwt.VerificationError("UNTRUSTED_ISSUER", "이 증명에 서명한 키는 온체인 신뢰 목록에서 폐기됐습니다.")
+                used_key["thumbprint"] = thumb
                 return jwk
 
             vp = sdjwt.verify(presentation, resolve_issuer_jwk=resolve, aud=PROGRAM_AUD, nonce=nonce)
@@ -447,6 +450,7 @@ class World:
                 "ok": True,
                 "steps": list(steps.values()),
                 "disclosed": disclosed,
+                "issuer_key_thumbprint": "0x" + used_key["thumbprint"].hex(),
                 "verifier_view": self._verifier_view(disclosed, vp.undisclosed_count, extra),
             }
         except sdjwt.VerificationError as exc:

@@ -213,7 +213,7 @@ def _call_xml(client: httpx.Client, url: str, params: dict) -> dict:
     try:
         root = ET.fromstring(res.content)
     except ET.ParseError:
-        raise FetchError(f"응답을 해석할 수 없습니다: {res.text[:300]}")
+        raise FetchError(f"응답을 해석할 수 없습니다: {res.text[:300]}") from None
     code = root.findtext(".//resultCode")
     if code not in (None, "0", "00"):
         raise FetchError(f"API 오류 {code}: {root.findtext('.//resultMessage') or root.findtext('.//resultMsg')}")

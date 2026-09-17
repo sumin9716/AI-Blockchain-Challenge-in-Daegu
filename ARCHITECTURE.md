@@ -32,7 +32,7 @@
 |---|---|---|
 | 발급 | **없음** | 증명 내용, 수급자 |
 | 발급기관 등록 | 발급기관 ID 해시, 키 지문, 관리 계정 | — |
-| 지급 | 수급자 가명 주소, 금액(아동 수 × 1인 지원액), 발급기관 ID, 사업·기간 전용 가명 번호 | 이름, 소득, 공개한 항목 |
+| 지급 | 수급자 가명 주소, 금액(아동 수 × 1인 지원액), 발급기관 ID, 사업·기간 전용 가명 번호, 근거 증명의 서명키 지문 | 이름, 소득, 공개한 항목 |
 | 결제 | 가맹점 주소, 금액, 영수증 참조 해시 | 수급자 이름, 지원 대상 여부 |
 | 폐기 | 발급기관 ID, 상태 인덱스(무작위 32비트) | 누구의 증명인지 |
 
@@ -53,7 +53,7 @@
 | 5 | 발급기관이 폐기하지 않았는가 | 온체인 | `CredentialRegistry.isRevoked(issuerId, idx)` |
 | 6 | 지원 요건을 충족하는가 | 오프체인 | `child_meal_eligible = true`, `resident_of = 대구광역시`, 사업 전용 가명 번호·지원 대상 아동 수(1~3) 공개 |
 
-컨트랙트도 같은 폐기 비트를 직접 확인합니다 — `grant`와 `payWithSig` 모두 폐기된 증명이면 거부합니다. 오프체인 검증을 건너뛰어도 체인에서 막힙니다.
+컨트랙트도 같은 폐기 비트와 서명키 신뢰 여부를 직접 확인합니다 — `grant`, `rebind`, `payWithSig` 모두 폐기된 증명이거나 신뢰 목록에서 빠진 키에 기반하면 거부합니다. 오프체인 검증을 건너뛰어도 체인에서 막힙니다.
 
 ## 위협 모델
 
@@ -69,8 +69,8 @@
 | 지원금 현금화·양도 | 이전 함수 없음, 화이트리스트 가맹점만 결제 | `test_payment_restrictions` |
 | 결제 서명 위조·재전송 | EIP-712 + ecrecover(low-s) + nonce | `test_nobody_else_can_spend_or_replay` |
 | 같은 가구의 중복 수령 (재발급·새 지갑 포함) | 구청이 증명에 `HMAC(구청 비밀키, 가구·사업·기간)` 가명 번호를 넣고, 컨트랙트가 같은 번호의 두 번째 지급을 `AlreadyGranted`로 거부. 재발급은 `rebind`로 잔액만 연결 | `test_same_household_cannot_receive_twice`, `test_reissue_does_not_pay_twice`, `test_rebind_to_new_wallet_after_phone_loss` |
-| 구청 서명키 유출 | 키를 여러 개 신뢰 목록에 두고, 유출된 키만 폐기 → 그 키로 서명한 증명만 1단계에서 거부. 정기 교체는 기존 증명 유지 | `test_routine_key_rotation_keeps_old_credentials_but_leak_retires_them`, `test_issuer_key_rotation_and_leak_response` |
-| 발급기관 자체가 신뢰를 잃음 | 대구시(governor)가 발급기관 정지 → 신뢰·지급·폐기 모두 중단 | `test_deactivated_issuer_blocks_trust_grant_and_revocation` |
+| 구청 서명키 유출 (공격자가 가짜 증명을 만든 경우 포함) | 키를 여러 개 신뢰 목록에 두고 유출된 키만 폐기 → 그 키로 서명한 증명은 검증 1단계에서 거부되고, **그 증명으로 이미 지급된 잔액의 결제도 컨트랙트가 즉시 멈춤**(지급 때 서명키 지문을 함께 기록하므로 발급대장에 없는 가짜 증명에도 적용). 정상 수급자는 새 키로 재발급받아 연결하면 사용 재개(추가 지급 없음). 정기 교체는 기존 증명·잔액 유지 | `test_retired_key_freezes_spending_until_rebound_with_new_key`, `test_routine_rotation_keeps_existing_grants_spendable`, `test_issuer_key_rotation_and_leak_response` |
+| 발급기관 자체가 신뢰를 잃음 | 대구시(governor)가 발급기관 정지 → 신뢰 확인·지급·폐기 중단, 그 발급기관 증명에 기반한 잔액 결제도 중지 | `test_deactivated_issuer_blocks_trust_grant_and_revocation`, `test_deactivated_issuer_freezes_its_grants` |
 | 사업 기간이 끝난 뒤 사용 | 컨트랙트가 `validUntil` 이후 지급·결제 거부 | `test_program_end_blocks_grant_and_payment` |
 | 공공데이터 API 오류로 데이터 유실 | 게이트웨이 오류 감지 시 중단, 0건이면 기존 스냅샷을 덮어쓰지 않음 | `tests/test_fetch.py` |
 | 자체 구현 SD-JWT의 표준 이탈 | 표준 공저자 구현체와 양방향 교차 검증 | `tests/test_sdjwt_interop.py` |

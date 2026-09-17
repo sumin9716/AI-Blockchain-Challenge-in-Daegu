@@ -10,11 +10,13 @@ from pathlib import Path
 from typing import List
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import matching
+from .chain import ChainError
 from .config import load_settings
 from .world import CLAIM_LABELS, DemoError, World
 
@@ -38,6 +40,27 @@ app.mount("/static", StaticFiles(directory=WEB), name="static")
 @app.exception_handler(DemoError)
 async def demo_error(_: Request, exc: DemoError):
     return JSONResponse(status_code=400, content={"ok": False, "error": {"code": exc.code, "message": exc.message}})
+
+
+@app.exception_handler(ChainError)
+async def chain_error(_: Request, exc: ChainError):
+    return JSONResponse(status_code=400, content={"ok": False, "error": {"code": exc.code, "message": exc.message}})
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(_: Request, exc: RequestValidationError):
+    fields = sorted({".".join(str(x) for x in e.get("loc", ())[1:]) or "요청" for e in exc.errors()})
+    return JSONResponse(status_code=422, content={"ok": False, "error": {
+        "code": "BAD_REQUEST", "message": f"입력값이 올바르지 않습니다: {', '.join(fields)}"}})
+
+
+@app.exception_handler(Exception)
+async def unexpected_error(request: Request, exc: Exception):
+    # 시연 중 원인을 알 수 있게 화면에 종류를 보여 주고, 자세한 내용은 서버 로그에 남긴다
+    log.exception("처리하지 못한 오류: %s %s", request.method, request.url.path)
+    return JSONResponse(status_code=500, content={"ok": False, "error": {
+        "code": "INTERNAL",
+        "message": f"서버에서 예상하지 못한 오류가 났습니다 ({type(exc).__name__}). 서버를 켠 터미널의 로그를 확인하거나 '처음부터 다시'를 눌러 주세요."}})
 
 
 class EnrollBody(BaseModel):

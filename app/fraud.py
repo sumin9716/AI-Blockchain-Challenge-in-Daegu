@@ -12,7 +12,6 @@
 """
 from __future__ import annotations
 
-import math
 import random
 import statistics
 from collections import defaultdict
@@ -348,7 +347,7 @@ def simulate_month(*, seed: int, max_per_payment: int, monthly_amount: int, wind
     role_of = truth.get
 
     households = []
-    for h in range(n_households):
+    for _ in range(n_households):
         hood = rng.randrange(12)
         local_r = [m for m in rest if m["hood"] == hood and role_of(m["shop_id"]) not in FRAUD_PATTERNS]
         local_c = [m for m in conv if m["hood"] == hood and role_of(m["shop_id"]) not in FRAUD_PATTERNS]

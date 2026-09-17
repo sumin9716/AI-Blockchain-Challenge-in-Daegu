@@ -46,6 +46,7 @@ ERROR_MESSAGES = {
     "AlreadyGranted": "이 가구는 이번 기간 지원금을 이미 받았습니다.",
     "UnknownGrant": "연결할 기존 지원금이 없습니다.",
     "BeneficiaryInUse": "새 지갑 주소가 이미 다른 지원금에 연결돼 있습니다.",
+    "UntrustedIssuerKey": "이 지원금의 근거가 된 증명의 발급기관 서명키가 신뢰 목록에서 폐기됐습니다. 새 증명으로 재발급받아 주세요.",
     "LengthMismatch": "가맹점 목록의 길이가 맞지 않습니다.",
 }
 
