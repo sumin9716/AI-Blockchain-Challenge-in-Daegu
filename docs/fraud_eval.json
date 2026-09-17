@@ -1,0 +1,1332 @@
+{
+ "summary": {
+  "note": "합성 데이터 평가 — 실제 부정사용 탐지 성능이 아님",
+  "seeds": 30,
+  "seconds": 7.2,
+  "fraud_recommended": "120/120",
+  "by_pattern": {
+   "card_cashing": "60/60",
+   "split_payment": "30/30",
+   "month_end_drain": "30/30"
+  },
+  "fraud_rank_worst": 4,
+  "false_recommendations_total": 0,
+  "non_fraud_merchant_evaluations": 3193,
+  "seeds_with_false_recommendation": [],
+  "benign_edge_levels": {
+   "popular_lunch": {
+    "정상": 23,
+    "참고": 7
+   },
+   "night_convenience": {
+    "확인 필요": 30
+   }
+  },
+  "normal_reviews_per_month": 1.7,
+  "merchants_scored_per_month": 110.4,
+  "stress_camouflaged": [
+   {
+    "intensity": 1.0,
+    "fraud_recommended": "120/120",
+    "by_pattern": {
+     "card_cashing": "60/60",
+     "split_payment": "30/30",
+     "month_end_drain": "30/30"
+    },
+    "false_recommendations": 0,
+    "fraud_flagged_any": "120/120",
+    "by_pattern_flagged_any": {
+     "card_cashing": "60/60",
+     "split_payment": "30/30",
+     "month_end_drain": "30/30"
+    },
+    "normal_reviews_per_month": 1.2,
+    "fraud_flagged_incl_note": "120/120",
+    "normal_notes_per_month": 5.9,
+    "median_at_limit_share_of_fraud_merchants": 0.28
+   },
+   {
+    "intensity": 0.5,
+    "fraud_recommended": "103/120",
+    "by_pattern": {
+     "card_cashing": "60/60",
+     "split_payment": "13/30",
+     "month_end_drain": "30/30"
+    },
+    "false_recommendations": 0,
+    "fraud_flagged_any": "115/120",
+    "by_pattern_flagged_any": {
+     "card_cashing": "60/60",
+     "split_payment": "25/30",
+     "month_end_drain": "30/30"
+    },
+    "normal_reviews_per_month": 1.2,
+    "fraud_flagged_incl_note": "120/120",
+    "normal_notes_per_month": 5.8,
+    "median_at_limit_share_of_fraud_merchants": 0.2
+   },
+   {
+    "intensity": 0.3,
+    "fraud_recommended": "89/120",
+    "by_pattern": {
+     "card_cashing": "59/60",
+     "split_payment": "0/30",
+     "month_end_drain": "30/30"
+    },
+    "false_recommendations": 0,
+    "fraud_flagged_any": "93/120",
+    "by_pattern_flagged_any": {
+     "card_cashing": "60/60",
+     "split_payment": "3/30",
+     "month_end_drain": "30/30"
+    },
+    "normal_reviews_per_month": 1.3,
+    "fraud_flagged_incl_note": "117/120",
+    "normal_notes_per_month": 5.9,
+    "median_at_limit_share_of_fraud_merchants": 0.17
+   },
+   {
+    "intensity": 0.2,
+    "fraud_recommended": "60/120",
+    "by_pattern": {
+     "card_cashing": "30/60",
+     "split_payment": "0/30",
+     "month_end_drain": "30/30"
+    },
+    "false_recommendations": 0,
+    "fraud_flagged_any": "76/120",
+    "by_pattern_flagged_any": {
+     "card_cashing": "43/60",
+     "split_payment": "3/30",
+     "month_end_drain": "30/30"
+    },
+    "normal_reviews_per_month": 1.3,
+    "fraud_flagged_incl_note": "116/120",
+    "normal_notes_per_month": 5.9,
+    "median_at_limit_share_of_fraud_merchants": 0.15
+   },
+   {
+    "intensity": 0.1,
+    "fraud_recommended": "28/120",
+    "by_pattern": {
+     "card_cashing": "0/60",
+     "split_payment": "0/30",
+     "month_end_drain": "28/30"
+    },
+    "false_recommendations": 0,
+    "fraud_flagged_any": "54/120",
+    "by_pattern_flagged_any": {
+     "card_cashing": "24/60",
+     "split_payment": "0/30",
+     "month_end_drain": "30/30"
+    },
+    "normal_reviews_per_month": 1.3,
+    "fraud_flagged_incl_note": "111/120",
+    "normal_notes_per_month": 6.1,
+    "median_at_limit_share_of_fraud_merchants": 0.12
+   }
+  ]
+ },
+ "per_seed": [
+  {
+   "seed": 1,
+   "payments": 3843,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 2,
+    "참고": 6,
+    "정상": 101
+   },
+   "normal_reviews": 2,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "정상",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R067": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R005": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R012": {
+     "pattern": "split_payment",
+     "rank": 1,
+     "level": "정지 권고"
+    },
+    "SIM-C018": {
+     "pattern": "month_end_drain",
+     "rank": 2,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 2,
+   "payments": 3868,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 1,
+    "참고": 7,
+    "정상": 99
+   },
+   "normal_reviews": 1,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "정상",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R001": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R004": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R072": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C006": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 3,
+   "payments": 3736,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 2,
+    "참고": 5,
+    "정상": 97
+   },
+   "normal_reviews": 2,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "정상",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R004": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R057": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R023": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C007": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 4,
+   "payments": 3786,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 1,
+    "참고": 6,
+    "정상": 99
+   },
+   "normal_reviews": 1,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "참고",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R077": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R065": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R070": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C015": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 5,
+   "payments": 3773,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 1,
+    "참고": 7,
+    "정상": 99
+   },
+   "normal_reviews": 1,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "정상",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R076": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R073": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R079": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C010": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 6,
+   "payments": 3728,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 1,
+    "참고": 6,
+    "정상": 99
+   },
+   "normal_reviews": 1,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "정상",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R076": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R050": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R056": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C035": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 7,
+   "payments": 3736,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 1,
+    "참고": 6,
+    "정상": 98
+   },
+   "normal_reviews": 1,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "정상",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R066": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R001": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R044": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C009": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 8,
+   "payments": 3469,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 2,
+    "참고": 5,
+    "정상": 92
+   },
+   "normal_reviews": 2,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "정상",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R080": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R001": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R021": {
+     "pattern": "split_payment",
+     "rank": 1,
+     "level": "정지 권고"
+    },
+    "SIM-C027": {
+     "pattern": "month_end_drain",
+     "rank": 2,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 9,
+   "payments": 3759,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 1,
+    "참고": 7,
+    "정상": 99
+   },
+   "normal_reviews": 1,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "정상",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R036": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R039": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R069": {
+     "pattern": "split_payment",
+     "rank": 1,
+     "level": "정지 권고"
+    },
+    "SIM-C026": {
+     "pattern": "month_end_drain",
+     "rank": 2,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 10,
+   "payments": 3932,
+   "counts": {
+    "정지 권고": 4,
+    "참고": 6,
+    "확인 필요": 3,
+    "정상": 98
+   },
+   "normal_reviews": 3,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "참고",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R046": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R041": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R078": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C034": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 11,
+   "payments": 3891,
+   "counts": {
+    "정지 권고": 4,
+    "참고": 7,
+    "확인 필요": 1,
+    "정상": 100
+   },
+   "normal_reviews": 1,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "정상",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R020": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R043": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R073": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C028": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 12,
+   "payments": 3659,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 1,
+    "참고": 7,
+    "정상": 100
+   },
+   "normal_reviews": 1,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "참고",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R039": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R040": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R071": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C001": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 13,
+   "payments": 3650,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 3,
+    "참고": 5,
+    "정상": 101
+   },
+   "normal_reviews": 3,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "정상",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R031": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R011": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R076": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C014": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 14,
+   "payments": 3927,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 2,
+    "참고": 6,
+    "정상": 101
+   },
+   "normal_reviews": 2,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "정상",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R021": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R056": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R040": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C002": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 15,
+   "payments": 3551,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 2,
+    "참고": 6,
+    "정상": 100
+   },
+   "normal_reviews": 2,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "정상",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R011": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R045": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R071": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C023": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 16,
+   "payments": 3908,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 1,
+    "참고": 6,
+    "정상": 99
+   },
+   "normal_reviews": 1,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "참고",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R014": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R044": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R013": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C028": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 17,
+   "payments": 3673,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 2,
+    "참고": 5,
+    "정상": 97
+   },
+   "normal_reviews": 2,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "정상",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R072": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R043": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R011": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C020": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 18,
+   "payments": 3654,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 1,
+    "참고": 6,
+    "정상": 98
+   },
+   "normal_reviews": 1,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "정상",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R003": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R069": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R073": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C004": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 19,
+   "payments": 3759,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 2,
+    "참고": 6,
+    "정상": 102
+   },
+   "normal_reviews": 2,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "정상",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R077": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R010": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R036": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C027": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 20,
+   "payments": 3734,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 2,
+    "참고": 6,
+    "정상": 99
+   },
+   "normal_reviews": 2,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "정상",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R033": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R077": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R025": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C023": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 21,
+   "payments": 3822,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 2,
+    "참고": 5,
+    "정상": 97
+   },
+   "normal_reviews": 2,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "정상",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R070": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R047": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R071": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C027": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 22,
+   "payments": 3655,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 2,
+    "참고": 6,
+    "정상": 101
+   },
+   "normal_reviews": 2,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "참고",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R039": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R067": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R005": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C029": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 23,
+   "payments": 3749,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 2,
+    "참고": 5,
+    "정상": 99
+   },
+   "normal_reviews": 2,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "정상",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R053": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R015": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R008": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C011": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 24,
+   "payments": 3727,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 2,
+    "참고": 5,
+    "정상": 97
+   },
+   "normal_reviews": 2,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "참고",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R026": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R001": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R023": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C001": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 25,
+   "payments": 3563,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 2,
+    "참고": 6,
+    "정상": 103
+   },
+   "normal_reviews": 2,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "정상",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R019": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R080": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R045": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C004": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 26,
+   "payments": 3633,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 1,
+    "참고": 6,
+    "정상": 95
+   },
+   "normal_reviews": 1,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "정상",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R045": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R012": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R078": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C034": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 27,
+   "payments": 3765,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 2,
+    "참고": 6,
+    "정상": 100
+   },
+   "normal_reviews": 2,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "참고",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R079": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R016": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R013": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C012": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 28,
+   "payments": 3635,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 1,
+    "참고": 6,
+    "정상": 96
+   },
+   "normal_reviews": 1,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "정상",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R065": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R011": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R036": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C040": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 29,
+   "payments": 3645,
+   "counts": {
+    "정지 권고": 4,
+    "확인 필요": 1,
+    "참고": 6,
+    "정상": 98
+   },
+   "normal_reviews": 1,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "정상",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R048": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R026": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R001": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C003": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  },
+  {
+   "seed": 30,
+   "payments": 3620,
+   "counts": {
+    "정지 권고": 4,
+    "참고": 5,
+    "확인 필요": 3,
+    "정상": 102
+   },
+   "normal_reviews": 3,
+   "fraud_recommended": 4,
+   "fraud_total": 4,
+   "false_recommendations": [],
+   "benign_edge_levels": {
+    "popular_lunch": "정상",
+    "night_convenience": "확인 필요"
+   },
+   "fraud_ranks": {
+    "SIM-R012": {
+     "pattern": "card_cashing",
+     "rank": 3,
+     "level": "정지 권고"
+    },
+    "SIM-R031": {
+     "pattern": "card_cashing",
+     "rank": 4,
+     "level": "정지 권고"
+    },
+    "SIM-R030": {
+     "pattern": "split_payment",
+     "rank": 2,
+     "level": "정지 권고"
+    },
+    "SIM-C007": {
+     "pattern": "month_end_drain",
+     "rank": 1,
+     "level": "정지 권고"
+    }
+   }
+  }
+ ]
+}

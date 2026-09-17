@@ -1,0 +1,153 @@
+"""대구 증명지갑 — 시연 서버.
+
+  .venv/bin/python -m app            → http://127.0.0.1:8700
+"""
+from __future__ import annotations
+
+import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import List
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from . import matching
+from .config import load_settings
+from .world import CLAIM_LABELS, DemoError, World
+
+WEB = Path(__file__).parent / "web"
+log = logging.getLogger("daegu-wallet")
+world: World
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    global world
+    world = World(load_settings())
+    log.info("시연 세계 준비 완료 — 가맹점 %d곳 화이트리스트", len(world.merchants.whitelist))
+    yield
+
+
+app = FastAPI(title="대구 증명지갑", lifespan=lifespan)
+app.mount("/static", StaticFiles(directory=WEB), name="static")
+
+
+@app.exception_handler(DemoError)
+async def demo_error(_: Request, exc: DemoError):
+    return JSONResponse(status_code=400, content={"ok": False, "error": {"code": exc.code, "message": exc.message}})
+
+
+class EnrollBody(BaseModel):
+    disclose: List[str] = Field(min_length=0)
+
+
+class PayBody(BaseModel):
+    shop_id: str
+    amount: int = Field(gt=0, le=10_000_000)
+
+
+@app.get("/")
+def index():
+    return FileResponse(WEB / "index.html")
+
+
+@app.get("/api/state")
+def state():
+    return world.state()
+
+
+@app.post("/api/demo/reset")
+def reset():
+    world.reset()
+    return {"ok": True}
+
+
+@app.post("/api/match")
+def match(body: matching.Situation):
+    return matching.match(body)
+
+
+@app.post("/api/issuer/issue")
+def issue():
+    return world.issue()
+
+
+@app.post("/api/program/enroll")
+def enroll(body: EnrollBody):
+    unknown = [c for c in body.disclose if c not in CLAIM_LABELS]
+    if unknown:
+        raise DemoError("BAD_REQUEST", f"알 수 없는 항목: {', '.join(unknown)}")
+    return world.enroll(body.disclose)
+
+
+@app.post("/api/program/reverify")
+def reverify():
+    return world.reverify()
+
+
+@app.post("/api/wallet/pay")
+def pay(body: PayBody):
+    return world.pay(body.shop_id, body.amount)
+
+
+@app.post("/api/issuer/revoke")
+def revoke():
+    return world.revoke()
+
+
+class RotateBody(BaseModel):
+    compromised: bool = False
+
+
+class RetireBody(BaseModel):
+    thumbprint: str = Field(pattern=r"^0x[0-9a-fA-F]{64}$")
+
+
+@app.post("/api/issuer/rotate-key")
+def rotate_key(body: RotateBody):
+    return world.rotate_issuer_key(body.compromised)
+
+
+@app.post("/api/issuer/retire-key")
+def retire_key(body: RetireBody):
+    return world.retire_issuer_key(body.thumbprint)
+
+
+class SimulateBody(BaseModel):
+    seed: int = Field(default=7, ge=0, le=1_000_000)
+
+
+class MerchantBody(BaseModel):
+    shop_id: str
+    note: str = ""
+
+
+@app.post("/api/monitor/simulate")
+def monitor_simulate(body: SimulateBody):
+    return world.monitor_simulate(body.seed)
+
+
+@app.post("/api/monitor/scan")
+def monitor_scan():
+    report = world.monitor_scan()
+    return {k: v for k, v in report.items() if k != "rows"} | {"flagged": [r for r in report["rows"] if r["level"] != "정상"]}
+
+
+@app.post("/api/monitor/suspend")
+def monitor_suspend(body: MerchantBody):
+    return world.set_merchant_suspended(body.shop_id, True, body.note)
+
+
+@app.post("/api/monitor/restore")
+def monitor_restore(body: MerchantBody):
+    return world.set_merchant_suspended(body.shop_id, False, body.note)
+
+
+@app.get("/api/merchants")
+def merchants(q: str = "", limit: int = 20):
+    q = q.strip()
+    rows = [m for m in world.merchants.whitelist.values() if not q or q in m["name"] or q in m["road_address"]]
+    return {"count": len(rows), "items": rows[: max(1, min(limit, 100))]}

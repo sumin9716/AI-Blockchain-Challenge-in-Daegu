@@ -1,0 +1,21 @@
+# Python 3.9 이상. 설치: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+fastapi==0.128.8
+uvicorn==0.39.0
+web3==7.16.0
+eth-account==0.13.7
+eth-tester[py-evm]==0.13.0b1
+py-evm==0.12.1b1
+PyJWT[crypto]==2.14.0
+cryptography==50.0.1
+pydantic==2.13.5
+httpx==0.28.1
+# 윈도우에는 시간대 데이터베이스가 없어 zoneinfo가 이 패키지를 쓴다
+tzdata>=2024.1
+anthropic==0.125.0
+# AI 부정사용 탐지 (Isolation Forest)
+# Python 3.9는 검증된 고정 버전, 3.10 이상은 그 파이썬용 설치 파일이 있는 버전 (3.14에서 numpy 2.0.2는 소스 빌드가 필요해 실패)
+scikit-learn==1.6.1 ; python_version < "3.10"
+scikit-learn>=1.6.1,<2 ; python_version >= "3.10"
+numpy==2.0.2 ; python_version < "3.10"
+numpy>=2.0.2,<3 ; python_version >= "3.10"
+pytest==8.4.2

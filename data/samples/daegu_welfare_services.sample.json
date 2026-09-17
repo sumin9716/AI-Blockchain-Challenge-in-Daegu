@@ -1,0 +1,17 @@
+{
+ "source": {
+  "name": "샘플 — 실제 API 응답이 아닙니다",
+  "note": "필드 구조만 한국사회보장정보원_지자체복지서비스(LcgvWelfarelist) 응답과 같게 맞췄습니다. 서비스 내용은 매칭 흐름을 보여주기 위한 가상의 요약이며, 지원 금액·선정 기준 같은 사실 정보는 넣지 않았습니다. `python scripts/fetch_public_data.py welfare-api` 로 실데이터를 받으면 자동으로 대체됩니다.",
+  "sample": true
+ },
+ "records": [
+  {"servId": "SAMPLE-001", "servNm": "[샘플] 아동급식 지원", "ctpvNm": "대구광역시", "sggNm": "", "servDgst": "결식 우려가 있는 아동에게 급식을 지원하는 사업 유형의 샘플입니다.", "lifeNmArray": "아동,청소년", "trgterIndvdlNmArray": "저소득,한부모·조손", "intrsThemaNmArray": "생활지원", "sprtCycNm": "월", "srvPvsnNm": "전자바우처", "aplyMtdNm": "방문", "bizChrDeptNm": "교육청소년과"},
+  {"servId": "SAMPLE-002", "servNm": "[샘플] 긴급 생계 지원", "ctpvNm": "대구광역시", "sggNm": "", "servDgst": "주 소득자의 사망·질병·부상 등으로 갑자기 생계가 어려워진 가구를 돕는 사업 유형의 샘플입니다.", "lifeNmArray": "청년,중장년,노년", "trgterIndvdlNmArray": "저소득", "intrsThemaNmArray": "생활지원,위기", "sprtCycNm": "1회성", "srvPvsnNm": "현금지급", "aplyMtdNm": "방문", "bizChrDeptNm": "복지정책과"},
+  {"servId": "SAMPLE-003", "servNm": "[샘플] 한부모가족 아동양육 지원", "ctpvNm": "대구광역시", "sggNm": "", "servDgst": "한부모가족의 아동 양육을 돕는 사업 유형의 샘플입니다.", "lifeNmArray": "영유아,아동,청소년", "trgterIndvdlNmArray": "한부모·조손,저소득", "intrsThemaNmArray": "보육,생활지원", "sprtCycNm": "월", "srvPvsnNm": "현금지급", "aplyMtdNm": "방문,온라인", "bizChrDeptNm": "여성가족과"},
+  {"servId": "SAMPLE-004", "servNm": "[샘플] 방과후 아동 돌봄", "ctpvNm": "대구광역시", "sggNm": "서구", "servDgst": "보호자가 일하는 시간 동안 초등학생 돌봄을 제공하는 사업 유형의 샘플입니다.", "lifeNmArray": "아동", "trgterIndvdlNmArray": "다자녀,한부모·조손", "intrsThemaNmArray": "보육,교육", "sprtCycNm": "상시", "srvPvsnNm": "서비스", "aplyMtdNm": "방문", "bizChrDeptNm": "서구 가족행복과"},
+  {"servId": "SAMPLE-005", "servNm": "[샘플] 어르신 무료 경로식당", "ctpvNm": "대구광역시", "sggNm": "", "servDgst": "저소득 어르신에게 점심을 제공하는 사업 유형의 샘플입니다.", "lifeNmArray": "노년", "trgterIndvdlNmArray": "저소득", "intrsThemaNmArray": "생활지원", "sprtCycNm": "상시", "srvPvsnNm": "서비스", "aplyMtdNm": "방문", "bizChrDeptNm": "어르신복지과"},
+  {"servId": "SAMPLE-006", "servNm": "[샘플] 청년 월세 지원", "ctpvNm": "대구광역시", "sggNm": "", "servDgst": "무주택 청년의 월세 부담을 덜어주는 사업 유형의 샘플입니다.", "lifeNmArray": "청년", "trgterIndvdlNmArray": "저소득", "intrsThemaNmArray": "주거", "sprtCycNm": "월", "srvPvsnNm": "현금지급", "aplyMtdNm": "온라인", "bizChrDeptNm": "청년정책과"},
+  {"servId": "SAMPLE-007", "servNm": "[샘플] 장애아동 발달재활 서비스", "ctpvNm": "대구광역시", "sggNm": "", "servDgst": "장애 아동의 발달 재활을 돕는 바우처 사업 유형의 샘플입니다.", "lifeNmArray": "영유아,아동,청소년", "trgterIndvdlNmArray": "장애인", "intrsThemaNmArray": "신체건강,교육", "sprtCycNm": "월", "srvPvsnNm": "전자바우처", "aplyMtdNm": "방문", "bizChrDeptNm": "장애인복지과"},
+  {"servId": "SAMPLE-008", "servNm": "[샘플] 에너지 비용 지원", "ctpvNm": "대구광역시", "sggNm": "", "servDgst": "취약가구의 냉난방비 부담을 덜어주는 바우처 사업 유형의 샘플입니다.", "lifeNmArray": "아동,노년,중장년", "trgterIndvdlNmArray": "저소득,장애인", "intrsThemaNmArray": "생활지원", "sprtCycNm": "1회성", "srvPvsnNm": "전자바우처", "aplyMtdNm": "방문", "bizChrDeptNm": "복지정책과"}
+ ]
+}

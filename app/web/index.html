@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>대구 증명지갑</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@600;700&display=swap">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="bar">
+  <div class="brand">
+    <span class="seal" aria-hidden="true">證</span>
+    <div>
+      <h1>대구 증명지갑</h1>
+      <p>덜 보여주고, 더 받는다 — 아동급식 지원 시연</p>
+    </div>
+  </div>
+  <div class="bar-meta">
+    <span class="chip mono" id="net">체인 연결 중…</span>
+    <button class="ghost" id="reset" type="button">처음부터 다시</button>
+  </div>
+</header>
+
+<nav class="steps" id="steps" aria-label="시연 단계"></nav>
+
+<main class="stage">
+  <section class="col wallet-col" aria-label="시민 지갑">
+    <div class="col-head"><span class="who">시민</span><h2>김보호 님의 지갑</h2></div>
+    <div class="phone" id="wallet"></div>
+  </section>
+
+  <section class="col org-col" aria-label="기관">
+    <article class="org" id="org-issuer"></article>
+    <article class="org" id="org-operator"></article>
+    <article class="org" id="org-pos"></article>
+    <article class="org" id="org-monitor"></article>
+  </section>
+
+  <section class="col chain-col" aria-label="온체인 기록">
+    <div class="col-head"><span class="who">블록체인</span><h2>체인에 남은 것</h2></div>
+    <div id="chain"></div>
+  </section>
+</main>
+
+<footer class="sources" id="sources"></footer>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

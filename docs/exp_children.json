@@ -1,0 +1,341 @@
+{
+ "note": "합성 데이터 실험 — 실제 성능이 아님",
+ "seeds": 30,
+ "seconds": 123.8,
+ "detection": [
+  {
+   "split_style": "limit",
+   "condition": "기본",
+   "detector": "기존",
+   "split_recommended": "30/30",
+   "split_reviewed": "30/30",
+   "card_cashing_reviewed": "60/60",
+   "month_end_reviewed": "30/30",
+   "all_fraud_recommended": "120/120",
+   "false_recommendations": 0,
+   "popular_lunch_recommended": 0,
+   "normal_reviews_per_month": 1.7
+  },
+  {
+   "split_style": "limit",
+   "condition": "기본",
+   "detector": "아동 수",
+   "split_recommended": "30/30",
+   "split_reviewed": "30/30",
+   "card_cashing_reviewed": "60/60",
+   "month_end_reviewed": "30/30",
+   "all_fraud_recommended": "120/120",
+   "false_recommendations": 0,
+   "popular_lunch_recommended": 0,
+   "normal_reviews_per_month": 1.7
+  },
+  {
+   "split_style": "limit",
+   "condition": "위장·100%",
+   "detector": "기존",
+   "split_recommended": "17/30",
+   "split_reviewed": "30/30",
+   "card_cashing_reviewed": "60/60",
+   "month_end_reviewed": "30/30",
+   "all_fraud_recommended": "107/120",
+   "false_recommendations": 0,
+   "popular_lunch_recommended": 0,
+   "normal_reviews_per_month": 1.2
+  },
+  {
+   "split_style": "limit",
+   "condition": "위장·100%",
+   "detector": "아동 수",
+   "split_recommended": "30/30",
+   "split_reviewed": "30/30",
+   "card_cashing_reviewed": "60/60",
+   "month_end_reviewed": "30/30",
+   "all_fraud_recommended": "120/120",
+   "false_recommendations": 0,
+   "popular_lunch_recommended": 0,
+   "normal_reviews_per_month": 1.2
+  },
+  {
+   "split_style": "limit",
+   "condition": "위장·50%",
+   "detector": "기존",
+   "split_recommended": "0/30",
+   "split_reviewed": "20/30",
+   "card_cashing_reviewed": "60/60",
+   "month_end_reviewed": "30/30",
+   "all_fraud_recommended": "90/120",
+   "false_recommendations": 0,
+   "popular_lunch_recommended": 0,
+   "normal_reviews_per_month": 1.2
+  },
+  {
+   "split_style": "limit",
+   "condition": "위장·50%",
+   "detector": "아동 수",
+   "split_recommended": "13/30",
+   "split_reviewed": "25/30",
+   "card_cashing_reviewed": "60/60",
+   "month_end_reviewed": "30/30",
+   "all_fraud_recommended": "103/120",
+   "false_recommendations": 0,
+   "popular_lunch_recommended": 0,
+   "normal_reviews_per_month": 1.2
+  },
+  {
+   "split_style": "limit",
+   "condition": "위장·30%",
+   "detector": "기존",
+   "split_recommended": "0/30",
+   "split_reviewed": "1/30",
+   "card_cashing_reviewed": "60/60",
+   "month_end_reviewed": "30/30",
+   "all_fraud_recommended": "89/120",
+   "false_recommendations": 0,
+   "popular_lunch_recommended": 0,
+   "normal_reviews_per_month": 1.3
+  },
+  {
+   "split_style": "limit",
+   "condition": "위장·30%",
+   "detector": "아동 수",
+   "split_recommended": "0/30",
+   "split_reviewed": "3/30",
+   "card_cashing_reviewed": "60/60",
+   "month_end_reviewed": "30/30",
+   "all_fraud_recommended": "89/120",
+   "false_recommendations": 0,
+   "popular_lunch_recommended": 0,
+   "normal_reviews_per_month": 1.3
+  },
+  {
+   "split_style": "limit",
+   "condition": "위장·10%",
+   "detector": "기존",
+   "split_recommended": "0/30",
+   "split_reviewed": "0/30",
+   "card_cashing_reviewed": "24/60",
+   "month_end_reviewed": "30/30",
+   "all_fraud_recommended": "28/120",
+   "false_recommendations": 0,
+   "popular_lunch_recommended": 0,
+   "normal_reviews_per_month": 1.3
+  },
+  {
+   "split_style": "limit",
+   "condition": "위장·10%",
+   "detector": "아동 수",
+   "split_recommended": "0/30",
+   "split_reviewed": "0/30",
+   "card_cashing_reviewed": "24/60",
+   "month_end_reviewed": "30/30",
+   "all_fraud_recommended": "28/120",
+   "false_recommendations": 0,
+   "popular_lunch_recommended": 0,
+   "normal_reviews_per_month": 1.3
+  },
+  {
+   "split_style": "evasive",
+   "condition": "기본",
+   "detector": "기존",
+   "split_recommended": "0/30",
+   "split_reviewed": "0/30",
+   "card_cashing_reviewed": "60/60",
+   "month_end_reviewed": "30/30",
+   "all_fraud_recommended": "90/120",
+   "false_recommendations": 0,
+   "popular_lunch_recommended": 0,
+   "normal_reviews_per_month": 1.6
+  },
+  {
+   "split_style": "evasive",
+   "condition": "기본",
+   "detector": "아동 수",
+   "split_recommended": "11/30",
+   "split_reviewed": "30/30",
+   "card_cashing_reviewed": "60/60",
+   "month_end_reviewed": "30/30",
+   "all_fraud_recommended": "101/120",
+   "false_recommendations": 0,
+   "popular_lunch_recommended": 0,
+   "normal_reviews_per_month": 1.6
+  },
+  {
+   "split_style": "evasive",
+   "condition": "위장·100%",
+   "detector": "기존",
+   "split_recommended": "0/30",
+   "split_reviewed": "0/30",
+   "card_cashing_reviewed": "60/60",
+   "month_end_reviewed": "30/30",
+   "all_fraud_recommended": "90/120",
+   "false_recommendations": 0,
+   "popular_lunch_recommended": 0,
+   "normal_reviews_per_month": 1.2
+  },
+  {
+   "split_style": "evasive",
+   "condition": "위장·100%",
+   "detector": "아동 수",
+   "split_recommended": "4/30",
+   "split_reviewed": "25/30",
+   "card_cashing_reviewed": "60/60",
+   "month_end_reviewed": "30/30",
+   "all_fraud_recommended": "94/120",
+   "false_recommendations": 0,
+   "popular_lunch_recommended": 0,
+   "normal_reviews_per_month": 1.2
+  },
+  {
+   "split_style": "evasive",
+   "condition": "위장·50%",
+   "detector": "기존",
+   "split_recommended": "0/30",
+   "split_reviewed": "0/30",
+   "card_cashing_reviewed": "60/60",
+   "month_end_reviewed": "30/30",
+   "all_fraud_recommended": "90/120",
+   "false_recommendations": 0,
+   "popular_lunch_recommended": 0,
+   "normal_reviews_per_month": 1.3
+  },
+  {
+   "split_style": "evasive",
+   "condition": "위장·50%",
+   "detector": "아동 수",
+   "split_recommended": "0/30",
+   "split_reviewed": "5/30",
+   "card_cashing_reviewed": "60/60",
+   "month_end_reviewed": "30/30",
+   "all_fraud_recommended": "90/120",
+   "false_recommendations": 0,
+   "popular_lunch_recommended": 0,
+   "normal_reviews_per_month": 1.3
+  },
+  {
+   "split_style": "evasive",
+   "condition": "위장·30%",
+   "detector": "기존",
+   "split_recommended": "0/30",
+   "split_reviewed": "0/30",
+   "card_cashing_reviewed": "60/60",
+   "month_end_reviewed": "30/30",
+   "all_fraud_recommended": "89/120",
+   "false_recommendations": 0,
+   "popular_lunch_recommended": 0,
+   "normal_reviews_per_month": 1.3
+  },
+  {
+   "split_style": "evasive",
+   "condition": "위장·30%",
+   "detector": "아동 수",
+   "split_recommended": "0/30",
+   "split_reviewed": "1/30",
+   "card_cashing_reviewed": "60/60",
+   "month_end_reviewed": "30/30",
+   "all_fraud_recommended": "89/120",
+   "false_recommendations": 0,
+   "popular_lunch_recommended": 0,
+   "normal_reviews_per_month": 1.3
+  },
+  {
+   "split_style": "evasive",
+   "condition": "위장·10%",
+   "detector": "기존",
+   "split_recommended": "0/30",
+   "split_reviewed": "0/30",
+   "card_cashing_reviewed": "24/60",
+   "month_end_reviewed": "30/30",
+   "all_fraud_recommended": "28/120",
+   "false_recommendations": 0,
+   "popular_lunch_recommended": 0,
+   "normal_reviews_per_month": 1.3
+  },
+  {
+   "split_style": "evasive",
+   "condition": "위장·10%",
+   "detector": "아동 수",
+   "split_recommended": "0/30",
+   "split_reviewed": "0/30",
+   "card_cashing_reviewed": "24/60",
+   "month_end_reviewed": "30/30",
+   "all_fraud_recommended": "28/120",
+   "false_recommendations": 0,
+   "popular_lunch_recommended": 0,
+   "normal_reviews_per_month": 1.3
+  }
+ ],
+ "cap_policy": [
+  {
+   "split_style": "limit",
+   "tolerance": 1.0,
+   "legit_payments_rejected_pct": 4.47,
+   "legit_beneficiaries_hit_pct": 55.5,
+   "legit_amount_rejected_per_month": 948185,
+   "fraud_amount_blocked_pct": {
+    "card_cashing": 0.3,
+    "split_payment": 39.2,
+    "month_end_drain": 0.6
+   }
+  },
+  {
+   "split_style": "limit",
+   "tolerance": 1.2,
+   "legit_payments_rejected_pct": 3.03,
+   "legit_beneficiaries_hit_pct": 42.6,
+   "legit_amount_rejected_per_month": 698425,
+   "fraud_amount_blocked_pct": {
+    "card_cashing": 0.3,
+    "split_payment": 38.8,
+    "month_end_drain": 0.5
+   }
+  },
+  {
+   "split_style": "limit",
+   "tolerance": 1.5,
+   "legit_payments_rejected_pct": 1.48,
+   "legit_beneficiaries_hit_pct": 26.0,
+   "legit_amount_rejected_per_month": 374948,
+   "fraud_amount_blocked_pct": {
+    "card_cashing": 0.2,
+    "split_payment": 32.2,
+    "month_end_drain": 0.2
+   }
+  },
+  {
+   "split_style": "evasive",
+   "tolerance": 1.0,
+   "legit_payments_rejected_pct": 4.48,
+   "legit_beneficiaries_hit_pct": 55.7,
+   "legit_amount_rejected_per_month": 949645,
+   "fraud_amount_blocked_pct": {
+    "split_payment": 40.7,
+    "card_cashing": 0.3,
+    "month_end_drain": 0.7
+   }
+  },
+  {
+   "split_style": "evasive",
+   "tolerance": 1.2,
+   "legit_payments_rejected_pct": 3.03,
+   "legit_beneficiaries_hit_pct": 42.8,
+   "legit_amount_rejected_per_month": 700678,
+   "fraud_amount_blocked_pct": {
+    "split_payment": 40.5,
+    "card_cashing": 0.3,
+    "month_end_drain": 0.5
+   }
+  },
+  {
+   "split_style": "evasive",
+   "tolerance": 1.5,
+   "legit_payments_rejected_pct": 1.48,
+   "legit_beneficiaries_hit_pct": 26.2,
+   "legit_amount_rejected_per_month": 376462,
+   "fraud_amount_blocked_pct": {
+    "split_payment": 32.5,
+    "card_cashing": 0.2,
+    "month_end_drain": 0.2
+   }
+  }
+ ]
+}

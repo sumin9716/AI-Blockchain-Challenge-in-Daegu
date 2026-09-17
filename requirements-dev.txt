@@ -1,0 +1,3 @@
+-r requirements.txt
+# 표준 구현체 교차 검증 (tests/test_sdjwt_interop.py)
+sd-jwt==0.10.4

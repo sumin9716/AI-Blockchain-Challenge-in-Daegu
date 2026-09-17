@@ -1,0 +1,19 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+tools/solcjs/node_modules/
+deployments/*.issuer.json
+dist/
+.DS_Store
+*.log
+
+# 제안서 빌드 중간물 (scripts/build_proposal.py 로 다시 만든다)
+docs/proposal/preview/
+docs/proposal/.render.html
+
+# 서식: 공식 원본과 빈 작성본만 올린다. 팀원 인적사항·서명이 들어간 사본은 올리지 않는다
+docs/forms/*
+!docs/forms/원본_붙임1-4_참가제출서류.hwpx
+!docs/forms/붙임1-3_참가신청서류_작성본.hwpx
