@@ -90,11 +90,13 @@ py -3 -m venv .venv
 
 키 없이 가맹점 파일데이터를 다시 받으려면 `fetch_public_data.py mealcard-file`.
 
-**Polygon Amoy 테스트넷에 기록** — 테스트넷 전용 새 지갑에 파우셋에서 테스트 POL을 **1 POL 이상** 받고(배포 ≈ 15.3M gas, 30 gwei 기준 ≈ 0.46 POL — 로컬 EVM 실측값이며, 시연까지 ≈ 0.2 POL 이 더 듭니다), `.env` 에 `OPERATOR_PRIVATE_KEY` 를 넣은 뒤:
+**Polygon Amoy 테스트넷에 기록** — 테스트넷 전용 새 지갑에 파우셋에서 테스트 POL을 **1.2 POL 이상** 받고(배포 ≈ 15.3M gas — 로컬 EVM 실측값. Amoy 노드가 제안하는 우선순위 수수료 50 gwei 기준 ≈ 0.77 POL, 시연 한 바퀴에 ≈ 0.35 POL 이 더 듭니다), `.env` 에 `OPERATOR_PRIVATE_KEY` 를 넣은 뒤:
 
 ```bash
 .venv/bin/python scripts/deploy_amoy.py     # 배포 + 서구청 등록 + 가맹점 259곳 등록
 ```
+
+기본 RPC(`rpc-amoy.polygon.technology`)가 막힌 네트워크에서는 `RPC_URL` 에 다른 공개 Amoy 끝점(예: `https://polygon-amoy-bor-rpc.publicnode.com`)을 넣으면 됩니다. Polygon 은 PoA 체인이라 블록 헤더가 이더리움과 다른데, 연결 계층이 PoA 미들웨어를 자동으로 붙입니다.
 
 `deployments/amoy.json`(주소·chain id·배포 블록·트랜잭션별 해시·가스)과 `deployments/amoy.issuer.json`(서구청 서명키 — 비밀, 저장소에 올라가지 않음)이 생깁니다. `.env` 에서 `CHAIN_MODE=rpc` 로 바꾸고 서버를 켜면 기존 배포에 붙어 모든 트랜잭션이 테스트넷에 남고, 화면의 해시가 Polygonscan 링크가 됩니다. 노드의 chain id 가 배포 기록과 다르면 `WRONG_NETWORK` 로 켜지지 않습니다. 서명키를 교체·폐기하면 서버가 서명키 파일을 현재 키 + 모든 키로 다시 써서, 다시 켜도 이전 증명이 검증됩니다. 사업 종료 시연(8단계)은 체인 시각을 옮겨야 해서 로컬 EVM 전용입니다.
 

@@ -44,13 +44,11 @@ AMOY_BLOCK_SECONDS = 2   # Polygon Amoy 블록 간격(대략) — 훑을 범위�
 
 def from_rpc(dep_file: Path, rpc_url: str, explorer: str | None, *, to_block: int | None = None, w3=None) -> dict:
     """배포 블록부터 to_block(기본 최신)까지 읽는다. w3 는 테스트에서 로컬 EVM 을 끼우기 위한 자리."""
-    from app.chain import load_artifact
+    from app.chain import http_web3, load_artifact
 
     dep = json.loads(dep_file.read_text(encoding="utf-8"))
     if w3 is None:
-        from web3 import Web3
-
-        w3 = Web3(Web3.HTTPProvider(rpc_url, request_kwargs={"timeout": 30}))
+        w3 = http_web3(rpc_url)   # PoA 미들웨어 포함 — Polygon 블록은 extraData 가 길다
     if not w3.is_connected():
         sys.exit(f"RPC에 연결할 수 없습니다: {rpc_url}")
     registry = w3.eth.contract(address=dep["CredentialRegistry"], abi=load_artifact("CredentialRegistry")["abi"])
