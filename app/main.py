@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import matching
+from .adapters import describe_adapters
 from .chain import ChainError
 from .config import load_settings
 from .world import CLAIM_LABELS, DemoError, World
@@ -178,5 +179,12 @@ def monitor_restore(body: MerchantBody):
 @app.get("/api/merchants")
 def merchants(q: str = "", limit: int = 20):
     q = q.strip()
-    rows = [m for m in world.merchants.whitelist.values() if not q or q in m["name"] or q in m["road_address"]]
+    with world.lock:   # reset · 화이트리스트 등록과 겹치면 dict 가 바뀌는 중일 수 있다
+        rows = [m for m in world.merchants.whitelist.values() if not q or q in m["name"] or q in m.get("road_address", "")]
     return {"count": len(rows), "items": rows[: max(1, min(limit, 100))]}
+
+
+@app.get("/api/adapters")
+def adapters():
+    """체인 어댑터(로컬 EVM · Amoy · 대구체인)와 D마일 게이트웨이의 설정 상태. 비밀값은 없다."""
+    return describe_adapters(world.settings)

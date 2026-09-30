@@ -6,45 +6,46 @@ window.TESTNET_EVIDENCE = {
   "voucher": "0x82c839Fa4a41E158f613EC8A1A84Be3c816D370F",
   "explorer": null,
   "from_block": 1,
-  "to_block": 12,
-  "tx_count": 12,
-  "total_gas": 21105838,
-  "first_timestamp": 1789652091,
-  "last_timestamp": 1789652139,
-  "privacy_passed": 12,
+  "to_block": 15,
+  "tx_count": 13,
+  "total_gas": 21556888,
+  "first_timestamp": 1790744446,
+  "last_timestamp": 1790744498,
+  "privacy_passed": 13,
   "event_counts": {
    "IssuerRegistered": 1,
    "MerchantUpdated": 380,
    "Granted": 1,
-   "Transfer": 2,
+   "Transfer": 3,
    "Paid": 1,
-   "CredentialRevoked": 1
+   "CredentialRevoked": 1,
+   "Expired": 1
   },
   "gas_by_kind": [
    {
     "kind": "컨트랙트 배포",
     "count": 2,
-    "gas": 2210030
+    "gas": 2598562
    },
    {
     "kind": "발급기관 등록",
     "count": 1,
-    "gas": 138269
+    "gas": 138361
    },
    {
     "kind": "가맹점 화이트리스트 반영",
     "count": 5,
-    "gas": 18376850
+    "gas": 18390225
    },
    {
     "kind": "지원금 지급",
     "count": 1,
-    "gas": 195015
+    "gas": 195094
    },
    {
     "kind": "결제",
     "count": 1,
-    "gas": 107534
+    "gas": 107568
    },
    {
     "kind": "증명 폐기",
@@ -54,19 +55,24 @@ window.TESTNET_EVIDENCE = {
    {
     "kind": "가맹점 이용 정지",
     "count": 1,
-    "gas": 27742
+    "gas": 27800
+   },
+   {
+    "kind": "사업 종료 소각",
+    "count": 1,
+    "gas": 48880
    }
   ],
   "source": "results",
-  "generated_at": 1790741275
+  "generated_at": 1790744537
  },
  "rows": [
   {
-   "hash": "0x96bee462e8b501e063d394f87e728a3ab6ca2259119d06c882362d59d04b6d26",
+   "hash": "0x7db0adde1190eee1f00ba7816a327405169ac99243864ca0648612e8ab822455",
    "block": 1,
-   "tx_index": 11,
-   "timestamp": 1789652091,
-   "gas_used": 686915,
+   "tx_index": 12,
+   "timestamp": 1790744446,
+   "gas_used": 800789,
    "status": 1,
    "events": [],
    "counts": {},
@@ -76,11 +82,11 @@ window.TESTNET_EVIDENCE = {
    "label": "CredentialRegistry 배포"
   },
   {
-   "hash": "0x20f1bfae76cb4907226e3a9adff6b74f748d6cae4a057eeecabd4e33f3389e4a",
+   "hash": "0x754731df0945d76a7332c30ba40bf286b7c89ee3ce4a2e9765ff8c5e2461444f",
    "block": 2,
-   "tx_index": 10,
-   "timestamp": 1789652091,
-   "gas_used": 1523115,
+   "tx_index": 11,
+   "timestamp": 1790744446,
+   "gas_used": 1797773,
    "status": 1,
    "events": [],
    "counts": {},
@@ -90,11 +96,11 @@ window.TESTNET_EVIDENCE = {
    "label": "PurposeVoucher 배포"
   },
   {
-   "hash": "0x7a932d5558124d6ae89a56a88e2b4e68d55b08340c890872a16b837a964629a1",
+   "hash": "0x9e6c2554d3dd49fda3e0bf170150e2362871bdd50827b2f2a33b6816e2571f1f",
    "block": 3,
-   "tx_index": 9,
-   "timestamp": 1789652092,
-   "gas_used": 138269,
+   "tx_index": 10,
+   "timestamp": 1790744446,
+   "gas_used": 138361,
    "status": 1,
    "events": [
     "IssuerRegistered"
@@ -110,9 +116,9 @@ window.TESTNET_EVIDENCE = {
   {
    "hash": "0xa70719b4a36f565214602e210fb7ca0d76c4e3e997f1568dfba7e106bc992a2e",
    "block": 4,
-   "tx_index": 8,
-   "timestamp": 1789652092,
-   "gas_used": 4841355,
+   "tx_index": 9,
+   "timestamp": 1790744447,
+   "gas_used": 4844877,
    "status": 1,
    "events": [
     "MerchantUpdated",
@@ -225,11 +231,11 @@ window.TESTNET_EVIDENCE = {
    "label": "공공데이터 가맹점 화이트리스트 반영 (1–100)"
   },
   {
-   "hash": "0x99e2615dbfee2397d8f72069dd55ef7b04b5970d852b7f796f57e8cd3dfa8c2b",
+   "hash": "0x15e27dba3892dfcd08ce1116d07426e42d8e6cd4ec27a5daa107008360648093",
    "block": 5,
-   "tx_index": 7,
-   "timestamp": 1789652093,
-   "gas_used": 4841307,
+   "tx_index": 8,
+   "timestamp": 1790744448,
+   "gas_used": 4844829,
    "status": 1,
    "events": [
     "MerchantUpdated",
@@ -344,9 +350,9 @@ window.TESTNET_EVIDENCE = {
   {
    "hash": "0xdbfbbbbcc8b970588f3163ddc427362785a037a35882a7b3207056e70bee661f",
    "block": 6,
-   "tx_index": 6,
-   "timestamp": 1789652094,
-   "gas_used": 2866013,
+   "tx_index": 7,
+   "timestamp": 1790744449,
+   "gas_used": 2868100,
    "status": 1,
    "events": [
     "MerchantUpdated",
@@ -418,11 +424,11 @@ window.TESTNET_EVIDENCE = {
    "label": "공공데이터 가맹점 화이트리스트 반영 (201–259)"
   },
   {
-   "hash": "0x7d1d37713742001554773c500a957f2e3d3be6071417a7309dcc93b46cc81022",
+   "hash": "0x562b91210fd282d5068492e4691ebe8bdda72c4f68c93375144af4b99d1c1567",
    "block": 7,
-   "tx_index": 5,
-   "timestamp": 1789652128,
-   "gas_used": 195015,
+   "tx_index": 6,
+   "timestamp": 1790744483,
+   "gas_used": 195094,
    "status": 1,
    "events": [
     "Granted",
@@ -438,11 +444,11 @@ window.TESTNET_EVIDENCE = {
    "label": "집행기관이 목적성 지원금 지급"
   },
   {
-   "hash": "0xd52c7147937f718f5623e4d5af831dd2761e75d3cdd191b8082de11a8c928511",
+   "hash": "0x526f91690fe09316d0ba75f836e13a38665f6585d813979468fd5a99d81e2caf",
    "block": 8,
-   "tx_index": 4,
-   "timestamp": 1789652131,
-   "gas_used": 107534,
+   "tx_index": 5,
+   "timestamp": 1790744486,
+   "gas_used": 107568,
    "status": 1,
    "events": [
     "Paid",
@@ -458,10 +464,10 @@ window.TESTNET_EVIDENCE = {
    "label": "결제 8,000원 — 소문난부자돼지국밥"
   },
   {
-   "hash": "0xc186fa9bdace47079f0a6f3a029e3facb43f30ec6fd3dd8452fc51befa5312ba",
+   "hash": "0xe2ae32c896e266fa875cf918f6861e27a995b534e1a7f6350a2e0e832c585dd9",
    "block": 9,
-   "tx_index": 3,
-   "timestamp": 1789652133,
+   "tx_index": 4,
+   "timestamp": 1790744488,
    "gas_used": 50398,
    "status": 1,
    "events": [
@@ -478,9 +484,9 @@ window.TESTNET_EVIDENCE = {
   {
    "hash": "0x9b78c2f6059860290833a9413e7feec3d46ff7facb658716fa65c8943f93c58f",
    "block": 10,
-   "tx_index": 2,
-   "timestamp": 1789652138,
-   "gas_used": 4841235,
+   "tx_index": 3,
+   "timestamp": 1790744494,
+   "gas_used": 4844757,
    "status": 1,
    "events": [
     "MerchantUpdated",
@@ -595,9 +601,9 @@ window.TESTNET_EVIDENCE = {
   {
    "hash": "0x2f626f0d78dd1a90fdd31c49a92b3c74a79e4dbd9e78d9f0a8a647b563aec434",
    "block": 11,
-   "tx_index": 1,
-   "timestamp": 1789652138,
-   "gas_used": 986940,
+   "tx_index": 2,
+   "timestamp": 1790744494,
+   "gas_used": 987662,
    "status": 1,
    "events": [
     "MerchantUpdated",
@@ -632,9 +638,9 @@ window.TESTNET_EVIDENCE = {
   {
    "hash": "0x9cf73b816f2a38a7f19be9906cc432259c4f664847048361cfd9a255acb92886",
    "block": 12,
-   "tx_index": 0,
-   "timestamp": 1789652139,
-   "gas_used": 27742,
+   "tx_index": 1,
+   "timestamp": 1790744496,
+   "gas_used": 27800,
    "status": 1,
    "events": [
     "MerchantUpdated"
@@ -646,6 +652,26 @@ window.TESTNET_EVIDENCE = {
    "explorer": null,
    "kind": "가맹점 이용 정지",
    "label": "가맹점 이용 정지 — [모의] 편의점 C009"
+  },
+  {
+   "hash": "0xc74bdce7f817cd780a8a075d5705cde7ce83b60ecc28c5246ccd0425167ee2a7",
+   "block": 15,
+   "tx_index": 0,
+   "timestamp": 1790744498,
+   "gas_used": 48880,
+   "status": 1,
+   "events": [
+    "Expired",
+    "Transfer"
+   ],
+   "counts": {
+    "Expired": 1,
+    "Transfer": 1
+   },
+   "privacy_check": true,
+   "explorer": null,
+   "kind": "사업 종료 소각",
+   "label": "사업 기간 종료 — 미사용 잔액 자동 소각 (반납)"
   }
  ]
 };

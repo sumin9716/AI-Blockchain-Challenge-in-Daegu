@@ -31,7 +31,8 @@ ALLOWED_STRINGS = {("IssuerRegistered", "name")}   # 기관명 — 사람이 아
 
 # 이벤트 조합 → 사람이 읽는 종류(kind). 앞에 있을수록 우선한다.
 _KIND_PRIORITY = ["Granted", "Paid", "Expired", "Rebound", "CredentialRevoked", "Settled", "MerchantUpdated",
-                  "IssuerRegistered", "IssuerKeyRetired", "IssuerKeyAdded", "IssuerActiveChanged", "Transfer"]
+                  "IssuerRegistered", "IssuerKeyRetired", "IssuerKeyAdded", "IssuerControllerChanged", "IssuerActiveChanged",
+                  "Transfer"]
 _KIND_NAMES = {
     "Granted": "지원금 지급",
     "Paid": "결제",
@@ -42,6 +43,7 @@ _KIND_NAMES = {
     "IssuerRegistered": "발급기관 등록",
     "IssuerKeyRetired": "발급기관 키 폐기",
     "IssuerKeyAdded": "발급기관 키 추가",
+    "IssuerControllerChanged": "발급기관 관리 계정 교체",
     "Transfer": "토큰 이동",
 }
 
@@ -303,12 +305,37 @@ def _ranges(start: int, end: int, batch: int):
         a = b + 1
 
 
+RANGE_ERROR_WORDS = ("range", "limit", "too many", "exceed")   # 공개 RPC 가 넓은 범위를 거부할 때 쓰는 말
+RANGE_ERROR_CODES = (-32005, -32602)                             # limit exceeded · invalid params(범위 초과)
+
+
+def is_range_error(exc: BaseException) -> bool:
+    """제공자가 '범위가 넓다'고 거부한 것인지 — 그럴 때만 범위를 줄인다. 네트워크 장애·인증 오류는 줄여 봐야 소용없다."""
+    for a in getattr(exc, "args", ()):
+        if isinstance(a, dict):
+            if a.get("code") in RANGE_ERROR_CODES:
+                return True
+            text = str(a.get("message", "")).lower()
+        else:
+            text = str(a).lower()
+        if any(w in text for w in RANGE_ERROR_WORDS):
+            return True
+    code = getattr(exc, "code", None)
+    if code in RANGE_ERROR_CODES:
+        return True
+    return any(w in str(exc).lower() for w in RANGE_ERROR_WORDS)
+
+
 def _get_logs_resilient(w3, addresses, start: int, end: int) -> list:
-    """범위가 넓다고 거부하면 절반씩 줄여 다시 읽는다. 최소 범위에서도 실패하면 그대로 올린다."""
+    """범위가 넓다고 거부하면 절반씩 줄여 다시 읽는다. 최소 범위에서도 실패하면 그대로 올린다.
+
+    범위와 무관한 오류(연결 끊김, 인증, 잘못된 주소)는 바로 올린다 — 그런 오류에 범위를 줄이면
+    한 블록짜리 호출 수천 번을 더 하고 나서야 같은 오류로 끝난다.
+    """
     try:
         return list(w3.eth.get_logs({"address": addresses, "fromBlock": start, "toBlock": end}))
-    except Exception:
-        if end - start + 1 <= MIN_BATCH:
+    except Exception as exc:
+        if not is_range_error(exc) or end - start + 1 <= MIN_BATCH:
             raise
         mid = (start + end) // 2
         return _get_logs_resilient(w3, addresses, start, mid) + _get_logs_resilient(w3, addresses, mid + 1, end)

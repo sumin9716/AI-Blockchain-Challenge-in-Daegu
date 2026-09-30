@@ -2,8 +2,10 @@
 마지막에 녹화 모드(?present=1)로 다시 열어 자막·다음 버튼이 보이는 화면도 한 장 남긴다.
 
 제안요약서 스크린샷과 시연 영상 준비용이다. 서버가 켜져 있어야 한다(.venv/bin/python -m app).
-  .venv/bin/python scripts/capture_demo.py [출력폴더]      기본: docs/screens
+  TZ=Asia/Seoul .venv/bin/python scripts/capture_demo.py [출력폴더]      기본: docs/screens
 크롬 경로가 다르면 CHROME 환경변수로, 추가 플래그는 CHROME_FLAGS로 지정한다.
+화면의 시계·결제 시각은 브라우저의 시간대를 따르므로 TZ=Asia/Seoul 로 실행해야 한국 시간이 찍힌다(서버도 같은 TZ 로).
+8단계(사업 종료·소각)는 로컬 EVM 에서만 실행된다 — 테스트넷(CHAIN_MODE=rpc)에서는 체인 시각을 옮길 수 없어 건너뛴다.
 """
 from __future__ import annotations
 
@@ -99,6 +101,10 @@ def main() -> None:
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs" / "screens"
     out.mkdir(parents=True, exist_ok=True)
     httpx.post(f"{BASE}/api/demo/reset", timeout=60).raise_for_status()
+    chain = httpx.get(f"{BASE}/api/state", timeout=60).json()["chain"]
+    local = chain.get("network", "local") == "local"
+    if not os.environ.get("TZ", "").startswith("Asia/Seoul"):
+        print("  참고: TZ=Asia/Seoul 로 실행하면 화면의 시각이 한국 시간으로 찍힙니다.")
 
     profile = tempfile.mkdtemp(prefix="daegu-capture-")
     port = 9333
@@ -156,9 +162,15 @@ def main() -> None:
         step("7_scan", "지난 30일 결제 분석", [("07_scan_monitor.png", "#org-monitor", 10)])
         step("7b_suspend", "확인했음 → 온체인 정지", [("07b_suspend_monitor.png", "#org-monitor", 10)])
         step("7c_pay_suspended", "결제하기", [("07c_pay_suspended_pos.png", "#org-pos", 10), ("07_full.png", None, 0)])
-        step("8_end", "사업 기간 종료 → 미사용 잔액 소각", [("08_end.png", None, 0), ("08_end_wallet.png", "#wallet", 12)])
-        if not (results["steps"][-1]["snapshot"]["state"].get("program") or {}).get("ended"):
-            print("  주의: 서버에 사업 종료 기능이 없어 8단계는 실행되지 않았습니다 (POST /api/program/end).")
+        if local:
+            step("8_end", "사업 기간 종료 → 미사용 잔액 소각", [("08_end.png", None, 0), ("08_end_wallet.png", "#wallet", 12)])
+            if not (results["steps"][-1]["snapshot"]["state"].get("program") or {}).get("ended"):
+                print("  주의: 서버에 사업 종료 기능이 없어 8단계는 실행되지 않았습니다 (POST /api/program/end).")
+        else:
+            print(f"8_end: 건너뜀 — {chain.get('network_name') or chain['network']} 에서는 체인 시각을 옮길 수 없습니다. "
+                  "사업 종료일이 지난 뒤 burnExpired 를 호출하면 같은 동작을 합니다 (로컬 EVM 에서만 캡처).")
+            results["steps"].append({"key": "8_end", "button": None, "skipped": True,
+                                     "reason": f"{chain['network']}: 테스트넷에서는 체인 시각 이동 불가 — 종료일 이후 burnExpired"})
 
         # 두 번째 패스 — 녹화 모드(?present=1): 자막·다음 버튼·스포트라이트가 보이는 첫 화면
         httpx.post(f"{BASE}/api/demo/reset", timeout=60).raise_for_status()
@@ -174,8 +186,10 @@ def main() -> None:
         p.js("(() => { document.getElementById('toast').hidden = true; window.scrollTo(0, 0); return true; })()")
         time.sleep(0.5)
         p.shot(out / "09_present_mode.png")
+        # 이 패스는 초기화 뒤에 도니, 체인 기록(snapshot.state.chain)은 넣지 않는다 — testnet_evidence.py 가
+        # 마지막 snapshot 의 체인 기록으로 10번 슬라이드를 만들기 때문에 8단계까지의 기록이 그대로 남아야 한다.
         results["steps"].append({"key": "9_present_mode", "button": "다음 → ×3 (?present=1)", "ms": int((time.time() - t0) * 1000),
-                                 "snapshot": p.js("JSON.parse(JSON.stringify({flow: S.flow, present: S.present, state: S.state}))")})
+                                 "snapshot": p.js("JSON.parse(JSON.stringify({flow: S.flow, present: S.present, flow_total: flowItems().length, tx_count: S.state.chain.tx_count}))")})
         print(f"9_present_mode: 녹화 모드 3단계 진행 — {int((time.time() - t0) * 1000)}ms")
     finally:
         chrome.terminate()

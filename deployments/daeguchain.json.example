@@ -1,0 +1,16 @@
+{
+ "network": "daeguchain",
+ "chain_id": null,
+ "deploy_block": 0,
+ "CredentialRegistry": "0x0000000000000000000000000000000000000000",
+ "PurposeVoucher": "0x0000000000000000000000000000000000000000",
+ "operator": "0x0000000000000000000000000000000000000000",
+ "valid_until": 0,
+ "issuer_kid": "daegu-seogu",
+ "whitelist_gungu": "서구",
+ "whitelist_shop_ids": [],
+ "deployed_at": null,
+ "total_gas": 0,
+ "transactions": [],
+ "_note": "예시 파일. 대구체인 API 확보 후 `scripts/deploy_amoy.py --network daeguchain` 이 실제 값으로 daeguchain.json 을 만든다. chain_id 는 DAEGUCHAIN_CHAIN_ID 로 정해진다."
+}

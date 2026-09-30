@@ -9,10 +9,12 @@ pragma solidity ^0.8.24;
 ///      NotGovernor              대구시(governor)가 아닌 계정이 신뢰 목록을 고침
 ///      NotIssuerController      발급기관 관리 계정이 아닌데 폐기·키 교체
 ///      IssuerAlreadyRegistered  같은 ID로 두 번 등록
-///      UnknownIssuer            등록된 적 없는 발급기관을 정지·복구
+///      UnknownIssuer            등록된 적 없는 발급기관을 정지·복구·관리 계정 교체
 ///      ZeroAddress              관리 계정 주소가 0
 ///      IssuerInactive           정지된 발급기관이 폐기 시도
 ///      AlreadyRevoked           이미 켜진 폐기 비트를 다시 켬
+///      SameKey                  지금 쓰는 키와 같은 지문으로 교체 시도(아무 일도 안 하는 교체가 기록으로 남지 않게)
+///      KeyNotTrusted            신뢰 목록에 없는(이미 폐기됐거나 등록된 적 없는) 키를 폐기 시도
 contract CredentialRegistry {
     struct Issuer {
         address controller;    // 폐기·키 교체 권한을 가진 발급기관 계정
@@ -36,6 +38,7 @@ contract CredentialRegistry {
     event IssuerKeyAdded(bytes32 indexed issuerId, bytes32 keyThumbprint);
     event IssuerKeyRetired(bytes32 indexed issuerId, bytes32 keyThumbprint);
     event IssuerActiveChanged(bytes32 indexed issuerId, bool active);
+    event IssuerControllerChanged(bytes32 indexed issuerId, address oldController, address newController);
     event CredentialRevoked(bytes32 indexed issuerId, uint256 indexed statusIndex);
 
     error NotGovernor();
@@ -45,6 +48,8 @@ contract CredentialRegistry {
     error ZeroAddress();
     error IssuerInactive();
     error AlreadyRevoked();
+    error SameKey();
+    error KeyNotTrusted();
 
     constructor() {
         governor = msg.sender;
@@ -78,10 +83,21 @@ contract CredentialRegistry {
         emit IssuerActiveChanged(issuerId, active);
     }
 
-    /// @notice 새 서명키로 교체한다.
+    /// @notice 발급기관의 관리 계정(폐기·키 교체 권한)을 바꾼다. 구청이 관리 키를 잃어버렸을 때 쓴다 —
+    ///         정지 후 재등록하면 그 발급기관에 기반한 지급이 전부 멈추지만, 이 함수는 신뢰 목록과 폐기 비트를 그대로 둔다.
+    function setIssuerController(bytes32 issuerId, address controller) external onlyGovernor {
+        address old = issuers[issuerId].controller;
+        if (old == address(0)) revert UnknownIssuer();
+        if (controller == address(0)) revert ZeroAddress();
+        issuers[issuerId].controller = controller;
+        emit IssuerControllerChanged(issuerId, old, controller);
+    }
+
+    /// @notice 새 서명키로 교체한다. 지금 쓰는 키와 같은 지문이면 거부한다(SameKey).
     /// @param retireCurrent 정기 교체면 false(이전 키로 발급한 증명 유지), 키 유출이면 true(그 증명들 즉시 무효).
     function rotateKey(bytes32 issuerId, bytes32 keyThumbprint, bool retireCurrent) external onlyController(issuerId) {
         Issuer storage i = issuers[issuerId];
+        if (keyThumbprint == i.keyThumbprint) revert SameKey();
         if (retireCurrent) {
             _trustedKeys[issuerId][i.keyThumbprint] = false;
             emit IssuerKeyRetired(issuerId, i.keyThumbprint);
@@ -92,7 +108,9 @@ contract CredentialRegistry {
     }
 
     /// @notice 유출된 과거 키를 폐기한다. 그 키로 서명된 증명은 모두 신뢰를 잃는다.
+    ///         신뢰 목록에 없는 키는 거부한다(KeyNotTrusted) — 이미 폐기된 키를 다시 폐기해 "조치한 것처럼" 보이는 기록을 막는다.
     function retireKey(bytes32 issuerId, bytes32 keyThumbprint) external onlyController(issuerId) {
+        if (!_trustedKeys[issuerId][keyThumbprint]) revert KeyNotTrusted();
         _trustedKeys[issuerId][keyThumbprint] = false;
         emit IssuerKeyRetired(issuerId, keyThumbprint);
     }

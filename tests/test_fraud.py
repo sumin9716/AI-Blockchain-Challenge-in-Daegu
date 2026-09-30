@@ -1,6 +1,5 @@
 """AI 부정사용 탐지: 특징 계산, 오탐 방지, 권고→사람 확인→온체인 정지 흐름."""
 import dataclasses
-import os
 
 import pytest
 
@@ -86,8 +85,8 @@ def test_simulation_uses_only_fictional_merchants():
     assert all(s.startswith("SIM-") for s in truth)
 
 
-def test_ai_recommends_human_suspends_chain_enforces():
-    os.environ["MATCHING_ENGINE"] = "rule"
+def test_ai_recommends_human_suspends_chain_enforces(monkeypatch):
+    monkeypatch.setenv("MATCHING_ENGINE", "rule")  # 이 테스트 안에서만 — 다른 테스트로 새지 않게
     from app.main import app
 
     with TestClient(app) as c:

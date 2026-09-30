@@ -12,19 +12,22 @@ const STEP_DEFS = [
   ["부정사용 탐지", "AI 권고 → 사람이 정지"],
   ["사업 종료·소각", "미사용 잔액 자동 반납"],
 ];
-// 녹화 모드 자막 — 단계마다 녹화하면서 말할 한 줄. 마지막은 12단계를 모두 마친 뒤.
+// 녹화 모드 자막 — 단계마다 녹화하면서 말할 한 줄. 마지막은 표준 순서를 모두 마친 뒤.
 const CAPTIONS = [
   "AI가 보호자의 상황 설명을 읽고 받을 수 있는 지원과, 보여줘야 할 최소한의 사실을 정합니다",
   "발급은 체인에 아무것도 쓰지 않습니다 — 트랜잭션 수가 늘지 않습니다",
   "집행기관은 여섯 가지를 확인하지만, 받는 것은 '대상: 예'와 지원금 계산에 필요한 항목뿐입니다",
   "가맹점 단말에는 금액과 승인번호만 뜹니다 — 화이트리스트 밖 업소는 컨트랙트가 거부합니다",
-  "가구 상황이 바뀌면 체인에는 폐기 비트 하나만 켜집니다 — 누구의 증명인지는 남지 않습니다",
+  "가구 상황이 바뀌면 체인에는 폐기 비트 하나만 켜집니다 — 이름이나 개인정보는 기록되지 않습니다",
   "같은 증명을 다시 내면 다섯 번째 확인에서 즉시 실패하고, 결제도 컨트랙트가 막습니다",
   "AI는 가맹점 결제 패턴으로 정지를 권고할 뿐, 온체인 정지는 담당자가 확인하고 누릅니다",
   "사업 기간이 끝나면 남은 지원금은 자동 소각돼 반납됩니다 — 현금화도 이월도 없습니다",
   "한 바퀴가 끝났습니다 — 자격은 증명됐지만, 누가 지원받았는지는 체인에 남지 않았습니다",
 ];
-// 녹화 모드 "다음" 버튼이 따라가는 표준 순서 (12단계). step: 자막 번호, spot: 결과가 나타나는 카드
+// 테스트넷에서는 체인 시각을 옮길 수 없어 8단계 자막이 다르다 (사업 종료일이 실제로 지나야 소각할 수 있다)
+const CAPTION_END_TESTNET = "테스트넷에서는 사업 종료일이 지난 뒤 누구나 burnExpired 로 남은 잔액을 소각합니다";
+const END_TESTNET_TITLE = "테스트넷에서는 종료일 이후 burnExpired 를 호출합니다";
+// 녹화 모드 "다음" 버튼이 따라가는 표준 순서 (로컬 EVM 12단계, 테스트넷 11단계). step: 자막 번호, spot: 결과가 나타나는 카드
 const FLOW = [
   { key: "match", label: "지원 찾기", step: 0, spot: "#wallet" },
   { key: "issue", label: "증명 발급", step: 1, spot: "#org-issuer" },
@@ -63,7 +66,7 @@ const S = {
   fromFlow: false,  // 마지막 동작이 녹화 모드 "다음"으로 실행됐는가
   present: false,   // 녹화 모드
   restoreShop: null,
-  flow: 0,          // 녹화 모드 "다음"이 다음에 실행할 FLOW 인덱스 (FLOW.length + 1 = 마무리 자막)
+  flow: 0,          // 녹화 모드 "다음"이 다음에 실행할 flowItems() 인덱스 (길이 + 1 = 마무리 자막)
 };
 
 // ── helpers ────────────────────────────────────────────
@@ -129,9 +132,9 @@ async function run(key, fn) {
   }
 }
 
-function btn(label, key, onclick, cls = "primary", disabled = false) {
+function btn(label, key, onclick, cls = "primary", disabled = false, title = null) {
   const busy = S.busy === key;
-  return h("button", { type: "button", class: cls, onclick, disabled: disabled || !!S.busy },
+  return h("button", { type: "button", class: cls, onclick, disabled: disabled || !!S.busy, title },
     busy ? [h("span", { class: "spin" }), " 처리 중"] : label);
 }
 
@@ -160,9 +163,14 @@ function stepStatus() {
   return { done, current };
 }
 const ended = () => !!S.state?.program?.ended;
+// 로컬 EVM 인가 — 사업 종료 시연(체인 시각 이동)은 로컬에서만 된다. 상태를 받기 전에는 로컬로 본다.
+const isLocal = () => (S.state?.chain?.network ?? "local") === "local";
+// 녹화 모드 표준 순서. 테스트넷에서는 "사업 종료·소각" 항목을 뺀다 (11단계)
+const flowItems = () => (isLocal() ? FLOW : FLOW.filter((f) => f.key !== "end"));
+const captionFor = (step) => (step === 7 && !isLocal() ? CAPTION_END_TESTNET : CAPTIONS[step]);
 const defaultShop = () => {
   const f = S.state?.merchants.featured || [];
-  return (f.find((m) => !m.demo && !m.simulated) || f[0] || {}).shop_id || null;
+  return (f.find((m) => !m.demo && !m.simulated && !m.real) || f[0] || {}).shop_id || null;
 };
 
 // ── actions ────────────────────────────────────────────
@@ -237,7 +245,7 @@ const act = {
     await api("/api/demo/reset", {});
     Object.assign(S, { match: null, verification: null, lastPay: null, issuedNote: false, revealed: 0, payShop: null, amount: 8000, flow: 0, fromFlow: false, restoreShop: null });
     S.seenTx = new Set();
-    toast("새 체인에 처음부터 다시 배포했습니다.");
+    toast(isLocal() ? "새 체인에 처음부터 다시 배포했습니다." : "시연 상태를 초기화했습니다 (테스트넷 컨트랙트는 그대로).");
   }),
 };
 
@@ -255,10 +263,11 @@ async function payAs(shop, amount) {
 }
 
 async function flowNext() {
-  if (S.busy || S.flow > FLOW.length) return;
-  if (S.flow === FLOW.length) { S.flow += 1; render(); return; }   // "완료" — 마무리 자막
+  const flow = flowItems();
+  if (S.busy || S.flow > flow.length) return;
+  if (S.flow === flow.length) { S.flow += 1; render(); return; }   // "완료" — 마무리 자막
   if (S.restoreShop) { S.payShop = S.restoreShop; S.amount = 8000; S.restoreShop = null; }   // 화이트리스트 밖 시도 뒤 원래 가맹점으로
-  const item = FLOW[S.flow];
+  const item = flow[S.flow];
   S.flow += 1;
   run._viaFlow = true;
   render();
@@ -339,7 +348,10 @@ function renderWallet() {
     h("div", { class: "amt" }, won(st.wallet.balance)),
     over
       ? h("div", { class: "sub ended" }, `사업 종료 · 잔액 반납됨${st.program.expired_total ? ` (${won(st.program.expired_total)} 소각)` : ""}`)
-      : h("div", { class: "sub" }, `${st.merchants.gungu} 급식카드 가맹점 ${st.merchants.whitelist_count.toLocaleString()}곳에서만 · 1회 ${won(st.program.max_per_payment)} 한도`)));
+      : h("div", { class: "sub" }, `${st.merchants.gungu} 급식카드 가맹점 ${st.merchants.whitelist_count.toLocaleString()}곳에서만 · 1회 ${won(st.program.max_per_payment)} 한도`),
+    // 종료 뒤 소각 전(테스트넷에서 종료일이 지난 상태): 장부에는 남아 있지만 쓸 수 없는 금액
+    Number(st.wallet.ledger_balance || 0) > Number(st.wallet.balance || 0)
+      ? h("div", { class: "sub ledger" }, `장부 잔액 ${won(st.wallet.ledger_balance)} · 사업 종료로 사용 불가`) : null));
 
   parts.push(c && S.match ? matchSummary() : matchPanel());
   if (c) parts.push(credentialCard(c));
@@ -425,10 +437,13 @@ function payPanel() {
     h("div", { class: "field" }, h("label", { for: "shop" }, "가맹점"),
       h("select", { id: "shop", onchange: (e) => { S.payShop = e.target.value; render(); } },
         h("optgroup", { label: `${st.merchants.gungu} 급식카드 가맹점 (공공데이터)` },
-          featured.filter((m) => !m.demo && !m.simulated).map((m) => h("option", { value: m.shop_id, selected: m.shop_id === S.payShop },
+          featured.filter((m) => !m.demo && !m.simulated && !m.real).map((m) => h("option", { value: m.shop_id, selected: m.shop_id === S.payShop },
             `${m.name} · ${m.categories.join("/") || m.type}`))),
         featured.some((m) => m.simulated) ? h("optgroup", { label: "모의 가맹점 (부정사용 탐지 시연)" },
           featured.filter((m) => m.simulated).map((m) => h("option", { value: m.shop_id, selected: m.shop_id === S.payShop },
+            `${m.name}${st.merchants.suspended[m.shop_id] ? " · 정지됨" : ""}`))) : null,
+        featured.some((m) => m.real) ? h("optgroup", { label: "실데이터 가맹점 (실제 결제 파일)" },
+          featured.filter((m) => m.real).map((m) => h("option", { value: m.shop_id, selected: m.shop_id === S.payShop },
             `${m.name}${st.merchants.suspended[m.shop_id] ? " · 정지됨" : ""}`))) : null,
         h("optgroup", { label: "화이트리스트 밖" },
           featured.filter((m) => m.demo).map((m) => h("option", { value: m.shop_id, selected: m.shop_id === S.payShop }, m.name))))),
@@ -463,7 +478,7 @@ function renderIssuer() {
         h("div", { class: "kv" }, h("span", {}, "발급대장"), h("span", { class: "v" }, `${st.issuer.issued_count}건`)),
         h("div", { class: "kv" }, h("span", {}, "주민 정보 원본"), h("span", { class: "v" }, "구청 DB")))),
     S.issuedNote && c && !c.revoked ? h("div", { class: "alert ok" }, "발급 완료 — 체인 기록 0건. 증명 원본은 시민 지갑에만 있습니다.") : null,
-    c?.revoked ? h("div", { class: "alert" }, `증명 #${c.status_idx} 폐기됨 — 체인에는 비트 하나만 켜졌고, 누구의 증명인지는 기록되지 않았습니다.`) : null,
+    c?.revoked ? h("div", { class: "alert" }, `증명 #${c.status_idx} 폐기됨 — 체인에는 비트 하나만 켜졌고, 이름이나 개인정보는 기록되지 않습니다.`) : null,
     h("div", { class: "org-actions" },
       btn(c ? "증명 다시 발급" : "자격 증명 발급", "issue", act.issue, current === 1 ? "primary" : "ghost"),
       btn("가구 상황 변경 → 증명 폐기", "revoke", act.revoke, "danger", !c || c.revoked || st.operator.enrollments === 0)));
@@ -507,7 +522,8 @@ function renderOperator() {
       `사업 기간 종료 — 미사용 잔액 ${won(st.program.expired_total || 0)}을 컨트랙트가 소각(반납)했습니다. 이후 지급·결제는 ProgramEnded로 거부됩니다.`) : null,
     h("div", { class: "org-actions" },
       btn("같은 증명으로 다시 검증", "reverify", act.reverify, current === 5 ? "primary" : "ghost", !c || st.operator.enrollments === 0),
-      btn("사업 기간 종료 → 미사용 잔액 소각", "end", act.end, "danger", st.operator.enrollments === 0 || ended())));
+      btn("사업 기간 종료 → 미사용 잔액 소각", "end", act.end, "danger", st.operator.enrollments === 0 || ended() || !isLocal(),
+        isLocal() ? null : END_TESTNET_TITLE)));
 
   if (v && S.revealed < steps.length) {
     clearTimeout(renderOperator._t);
@@ -536,7 +552,7 @@ function renderPos() {
       h("div", {}, h("h3", {}, shop.name), h("p", { class: "role" }, `가맹점 단말 · ${shop.type} · 대구 ${shop.gungu}${shop.road_address && !shop.demo ? " " + shop.road_address : ""}`)),
       st.merchants.suspended[shop.shop_id]
         ? h("span", { class: "chip fail" }, "이용 정지 (온체인)")
-        : h("span", { class: `chip ${shop.demo ? "fail" : "chain"}` }, shop.demo ? "화이트리스트 밖" : shop.simulated ? "모의 가맹점 (온체인)" : "화이트리스트 (온체인)")),
+        : h("span", { class: `chip ${shop.demo ? "fail" : "chain"}` }, shop.demo ? "화이트리스트 밖" : shop.simulated ? "모의 가맹점 (온체인)" : shop.real ? "실데이터 (온체인)" : "화이트리스트 (온체인)")),
     screen,
     h("div", { class: "split" },
       h("div", { class: "box" }, h("span", { class: "lbl" }, "가맹점이 받은 정보"),
@@ -572,6 +588,7 @@ function renderMonitor() {
       h("div", { class: "flag-head" },
         h("strong", {}, r.name),
         h("span", { style: "display:flex;gap:6px;align-items:center" },
+          r.real ? h("span", { class: "chip" }, "실데이터") : null,
           sus ? h("span", { class: "chip fail" }, "정지됨 (온체인)") : null,
           h("span", { class: `chip ${LEVEL_CHIP[r.level]}` }, r.level))),
       h("div", { class: "score", title: `이상 점수 ${r.anomaly}` }, h("span", { style: `width:${Math.round((r.anomaly / maxA) * 100)}%` })),
@@ -582,13 +599,25 @@ function renderMonitor() {
           : r.level !== "참고" ? btn("확인했음 → 온체인 정지", `suspend-${r.shop_id}`, () => act.suspend(r.shop_id, r.name), r.level === "정지 권고" ? "danger" : "ghost") : null));
   };
 
+  // 실데이터 모드(REAL_PAYMENTS_CSV): 모의 거래 대신 실제 결제 파일을 분석한다. 심어 둔 정답지가 없다
+  const real = !!mon?.real;
+  const info = rep?.real || mon?.simulation || {};
+  const range = (info.date_range || []).map((d) => String(d).slice(0, 10));
+  const realNote = real
+    ? `실제 결제 파일 ${info.source_file || ""} — 쓸 수 있는 결제 ${Number(info.rows_out || 0).toLocaleString()}건${range.length === 2 ? ` (${range[0]} ~ ${range[1]})` : ""}. 합성 거래가 아니므로 심어 둔 정답지는 없습니다.`
+    : null;
+
   fill(el,
     h("div", { class: "org-head" },
       h("div", {}, h("h3", {}, "AI 부정사용 탐지"), h("p", { class: "role" }, "iM뱅크 집행기관 · 가맹점 결제 패턴 분석")),
-      h("span", { class: "chip" }, "AI는 권고만 · 정지는 사람이")),
-    h("p", { class: "mon-note" },
-      "입력은 집행기관이 원래 보는 가명 주소·가맹점·금액·시각뿐입니다. 실존 가맹점에 의심 딱지를 붙이지 않도록, 한 달치 거래는 가상의 ",
-      h("strong", {}, "모의 가맹점 120곳"), "으로 만들었습니다. 시연 중 실제 결제도 함께 분석합니다."),
+      h("span", { style: "display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end" },
+        real ? h("span", { class: "chip warn" }, "실데이터") : null,
+        h("span", { class: "chip" }, "AI는 권고만 · 정지는 사람이"))),
+    real
+      ? h("p", { class: "mon-note" }, "입력은 집행기관이 원래 보는 가명 주소·가맹점·금액·시각뿐입니다. ", realNote)
+      : h("p", { class: "mon-note" },
+        "입력은 집행기관이 원래 보는 가명 주소·가맹점·금액·시각뿐입니다. 실존 가맹점에 의심 딱지를 붙이지 않도록, 한 달치 거래는 가상의 ",
+        h("strong", {}, "모의 가맹점 120곳"), "으로 만들었습니다. 시연 중 실제 결제도 함께 분석합니다."),
     rep ? h("div", { class: "mon-counts" },
       ["정지 권고", "확인 필요", "참고"].map((k) => h("span", { class: `chip ${LEVEL_CHIP[k]}` }, `${k} ${rep.counts[k] || 0}`)),
       h("span", { class: "chip" }, `정상 ${rep.counts["정상"] || 0}`),
@@ -597,14 +626,14 @@ function renderMonitor() {
       rep.flagged.some((r) => r.level === "참고") ? h("details", { class: "key" },
         h("summary", {}, `참고 등급 ${rep.flagged.filter((r) => r.level === "참고").length}곳 — 이유가 뚜렷하지 않아 검토 대기열에 올리지 않음`),
         h("div", { style: "display:grid;gap:6px;margin-top:6px" }, rep.flagged.filter((r) => r.level === "참고").map(flagCard))) : null) : null,
-    rep ? h("details", { class: "key" },
+    rep?.answer_key ? h("details", { class: "key" },
       h("summary", {}, "시뮬레이션에 심어 둔 패턴과 탐지 결과 (정답 확인)"),
       h("table", {}, rep.answer_key.map((a) => h("tr", {},
         h("td", {}, a.name), h("td", {}, a.description),
         h("td", {}, h("span", { class: `chip ${LEVEL_CHIP[a.detected_level] || ""}` }, a.detected_level)))))) : null,
     h("div", { class: "org-actions" },
       btn(rep ? "다시 분석" : "지난 30일 결제 분석", "scan", act.scan, current === 6 && !rep ? "primary" : "ghost")),
-    rep ? h("p", { class: "mon-note" }, `모델: ${rep.model}. 합성 데이터 평가 결과는 docs/fraud_eval.json`) : null);
+    rep ? h("p", { class: "mon-note" }, `모델: ${rep.model}.${real ? "" : " 합성 데이터 평가 결과는 docs/fraud_eval.json"}`) : null);
 }
 
 // ── render: chain ──────────────────────────────────────
@@ -631,7 +660,7 @@ function renderChain() {
       burned > 0 ? h("div", { class: "burn" }, h("div", { class: "num" }, won(burned)), h("div", { class: "lbl" }, "소각(반납)")) : null),
     S.issuedNote && S.lastAction === "issue" ? h("p", { class: "chain-note" }, "방금 발급했지만 체인 기록 없음 — 트랜잭션 수가 그대로입니다.") : null,
     h("div", { class: "box", style: "margin-bottom:12px;background:var(--surface)" },
-      h("span", { class: "lbl" }, `${netName(ch.network)} · chain ${ch.chain_id}`),
+      h("span", { class: "lbl" }, `${netName(ch)} · chain ${ch.chain_id}`),
       h("div", { class: "kv" }, h("span", {}, "신뢰 목록·폐기 레지스트리"), h("span", { class: "v hash" }, short(ch.registry))),
       h("div", { class: "kv" }, h("span", {}, "목적성 지원금 토큰"), h("span", { class: "v hash" }, short(ch.voucher)))),
     h("div", { class: "txs" }, items));
@@ -646,14 +675,17 @@ function renderSources() {
     h("span", {}, `금액(${won(st.program.monthly_amount)}/월, 1회 ${won(st.program.max_per_payment)})은 시연용 설정값`));
 }
 
-const netName = (n) => (n === "local" ? "로컬 EVM" : n === "amoy" ? "Polygon Amoy 테스트넷" : n);
+// 네트워크 표시 이름 — 서버가 준 network_name 을 우선하고, 없으면 프로필 키로 고른다
+const NET_NAMES = { local: "로컬 EVM", amoy: "Polygon Amoy 테스트넷", daeguchain: "대구체인" };
+const netName = (ch) => ch.network_name || NET_NAMES[ch.network] || ch.network;
 
 // 녹화 모드: 방금 실행한 동작의 결과가 나타난 카드에 스포트라이트, 하단에 그 단계의 자막
 const SPOTS = ["#wallet", "#org-issuer", "#org-operator", "#org-pos", "#org-monitor", "#chain"];
 function presentFocus() {
-  if (S.flow > FLOW.length) return { step: CAPTIONS.length - 1, spot: "#chain", label: "끝" };   // 12단계를 모두 마친 뒤
+  const flow = flowItems();
+  if (S.flow > flow.length) return { step: CAPTIONS.length - 1, spot: "#chain", label: "끝" };   // 표준 순서를 모두 마친 뒤
   let step = 0, spot = "#wallet";
-  if (S.fromFlow && S.flow > 0) ({ step, spot } = FLOW[S.flow - 1]);
+  if (S.fromFlow && S.flow > 0) ({ step, spot } = flow[S.flow - 1]);
   else if (S.lastAction) [step, spot] = MANUAL[S.lastAction.split("-")[0]] || [0, "#wallet"];
   return { step, spot, label: `${step + 1}/${STEP_DEFS.length}` };
 }
@@ -668,12 +700,13 @@ function renderPresent() {
   if (!bar) return;
   bar.hidden = !S.present;
   if (!S.present) return;
-  const item = FLOW[S.flow];
-  const finished = S.flow > FLOW.length;
+  const flow = flowItems();
+  const item = flow[S.flow];
+  const finished = S.flow > flow.length;
   fill(bar,
     h("span", { class: "cap-step mono" }, focus.label),
-    h("span", { class: "cap-text" }, CAPTIONS[focus.step]),
-    h("span", { class: "cap-prog mono" }, `${Math.min(S.flow, FLOW.length)} / ${FLOW.length}`),
+    h("span", { class: "cap-text" }, captionFor(focus.step)),
+    h("span", { class: "cap-prog mono" }, `${Math.min(S.flow, flow.length)} / ${flow.length}`),
     h("button", { type: "button", class: "primary", id: "flow-next", onclick: flowNext, disabled: !!S.busy || finished,
       title: item ? `다음: ${item.label} (→ 또는 Space)` : finished ? "모든 단계를 마쳤습니다" : "마무리 자막 보기" },
       S.busy ? [h("span", { class: "spin" }), " 처리 중"] : item ? `다음 → ${item.label}` : finished ? "끝" : "완료"));
@@ -683,7 +716,7 @@ function render() {
   if (!S.state) return;
   const net = document.getElementById("net");
   const ch = S.state.chain;
-  net.textContent = `${netName(ch.network)} · 블록 ${ch.block}`;
+  net.textContent = `${netName(ch)} · 블록 ${ch.block}`;
   net.classList.toggle("chain", ch.network !== "local");
   renderSteps();
   renderWallet();
