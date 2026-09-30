@@ -137,6 +137,16 @@ def to_bytes32(text: str) -> bytes:
     return keccak(text=text)
 
 
+def http_web3(rpc_url: str, timeout: int = 30) -> Web3:
+    """실제 노드용 Web3. Polygon(Amoy·PoS)과 많은 허가형 체인은 PoA 라 블록 extraData 가 32바이트보다 길다 —
+    PoA 미들웨어가 없으면 get_block 이 ExtraDataLengthError 로 죽는다(이더리움 계열 노드에서는 미들웨어가 그냥 통과한다)."""
+    from web3.middleware import ExtraDataToPOAMiddleware
+
+    w3 = Web3(Web3.HTTPProvider(rpc_url, request_kwargs={"timeout": timeout}))
+    w3.middleware_onion.inject(ExtraDataToPOAMiddleware, layer=0)
+    return w3
+
+
 def redact_url(url: str) -> str:
     """오류 메시지용: 경로·쿼리에 든 API 키·접근 토큰을 지우고 scheme://host 만 남긴다."""
     m = re.match(r"^(?:(\w+)://)?(?:[^/?#@]*@)?([^/?#]+)", url or "")
@@ -235,7 +245,7 @@ class Chain:
             w3: Optional[Web3] = None, expected_chain_id: Optional[int] = None) -> "Chain":
         """기존 배포에 붙는다. 노드의 chain id 가 배포 기록(또는 프로필)과 다르면 WRONG_NETWORK 로 거부한다."""
         if w3 is None:
-            w3 = Web3(Web3.HTTPProvider(rpc_url, request_kwargs={"timeout": 30}))
+            w3 = http_web3(rpc_url)
         acct = Account.from_key(private_key)
         roles = {"governor": acct.address, "issuer": acct.address, "operator": acct.address}
         dep = json.loads(deployment_file.read_text(encoding="utf-8"))

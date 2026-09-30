@@ -237,3 +237,33 @@ def test_fee_fields_fall_back_to_legacy_gas_price_without_eip1559():
 
     chain.w3 = FakeW3()
     assert chain._fee_fields() == {"gasPrice": 7}
+
+
+def test_http_web3_carries_poa_middleware():
+    """Polygon(Amoy·PoS)은 PoA 라 extraData 가 32바이트를 넘는다 — 미들웨어 없이는 get_block 이 죽는다(실제 Amoy 노드에서 확인)."""
+    from web3.middleware import ExtraDataToPOAMiddleware
+    from web3.providers.base import BaseProvider
+
+    from app.chain import http_web3
+
+    w3 = http_web3("http://127.0.0.1:1")   # 연결하지 않는다 — 미들웨어 구성만 본다
+    assert ExtraDataToPOAMiddleware in w3.middleware_onion
+
+    class PoaBlockProvider(BaseProvider):   # extraData 105바이트짜리 블록을 돌려주는 가짜 노드
+        def make_request(self, method, params):
+            if method == "eth_getBlockByNumber":
+                return {"jsonrpc": "2.0", "id": 1, "result": {
+                    "number": "0x10", "hash": "0x" + "11" * 32, "parentHash": "0x" + "22" * 32, "nonce": "0x0000000000000000",
+                    "sha3Uncles": "0x" + "33" * 32, "logsBloom": "0x" + "00" * 256, "transactionsRoot": "0x" + "44" * 32,
+                    "stateRoot": "0x" + "55" * 32, "receiptsRoot": "0x" + "66" * 32, "miner": "0x" + "77" * 20,
+                    "difficulty": "0x0", "totalDifficulty": "0x0", "extraData": "0x" + "ab" * 105, "size": "0x100",
+                    "gasLimit": "0x1c9c380", "gasUsed": "0x0", "timestamp": "0x5f5e100", "transactions": [], "uncles": [],
+                    "baseFeePerGas": "0x3f", "mixHash": "0x" + "88" * 32}}
+            return {"jsonrpc": "2.0", "id": 1, "result": "0x13882"}
+
+        def is_connected(self, show_traceback=False):
+            return True
+
+    w3.provider = PoaBlockProvider()
+    blk = w3.eth.get_block("latest")
+    assert blk["number"] == 16 and blk["baseFeePerGas"] == 63

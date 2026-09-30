@@ -30,14 +30,14 @@ from eth_account import Account  # noqa: E402
 from web3 import Web3  # noqa: E402
 
 from app import sdjwt  # noqa: E402
-from app.chain import NETWORKS, Chain, profile_for_settings, to_bytes32  # noqa: E402
+from app.chain import NETWORKS, Chain, http_web3, profile_for_settings, to_bytes32  # noqa: E402
 from app.config import ROOT, Settings, load_settings  # noqa: E402
 from app.world import IssuerOffice, MerchantDirectory, write_private  # noqa: E402
 
 # 가스 추정(로컬 EVM 실측): 컨트랙트 2개 배포 + 서구청 등록 + 가맹점 259곳(100곳씩 3회) ≈ 15.3M gas.
 # Amoy 는 우선순위 수수료 하한이 있어 30 gwei 로 잡으면 ≈ 0.46 POL, 시연(지급·결제·폐기·정지 등) ≈ 0.2 POL 이 더 든다.
 # 파우셋은 하루 몇 POL 을 주므로 1 POL 이상을 요구해 배포 중간에 멈추지 않게 한다.
-MIN_BALANCE_POL = 1.0
+MIN_BALANCE_POL = 1.2
 
 
 def deploy(chain: Chain, s: Settings, *, network: str, dep_file: Path, issuer_file: Path,
@@ -124,7 +124,7 @@ def main(argv=None) -> None:
     if not s.operator_private_key:
         sys.exit(__doc__)
 
-    w3 = Web3(Web3.HTTPProvider(profile["rpc_url"], request_kwargs={"timeout": 30}))
+    w3 = http_web3(profile["rpc_url"])   # PoA 미들웨어 포함 — Polygon 블록은 extraData 가 길다
     if not w3.is_connected():
         sys.exit(f"RPC에 연결할 수 없습니다: {profile['rpc_url']}")
     chain_id = int(w3.eth.chain_id)
