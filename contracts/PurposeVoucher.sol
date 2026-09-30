@@ -11,8 +11,8 @@ import "./CredentialRegistry.sol";
 /// @dev 거부 사유는 전부 이름 있는 custom error 로 드러난다(빈 revert 없음).
 ///      NotOperator            집행기관이 아닌 계정이 관리 함수를 호출
 ///      LengthMismatch         일괄 등록 배열 길이 불일치
-///      ZeroAddress            수급자·가맹점 주소가 0
-///      ZeroAmount             지급·결제 금액이 0
+///      ZeroAddress            수급자·가맹점 주소가 0, 또는 배포 인자의 집행기관·레지스트리 주소가 0
+///      ZeroAmount             지급·결제 금액이 0, 또는 배포 인자의 1회 한도가 0
 ///      AlreadyGranted         같은 가명 번호로 이미 지급됨(가구 중복 수령)
 ///      UnknownGrant           연결할 기존 지급이 없음
 ///      BeneficiaryInUse       새 주소가 이미 다른 지급에 연결됨
@@ -22,8 +22,9 @@ import "./CredentialRegistry.sol";
 ///      MerchantNotAllowed     화이트리스트 밖이거나 정지된 가맹점
 ///      ExceedsPerPaymentLimit 1회 결제 한도 초과
 ///      InsufficientBalance    잔액 부족
-///      ProgramEnded           사업 기간 종료 후 지급·연결·결제
+///      ProgramEnded           사업 기간 종료 후 지급·연결·결제, 또는 이미 지난 종료 시각으로 배포
 ///      ProgramNotEnded        사업 기간이 끝나기 전에 소각 시도
+///      NothingToSettle        정산 대기액이 0인 가맹점을 정산(빈 Settled 기록이 남지 않게)
 ///      SignatureExpired       결제 의사의 유효시간 경과
 ///      BadSignature           서명자가 수급자가 아니거나 형식 불량(high-s, v)
 contract PurposeVoucher {
@@ -90,7 +91,9 @@ contract PurposeVoucher {
     error ProgramNotEnded();
     error SignatureExpired();
     error BadSignature();
+    error NothingToSettle();
 
+    /// @dev 배포 인자가 잘못되면 immutable 이라 고칠 수 없고 컨트랙트 전체가 굳는다 — 여기서 이름 있는 사유로 막는다.
     constructor(
         string memory programName,
         CredentialRegistry registry_,
@@ -98,6 +101,9 @@ contract PurposeVoucher {
         uint256 maxPerPayment_,
         uint64 validUntil_
     ) {
+        if (operator_ == address(0) || address(registry_) == address(0)) revert ZeroAddress();
+        if (maxPerPayment_ == 0) revert ZeroAmount();
+        if (validUntil_ <= block.timestamp) revert ProgramEnded();
         name = programName;
         registry = registry_;
         operator = operator_;
@@ -134,6 +140,9 @@ contract PurposeVoucher {
 
     /// @notice 검증을 통과한 수급자에게 지원금을 지급한다.
     ///         폐기된 증명이거나, 같은 가명 번호로 이미 지급했으면 컨트랙트가 직접 거부한다.
+    /// @dev 같은 주소에 다른 가명 번호(예: 다음 달)로 다시 지급하면 grantRef 는 최신 증명으로 덮어쓰인다 — 의도한 동작이다.
+    ///      잔액은 합산되고, 이후 결제는 최신 증명의 폐기·키 신뢰 여부만 본다. 그 증명이 폐기되면 이전 달 잔액까지 함께 멈추며,
+    ///      재발급 후 rebind 로 다시 연결하면 풀린다. 주소 하나에 증명 하나만 두는 것이 운영 원칙이다.
     /// @param nullifier 발급기관이 증명에 넣은 사업·기간 전용 가명 번호. 가구를 식별하지 않는다.
     /// @param keyThumbprint 검증에 쓴 발급기관 서명키 지문. 나중에 이 키가 유출로 폐기되면 잔액 사용이 멈춘다.
     function grant(
@@ -163,6 +172,8 @@ contract PurposeVoucher {
     /// @notice 재발급된 증명에 기존 지원금을 다시 연결한다. 추가 지급은 없다.
     ///         지갑을 잃어버려 주소가 바뀐 경우 남은 잔액을 새 주소로 옮긴다.
     ///         사업 기간이 끝난 뒤에는 연결도 막는다 — 남은 잔액은 소각(반납) 대상이다.
+    /// @dev 컨트랙트는 이전 증명이 폐기됐는지 확인하지 않는다. 집행기관 절차(world.py)가 재발급 시 이전 증명을 먼저 폐기하고
+    ///      연결한다 — 폐기를 여기서 강제하면 발급기관 관리 계정이 아닌 집행기관은 폐기할 수 없어 절차가 막히기 때문이다.
     function rebind(bytes32 nullifier, address newBeneficiary, uint256 newStatusIndex, bytes32 newKeyThumbprint)
         external
         onlyOperator
@@ -241,6 +252,7 @@ contract PurposeVoucher {
     ///         사업 종료 후에도 호출할 수 있다 — 가맹점이 이미 제공한 급식 대금은 여전히 갚아야 할 돈이다.
     function settle(address merchant) external onlyOperator {
         uint256 amount = receivable[merchant];
+        if (amount == 0) revert NothingToSettle();
         receivable[merchant] = 0;
         emit Settled(merchant, amount);
     }
@@ -269,6 +281,24 @@ contract PurposeVoucher {
     function spendableBalanceOf(address beneficiary) external view returns (uint256) {
         if (block.timestamp > validUntil) return 0;
         return balanceOf[beneficiary];
+    }
+
+    /// @notice EIP-5267 — 외부 지갑이 서명 도메인을 스스로 알아낼 수 있게 한다. domainSeparator() 와 같은 값에서 나온다.
+    /// @return fields 0x0f = name·version·chainId·verifyingContract 네 필드만 쓴다(salt·extensions 없음)
+    function eip712Domain()
+        external
+        view
+        returns (
+            bytes1 fields,
+            string memory name_,
+            string memory version,
+            uint256 chainId,
+            address verifyingContract,
+            bytes32 salt,
+            uint256[] memory extensions
+        )
+    {
+        return (hex"0f", "DaeguPurposeVoucher", "1", block.chainid, address(this), bytes32(0), new uint256[](0));
     }
 
     function domainSeparator() public view returns (bytes32) {

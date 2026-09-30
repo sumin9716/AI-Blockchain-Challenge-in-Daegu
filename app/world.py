@@ -8,20 +8,28 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import logging
 import secrets
 import threading
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo
 from typing import Optional
 
 from eth_account import Account
 from eth_utils import keccak
+from eth_utils.abi import event_abi_to_log_topic
 
-from . import fraud, sdjwt
-from .chain import Chain, ChainError, merchant_address, sign_payment, to_bytes32
+from . import fraud, realdata, sdjwt
+from .adapters import describe_adapters
+from .chain import Chain, ChainError, merchant_address, profile_for_settings, sign_payment, to_bytes32
 from .config import ROOT, Settings
+
+log = logging.getLogger("daegu-wallet.world")
+LOG_BATCH = 2000   # 공개 RPC(Amoy)는 넓은 블록 범위의 get_logs 를 거부한다 — 이 크기로 나눠 읽는다
+_RANGE_ERROR_HINTS = ("range", "limit", "exceed", "too many", "too large", "response size", "10000", "-32005")
 
 VCT = "urn:daegu:credential:child-meal-eligibility:1"
 PROGRAM_ID = "daegu-child-meal"
@@ -76,6 +84,17 @@ def _now() -> int:
 
 def current_period() -> str:
     return datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m")
+
+
+def _pseudonym_key(text: str) -> Optional[bytes]:
+    """REAL_PSEUDONYM_KEY 해석 — realdata.key_from_env 와 같은 규칙(32자리 이상 hex 면 바이트, 아니면 문자열). 비면 None."""
+    raw = (text or "").strip()
+    if not raw:
+        return None
+    h = raw.removeprefix("0x")
+    if len(h) >= 32 and len(h) % 2 == 0 and all(c in "0123456789abcdefABCDEF" for c in h):
+        return bytes.fromhex(h)
+    return raw.encode("utf-8")
 
 
 # ── 발급기관 ────────────────────────────────────────────
@@ -246,12 +265,13 @@ class World:
             self.monitor_report: Optional[dict] = None
             self.sim: Optional[dict] = None
 
-            if s.chain_mode == "rpc":
+            if s.chain_mode != "local":
                 self._attach_testnet()
                 return
 
-            self.valid_until = _now() + s.program_days * 86400
-            self.chain = Chain.local(program_name=s.program_name, max_per_payment=s.max_per_payment, valid_until=self.valid_until)
+            self.chain = Chain.connect(s)   # local: 프로세스 안 EVM 에 매번 새로 배포
+            self.valid_until = int(self.chain.valid_until)
+            self.deploy_block = 0
             self.issuer = IssuerOffice(kid="daegu-seogu", name="대구광역시 서구청", gungu="서구")
             r = self.chain.registry.functions
             self.chain.transact(
@@ -262,22 +282,50 @@ class World:
             self._register_whitelist()
 
     def _attach_testnet(self) -> None:
-        """배포는 scripts/deploy_amoy.py 가 한 번만 한다. 여기서는 기존 배포에 붙기만 한다."""
+        """배포는 scripts/deploy_amoy.py 가 한 번만 한다. 여기서는 기존 배포(amoy · daeguchain)에 붙기만 한다."""
         s = self.settings
-        dep_file = s.deployment_file
-        issuer_file = dep_file.with_name(f"{s.network}.issuer.json")
-        if not dep_file.exists() or not issuer_file.exists() or not s.operator_private_key:
-            raise RuntimeError("CHAIN_MODE=rpc 는 scripts/deploy_amoy.py 로 배포하고 OPERATOR_PRIVATE_KEY 를 설정한 뒤 사용합니다.")
-        dep = json.loads(dep_file.read_text(encoding="utf-8"))
-        self.chain = Chain.rpc(rpc_url=s.rpc_url, private_key=s.operator_private_key, deployment_file=dep_file, explorer=s.explorer_url)
+        self.chain = Chain.connect(s)   # 프로필·키·배포 파일·chain id 를 여기서 확인한다
+        dep = json.loads(s.deployment_file.read_text(encoding="utf-8"))
         self.valid_until = int(dep["valid_until"])
-        key = sdjwt.key_from_private_jwk(json.loads(issuer_file.read_text(encoding="utf-8"))["private_jwk"])
-        self.issuer = IssuerOffice(kid=dep["issuer_kid"], name="대구광역시 서구청", gungu="서구", key=key)
+        self.deploy_block = int(self.chain.deploy_block)
+        self.issuer = self._load_issuer(s.issuer_file, dep["issuer_kid"])
         for shop_id in dep["whitelist_shop_ids"]:
             self.merchants.whitelist[shop_id] = self.merchants.find(shop_id)
         for t in dep.get("transactions", []):
-            self.chain.log.append({"label": t["label"], "hash": t["hash"], "block": 0, "gas_used": 0, "events": [],
-                                   "at": 0, "explorer": t.get("explorer")})
+            self.chain.log.append({"label": t["label"], "hash": t["hash"], "block": int(t.get("block") or 0),
+                                   "gas_used": int(t.get("gas_used") or 0), "events": [], "at": int(t.get("at") or 0),
+                                   "explorer": t.get("explorer")})
+
+    @staticmethod
+    def _load_issuer(issuer_file, kid: str) -> "IssuerOffice":
+        """서명키 파일. 옛 형식 {kid, private_jwk} 와 새 형식 {kid, private_jwk, keys:[...], pseudonym_secret} 둘 다 읽는다.
+
+        keys 에는 교체 전 키까지 전부 들어 있어, 서버를 다시 켜도 이전 키로 서명한 증명이 검증된다.
+        """
+        if not issuer_file.exists():
+            raise ChainError("NO_ISSUER_KEY", f"서구청 서명키 파일이 없습니다: {issuer_file.name} — 배포 스크립트가 만든 파일을 "
+                                              "같은 폴더에 두세요(비밀 파일, 저장소에 올리지 않습니다).")
+        doc = json.loads(issuer_file.read_text(encoding="utf-8"))
+        current = sdjwt.key_from_private_jwk(doc["private_jwk"])
+        office = IssuerOffice(kid=doc.get("kid") or kid, name="대구광역시 서구청", gungu="서구", key=current)
+        for jwk in doc.get("keys") or []:
+            k = sdjwt.key_from_private_jwk(jwk)
+            office.keys.setdefault(sdjwt.jwk_thumbprint(sdjwt.public_jwk(k)).hex(), k)
+        if doc.get("pseudonym_secret"):
+            office.secret = bytes.fromhex(doc["pseudonym_secret"])   # 재시작 뒤에도 같은 가구는 같은 가명 번호
+        return office
+
+    def _persist_issuer(self) -> None:
+        """rpc 모드에서 키 교체·폐기 뒤 서명키 파일을 현재 키 + 모든 키로 다시 쓴다(로컬은 매번 새로 만들어 저장하지 않는다)."""
+        if self.settings.chain_mode == "local":
+            return
+        path = self.settings.issuer_file
+        doc = {"kid": self.issuer.kid, "private_jwk": sdjwt.private_jwk(self.issuer.key),
+               "keys": [sdjwt.private_jwk(k) for k in self.issuer.keys.values()],
+               "pseudonym_secret": self.issuer.secret.hex()}
+        tmp = path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(doc, indent=1), encoding="utf-8")
+        tmp.replace(path)
 
     def _register_whitelist(self) -> None:
         v = self.chain.voucher.functions
@@ -348,7 +396,7 @@ class World:
             self.issuer.ledger[idx] = {"issued_at": cred["issued_at"], "subject": DEMO_SUBJECT, "period": period}
             self.issuer.active[DEMO_SUBJECT] = idx
             self._event("issue", "서구청이 아동급식 지원 자격 증명을 발급",
-                        "발급은 체인에 아무것도 기록하지 않습니다. 증명 원본은 시민 지갑에만 있습니다.")
+                        "발급은 체인에 아무것도 기록하지 않습니다. 증명 원본은 시민 지갑에만 있습니다. 이름이나 개인정보는 기록되지 않습니다.")
             return {"credential": self._credential_view(cred), "onchain_writes": 1 if revoked_previous else 0,
                     "revoked_previous": revoked_previous}
 
@@ -381,7 +429,7 @@ class World:
                 self.operator.enrollments[nullifier.hex()] = {"beneficiary": self.wallet.address, "amount": amount, "at": _now()}
                 out["grant"] = {"amount": amount, "children": kids, "tx": tx}
                 self._event("grant", f"지원금 {amount:,}원(아동 {kids}명)이 목적성 토큰으로 지갑에 들어옴",
-                            "집행기관은 이름도 소득도 모른 채, 증명이 유효하다는 사실만 확인했습니다.", tx)
+                            "집행기관은 이름도 소득도 모른 채, 증명이 유효하다는 사실만 확인했습니다. 체인에는 가명 주소와 금액만 남고, 이름이나 개인정보는 기록되지 않습니다.", tx)
             elif owner == self.wallet.address and v.grantRef(owner).call()[1] == idx:
                 out["grant"] = {"skipped": True, "message": "이 가구는 이번 기간 지원금을 이미 받았습니다."}
             else:
@@ -512,6 +560,7 @@ class World:
             new = self.issuer.new_key()
             label = "서구청 서명키 유출 대응 교체 (이전 키 폐기)" if compromised else "서구청 서명키 정기 교체"
             tx = self._tx(label, self.chain.registry.functions.rotateKey(self.issuer.issuer_id, new, compromised), "issuer")
+            self._persist_issuer()
             self._event("rotate", label)
             return {"old": "0x" + old.hex(), "new": "0x" + new.hex(), "old_retired": compromised, "tx": tx}
 
@@ -521,13 +570,19 @@ class World:
             if thumb.hex() not in self.issuer.keys:
                 raise DemoError("NO_KEY", "서구청이 쓴 적 없는 키입니다.")
             tx = self._tx("서구청 과거 서명키 폐기", self.chain.registry.functions.retireKey(self.issuer.issuer_id, thumb), "issuer")
+            self._persist_issuer()
             return {"retired": "0x" + thumb.hex(), "tx": tx}
 
     # 7. AI 부정사용 탐지 --------------------------------------
 
     def monitor_simulate(self, seed: int = 7) -> dict:
-        """가상의 모의 가맹점 120곳과 한 달치 모의 거래를 만든다. 실존 가맹점에는 의심 딱지를 붙이지 않는다."""
+        """가상의 모의 가맹점 120곳과 한 달치 모의 거래를 만든다. 실존 가맹점에는 의심 딱지를 붙이지 않는다.
+
+        REAL_PAYMENTS_CSV 가 설정돼 있으면 모의 거래 대신 실제 결제 파일(app/realdata.py)을 한 번 적재한다.
+        """
         with self.lock:
+            if self._real_configured():
+                return self._load_real_payments()
             if self.sim and self.sim["seed"] == seed:
                 return self._sim_summary()
             end = _now()
@@ -544,31 +599,108 @@ class World:
                     [to_bytes32(m["type"]) for m in chunk], True), "operator")
             for m in merchants:
                 self.merchants.extra[m["shop_id"]] = m
-            self.sim = {"seed": seed, "window_end": end, "payments": payments, "truth": truth, "children": children}
+            self.sim = {"seed": seed, "window_end": end, "payments": payments, "truth": truth, "children": children, "real": None}
             self.monitor_report = None
             self._event("simulate", f"모의 거래 {len(payments):,}건 생성 (가맹점 {len(merchants)}곳, 30일)")
             return self._sim_summary()
 
+    # 실데이터 ------------------------------------------------
+
+    def _real_configured(self) -> bool:
+        return bool((self.settings.real_payments_csv or "").strip())
+
+    def _load_real_payments(self) -> dict:
+        """실제 결제 파일을 한 번만 적재하고, 그 가맹점을 실데이터 표시와 함께 화이트리스트에 올린다. 정답지는 없다."""
+        if self.sim and self.sim.get("real"):
+            return self._sim_summary()
+        s = self.settings
+        csv_path = Path(s.real_payments_csv.strip())
+        if not csv_path.is_absolute():
+            csv_path = ROOT / csv_path
+        map_path = (s.real_payments_map or "").strip() or None
+        if map_path and not Path(map_path).is_absolute():
+            map_path = str(ROOT / map_path)
+        try:
+            ds = realdata.load_payments(csv_path, map_path, pseudonym_key=_pseudonym_key(s.real_pseudonym_key))
+        except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
+            raise DemoError("REAL_DATA", f"실데이터를 읽지 못했습니다 ({csv_path.name}): {exc} — "
+                                         "REAL_PAYMENTS_CSV · REAL_PAYMENTS_MAP 경로와 매핑(docs/REALDATA.md)을 확인해 주세요.") from exc
+        if not ds.payments:
+            raise DemoError("REAL_DATA", f"실데이터에 쓸 수 있는 결제가 없습니다 ({csv_path.name}). 버린 행: {ds.report['dropped']}")
+        new = [m for sid, m in ds.merchants.items() if sid not in self.merchants.extra]
+        v = self.chain.voucher.functions
+        for i in range(0, len(new), 100):
+            chunk = new[i:i + 100]
+            self._tx(f"실데이터 가맹점 화이트리스트 등록 ({i + 1}–{i + len(chunk)}, 부정사용 탐지용)", v.setMerchants(
+                [MerchantDirectory.address(m["shop_id"]) for m in chunk],
+                [to_bytes32(m["shop_id"]) for m in chunk],          # shop_id 에 이미 "real:" 접두어가 붙어 있다
+                [to_bytes32(m["type"]) for m in chunk], True), "operator")
+        for sid, m in ds.merchants.items():   # 화면이 공공데이터 가맹점과 같은 키를 기대한다
+            self.merchants.extra[sid] = {**m, "road_address": m.get("road_address") or "", "categories": [], "business_state": "계속"}
+        self.sim = {"seed": 0, "window_end": realdata.window_end(ds), "payments": ds.payments, "truth": {},
+                    "children": ds.children, "real": ds.report}
+        self.monitor_report = None
+        rng = ds.report["date_range"]
+        self._event("simulate", f"실데이터 결제 {len(ds.payments):,}건 적재 (가맹점 {len(ds.merchants)}곳, {rng[0][:10]} ~ {rng[1][:10]})",
+                    "합성 거래가 아닌 실제 결제 파일입니다. 심어 둔 정답지는 없습니다.")
+        return self._sim_summary()
+
     def _sim_summary(self) -> dict:
-        return {"seed": self.sim["seed"], "payments": len(self.sim["payments"]),
-                "merchants": sum(1 for m in self.merchants.extra.values() if m.get("simulated"))}
+        real = self.sim.get("real")
+        out = {"seed": self.sim["seed"], "payments": len(self.sim["payments"]), "real": bool(real),
+               "merchants": sum(1 for m in self.merchants.extra.values() if m.get("real" if real else "simulated"))}
+        if real:
+            out.update({k: real.get(k) for k in ("source_file", "rows_in", "rows_out", "date_range", "dropped",
+                                                  "children_known", "pseudonym_key_source", "pseudonym_note", "guess")})
+        return out
 
     def _onchain_payments(self) -> list:
-        """체인의 Paid 이벤트를 읽어 탐지 입력으로 바꾼다. 수급자는 같은 트랜잭션의 소각 Transfer에서 가명 주소만 얻는다."""
+        """체인의 Paid 이벤트를 읽어 탐지 입력으로 바꾼다. 수급자는 같은 트랜잭션의 소각 Transfer에서 가명 주소만 얻는다.
+
+        배포 블록부터 LOG_BATCH 블록씩 나눠 읽는다(공개 RPC 의 범위 제한).
+        """
         v = self.chain.voucher
         shop_by_addr = {MerchantDirectory.address(sid): sid
                         for sid in [*self.merchants.whitelist, *self.merchants.extra, OUTSIDE_MERCHANT["shop_id"]]}
-        benef = {t.transactionHash: t.args["from"] for t in v.events.Transfer().get_logs(from_block=0)
-                 if int(t.args["to"], 16) == 0}
+        transfers = self._get_logs_batched(v, "Transfer")
+        benef = {t["transactionHash"]: t["args"]["from"] for t in transfers if int(t["args"]["to"], 16) == 0}
         ts_cache: dict = {}
         out = []
-        for log in v.events.Paid().get_logs(from_block=0):
-            if log.blockNumber not in ts_cache:
-                ts_cache[log.blockNumber] = self.chain.w3.eth.get_block(log.blockNumber).timestamp
-            out.append(fraud.Payment(tx="0x" + log.transactionHash.hex().removeprefix("0x"), beneficiary=benef.get(log.transactionHash, "?"),
-                                     shop_id=shop_by_addr.get(log.args["merchant"], log.args["merchant"]),
-                                     amount=int(log.args["amount"]), ts=int(ts_cache[log.blockNumber]), source="onchain"))
+        for ev in self._get_logs_batched(v, "Paid"):
+            bn = ev["blockNumber"]
+            if bn not in ts_cache:
+                ts_cache[bn] = self.chain.w3.eth.get_block(bn).timestamp
+            out.append(fraud.Payment(tx="0x" + bytes(ev["transactionHash"]).hex(), beneficiary=benef.get(ev["transactionHash"], "?"),
+                                     shop_id=shop_by_addr.get(ev["args"]["merchant"], ev["args"]["merchant"]),
+                                     amount=int(ev["args"]["amount"]), ts=int(ts_cache[bn]), source="onchain"))
         return out
+
+    def _get_logs_batched(self, contract, event_name: str, batch: int = LOG_BATCH) -> list:
+        """deploy_block 부터 최신 블록까지 batch 크기로 나눠 이벤트를 읽는다. 노드가 범위 제한으로 거부하면 절반씩 줄인다."""
+        w3 = self.chain.w3
+        abi = next(i for i in contract.abi if i.get("type") == "event" and i["name"] == event_name)
+        topic = "0x" + event_abi_to_log_topic(abi).hex()
+        event = contract.events[event_name]()
+        latest = int(w3.eth.block_number)
+        out = []
+        start = int(self.deploy_block)
+        while start <= latest:
+            end = min(start + batch - 1, latest)
+            out += self._get_logs_range(w3, contract.address, topic, start, end)
+            start = end + 1
+        return [event.process_log(raw) for raw in out]
+
+    def _get_logs_range(self, w3, address: str, topic: str, start: int, end: int) -> list:
+        params = {"address": address, "topics": [topic], "fromBlock": start, "toBlock": end}
+        try:
+            return list(w3.eth.get_logs(params))
+        except Exception as exc:
+            text = str(exc).lower()
+            if end <= start or not any(h in text for h in _RANGE_ERROR_HINTS):
+                raise
+            mid = (start + end) // 2
+            log.info("get_logs 범위 %d–%d 거부 → 절반으로 나눠 다시 읽음", start, end)
+            return self._get_logs_range(w3, address, topic, start, mid) + self._get_logs_range(w3, address, topic, mid + 1, end)
 
     def monitor_scan(self) -> dict:
         with self.lock:
@@ -576,18 +708,26 @@ class World:
                 self.monitor_simulate()
             payments = self.sim["payments"] + self._onchain_payments()
             directory = {**self.merchants.whitelist, **self.merchants.extra, OUTSIDE_MERCHANT["shop_id"]: OUTSIDE_MERCHANT}
+            children = {**self.sim["children"], **self.operator.children}
             report = fraud.detect(payments, directory, max_per_payment=self.settings.max_per_payment,
                                   window_end=max(self.sim["window_end"], _now()), seed=self.sim["seed"],
-                                  children={**self.sim["children"], **self.operator.children})
-            ev = fraud.evaluate(report, self.sim["truth"])
-            patterns = {**fraud.FRAUD_PATTERNS, **fraud.BENIGN_EDGE}
-            rows = {r["shop_id"]: r for r in report["rows"]}
-            report["answer_key"] = [
-                {"shop_id": sid, "name": self.merchants.extra[sid]["name"], "pattern": role, "description": patterns[role],
-                 "fraud": role in fraud.FRAUD_PATTERNS, "detected_level": rows[sid]["level"] if sid in rows else "데이터 부족"}
-                for sid, role in self.sim["truth"].items()
-            ]
-            report["evaluation"] = ev
+                                  children=children or None)
+            for r in report["rows"]:
+                r["real"] = bool(directory.get(r["shop_id"], {}).get("real"))
+            if self.sim["truth"]:   # 합성 거래에만 정답지가 있다. 실데이터에는 심어 둔 패턴이 없으므로 평가하지 않는다
+                ev = fraud.evaluate(report, self.sim["truth"])
+                patterns = {**fraud.FRAUD_PATTERNS, **fraud.BENIGN_EDGE}
+                rows = {r["shop_id"]: r for r in report["rows"]}
+                report["answer_key"] = [
+                    {"shop_id": sid, "name": self.merchants.extra[sid]["name"], "pattern": role, "description": patterns[role],
+                     "fraud": role in fraud.FRAUD_PATTERNS, "detected_level": rows[sid]["level"] if sid in rows else "데이터 부족"}
+                    for sid, role in self.sim["truth"].items()
+                ]
+                report["evaluation"] = ev
+                report["source"] = "simulated"
+            else:
+                report["source"] = "real"
+                report["real"] = {k: self.sim["real"].get(k) for k in ("source_file", "rows_in", "rows_out", "date_range", "dropped")}
             report["scanned_at"] = _now()
             self.monitor_report = report
             n = report["counts"]
@@ -601,10 +741,13 @@ class World:
             m = self.merchants.find(shop_id)
             if m.get("demo"):
                 raise DemoError("NO_MERCHANT", "화이트리스트 밖 업소는 정지할 대상이 아닙니다.")
-            ref_prefix = "sim" if m.get("simulated") else "mealcard"
+            if m.get("real"):
+                ref = shop_id                                   # 실데이터 shop_id 는 "real:" 접두어를 이미 갖는다
+            else:
+                ref = f"{'sim' if m.get('simulated') else 'mealcard'}:{shop_id}"
             label = f"{'가맹점 이용 정지' if suspended else '가맹점 정지 해제'} — {m['name']}"
             tx = self._tx(label, self.chain.voucher.functions.setMerchant(
-                MerchantDirectory.address(shop_id), to_bytes32(f"{ref_prefix}:{shop_id}"), to_bytes32(m["type"]), not suspended), "operator")
+                MerchantDirectory.address(shop_id), to_bytes32(ref), to_bytes32(m["type"]), not suspended), "operator")
             if suspended:
                 row = next((r for r in (self.monitor_report or {}).get("rows", []) if r["shop_id"] == shop_id), None)
                 self.merchants.suspended[shop_id] = {"at": _now(), "tx": tx["hash"], "level": row["level"] if row else None,
@@ -622,7 +765,7 @@ class World:
             cred = self.wallet.current()
             tx = self._tx("서구청이 자격 증명을 폐기", self.chain.registry.functions.revoke(self.issuer.issuer_id, cred["status_idx"]), "issuer")
             self._event("revoke", "가구 상황이 바뀌어 서구청이 증명을 폐기",
-                        "체인에는 폐기 비트 하나만 켜집니다. 누구의 증명인지는 기록되지 않습니다.", tx)
+                        "체인에는 폐기 비트 하나만 켜집니다. 이름이나 개인정보는 기록되지 않습니다.", tx)
             return {"tx": tx}
 
     # 5. 사업 종료 · 잔액 소각 ------------------------------------
@@ -634,13 +777,13 @@ class World:
         테스트넷에서는 시각을 옮길 수 없으므로 종료일이 실제로 지난 뒤 같은 함수를 호출하면 된다.
         """
         with self.lock:
-            if self.settings.chain_mode == "rpc":
+            if self.settings.chain_mode != "local":
                 raise DemoError("NOT_LOCAL", "테스트넷에서는 체인 시각을 옮길 수 없습니다. 사업 종료일 이후 burnExpired 를 호출하면 같은 동작을 합니다.")
             tester = self.chain.w3.provider.ethereum_tester
             target = max(self.valid_until + 1, self._chain_now() + 1)
             tester.time_travel(target)
             tester.mine_blocks(1)
-            before = self.balance()
+            before = self.ledger_balance()   # 종료 뒤에는 spendable 이 이미 0 이라 장부 잔액으로 소각액을 잰다
             tx = self._tx("사업 기간 종료 — 미사용 잔액 자동 소각 (반납)",
                           self.chain.voucher.functions.burnExpired([self.wallet.address]), "operator")
             self._event("end", f"사업 기간 종료 — 미사용 잔액 {before:,}원 자동 소각(반납)",
@@ -652,12 +795,22 @@ class World:
 
     def _chain_now(self) -> int:
         """컨트랙트가 보는 시각. 로컬 EVM은 시연을 위해 시각을 옮길 수 있어 최신 블록 시각을 따른다."""
-        if self.settings.chain_mode == "rpc":
+        if self.settings.chain_mode != "local":
             return _now()
         return max(_now(), int(self.chain.w3.eth.get_block("latest").timestamp))
 
     def balance(self) -> int:
+        """쓸 수 있는 잔액 — 사업 종료 뒤에는 소각 전이라도 0."""
+        return self.chain.voucher.functions.spendableBalanceOf(self.wallet.address).call()
+
+    def ledger_balance(self) -> int:
+        """장부 잔액(balanceOf) — 종료 뒤 소각되기 전까지 남아 있는 금액."""
         return self.chain.voucher.functions.balanceOf(self.wallet.address).call()
+
+    def _network_name(self) -> str:
+        if self.settings.chain_mode == "local":
+            return "로컬 EVM"
+        return profile_for_settings(self.settings)["name"]
 
     def _tx(self, label: str, fn, role: str) -> dict:
         try:
@@ -685,11 +838,15 @@ class World:
         if not self.sim:
             return None
         r = self.monitor_report
-        view = {"simulation": self._sim_summary(), "report": None}
+        view = {"simulation": self._sim_summary(), "report": None, "real": bool(self.sim.get("real"))}
         if r:
             flagged = [x for x in r["rows"] if x["level"] != "정상"]
             view["report"] = {k: r[k] for k in ("model", "inputs", "payments", "payments_by_source", "merchants_scored",
-                                                 "merchants_insufficient", "counts", "answer_key", "scanned_at")}
+                                                 "merchants_insufficient", "counts", "scanned_at", "source") if k in r}
+            if "answer_key" in r:
+                view["report"]["answer_key"] = r["answer_key"]
+            if "real" in r:
+                view["report"]["real"] = r["real"]
             view["report"]["flagged"] = flagged[:12]
         return view
 
@@ -699,7 +856,7 @@ class World:
             shown = [m for m in self.merchants.whitelist.values() if m["type"] == "일반음식점"][:8]
             shown += [m for m in self.merchants.whitelist.values() if m["type"] == "편의점"][:3]
             if self.monitor_report:  # 탐지 결과가 있으면 결제 시연을 위해 걸린 모의 가맹점도 목록에 넣는다
-                flagged = [r["shop_id"] for r in self.monitor_report["rows"] if r["level"] != "정상" and r.get("simulated")]
+                flagged = [r["shop_id"] for r in self.monitor_report["rows"] if r["level"] != "정상" and (r.get("simulated") or r.get("real"))]
                 shown += [self.merchants.extra[sid] for sid in dict.fromkeys([*self.merchants.suspended, *flagged]) if sid in self.merchants.extra][:6]
             return {
                 "program": {
@@ -710,10 +867,12 @@ class World:
                     "expired_total": c.voucher.functions.expiredTotal().call(),
                 },
                 "chain": {
-                    "network": c.network, "chain_id": c.w3.eth.chain_id, "block": c.w3.eth.block_number,
-                    "registry": c.registry.address, "voucher": c.voucher.address,
+                    "network": c.network, "network_name": self._network_name(), "mode": self.settings.chain_mode,
+                    "chain_id": c.w3.eth.chain_id, "block": c.w3.eth.block_number, "deploy_block": self.deploy_block,
+                    "registry": c.registry.address, "voucher": c.voucher.address, "explorer": c.explorer,
                     "log": c.log[-40:][::-1], "tx_count": len(c.log),
                 },
+                "adapters": describe_adapters(self.settings),
                 "issuer": {
                     "name": self.issuer.name, "kid": self.issuer.kid,
                     "thumbprint": "0x" + self.issuer.thumbprint.hex(),
@@ -724,6 +883,7 @@ class World:
                     "address": self.wallet.address,
                     "credentials": [self._credential_view(x) for x in self.wallet.credentials],
                     "balance": self.balance(),
+                    "ledger_balance": self.ledger_balance(),
                     "receipts": self.wallet.receipts[::-1],
                 },
                 "operator": {"enrollments": len(self.operator.enrollments), "last_verification": self.operator.last_verification},

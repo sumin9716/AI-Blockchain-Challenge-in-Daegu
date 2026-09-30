@@ -101,7 +101,39 @@
     body.innerHTML = head + kpis + table + `<div id="ev-foot">${badge}${more}</div>`;
   }
 
+  // ── 11번: 테스트넷 배포 상태 (한 줄로 뒤집는다) ──
+  // 'auto' 면 testnet_evidence.js 의 네트워크로 판단한다 — Amoy 기록으로 다시 만들면 저절로 "완료"가 된다.
+  // 기록을 다시 만들기 전에 먼저 뒤집어야 하면 아래를 객체로 바꾼다:
+  //   const TESTNET_STATUS = { done: true, network: 'Polygon Amoy', registry: '0x…', voucher: '0x…' };
+  const TESTNET_STATUS = 'auto';
+
+  function renderTestnetStatus() {
+    const ev = window.TESTNET_EVIDENCE;
+    const st = TESTNET_STATUS === 'auto'
+      ? (ev && ev.summary && ev.summary.network === 'amoy'
+        ? { done: true, network: 'Polygon Amoy', registry: ev.summary.registry, voucher: ev.summary.voucher }
+        : { done: false })
+      : TESTNET_STATUS;
+    const scope = document.getElementById('scope-testnet');
+    const road = document.getElementById('roadmap-testnet');
+    if (!scope || !road) return;
+    if (!st.done) {
+      scope.innerHTML = '<b>테스트넷 실배포</b> — 스크립트만 준비';
+      road.textContent = 'Polygon Amoy 테스트넷 배포';
+      return;
+    }
+    const brief = (h) => (h && h.length > 14 ? `${h.slice(0, 8)}…${h.slice(-4)}` : h || '—');
+    const nb = (t) => `<span class="mono" style="font-size:19px;white-space:nowrap">${esc(t)}</span>`;
+    const addrs = `${nb(brief(st.registry))} · ${nb(brief(st.voucher))}`;
+    scope.innerHTML = `<b>테스트넷 실배포</b> — 완료 (${esc(st.network || 'Amoy')})`;
+    road.innerHTML = `${esc(st.network || 'Polygon Amoy')} 테스트넷 배포 — <b>완료</b> (${addrs})`;   // 레지스트리 · 토큰 주소 순, 전체 주소는 10번
+    const real = document.querySelector('.scope .col.real ul');   // 배포가 끝났으면 "미구현"이 아니라 "실제" 열에 둔다
+    if (real) real.appendChild(scope);
+    scope.closest('.slide')?.classList.add('deployed');
+  }
+
   renderEvidence();
+  renderTestnetStatus();
   fit();
   fromHash();
 })();

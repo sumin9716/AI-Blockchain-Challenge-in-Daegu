@@ -382,3 +382,117 @@ def test_explicit_revert_reasons_for_zero_inputs(env):
     expect("UnknownIssuer", lambda: chain.transact("없는 발급기관 정지", r.setIssuerActive(to_bytes32("없는-구청"), False), "governor"))
     chain.transact("정지", r.setIssuerActive(ISSUER, False), "governor")  # 등록된 발급기관은 정지된다
     assert not r.isActiveIssuer(ISSUER).call()
+
+
+# ── 감사 반영 2차: 관리 계정 교체 · 키 관리 no-op 거부 · 배포 인자 검사 · 빈 정산 거부 · EIP-5267 ──
+
+
+def deploy_error(chain, name, args, sender):
+    """배포 트랜잭션은 transact() 를 거치지 않아 사유가 원시 revert 로 온다 — chain._errors 로 이름을 푼다."""
+    from web3.exceptions import ContractCustomError, ContractLogicError
+
+    from app.chain import _revert_selector
+
+    try:
+        from eth_tester.exceptions import TransactionFailed
+    except ImportError:
+        TransactionFailed = ContractLogicError
+    with pytest.raises((ChainError, ContractCustomError, ContractLogicError, TransactionFailed)) as e:
+        chain._deploy(name, args, sender)
+    if isinstance(e.value, ChainError):
+        return e.value.code
+    return chain._errors.get(_revert_selector(e.value) or "", "REVERTED")
+
+
+def test_governor_can_replace_lost_issuer_controller(env):
+    chain, _, _ = env
+    r = chain.registry.functions
+    zero = "0x" + "00" * 20
+    new_ctl = chain.roles["operator"]  # 시연 계정 중 발급기관 관리 계정이 아닌 것
+
+    expect("NotGovernor", lambda: chain.transact("권한 없음", r.setIssuerController(ISSUER, new_ctl), "issuer"))
+    expect("UnknownIssuer", lambda: chain.transact("없는 발급기관", r.setIssuerController(to_bytes32("없는-구청"), new_ctl), "governor"))
+    expect("ZeroAddress", lambda: chain.transact("빈 관리 계정", r.setIssuerController(ISSUER, zero), "governor"))
+
+    res = chain.transact("관리 계정 교체", r.setIssuerController(ISSUER, new_ctl), "governor")
+    assert res.events == [{"event": "IssuerControllerChanged",
+                           "args": {"issuerId": "0x" + ISSUER.hex(), "oldController": chain.roles["issuer"], "newController": new_ctl}}]
+    assert r.issuers(ISSUER).call()[0] == new_ctl
+    # 신뢰 목록·활성 상태는 그대로 — 정지 후 재등록과 달리 기존 지급이 멈추지 않는다
+    assert r.isTrustedKey(ISSUER, THUMB).call() and r.isActiveIssuer(ISSUER).call()
+
+    expect("NotIssuerController", lambda: chain.transact("옛 관리 계정 폐기", r.revoke(ISSUER, 7), "issuer"))
+    chain.transact("새 관리 계정 폐기", r.revoke(ISSUER, 7), "operator")
+    assert r.isRevoked(ISSUER, 7).call()
+    expect("NotIssuerController", lambda: chain.transact("옛 관리 계정 키 교체", r.rotateKey(ISSUER, b"\x66" * 32, False), "issuer"))
+    chain.transact("새 관리 계정 키 교체", r.rotateKey(ISSUER, b"\x66" * 32, False), "operator")
+
+
+def test_key_management_refuses_no_op_actions(env):
+    chain, _, _ = env
+    r = chain.registry.functions
+    K2 = b"\x22" * 32
+    expect("SameKey", lambda: chain.transact("같은 키로 교체", r.rotateKey(ISSUER, THUMB, False), "issuer"))
+    expect("SameKey", lambda: chain.transact("같은 키로 유출 대응", r.rotateKey(ISSUER, THUMB, True), "issuer"))
+    assert r.isTrustedKey(ISSUER, THUMB).call()  # 거부됐으니 현재 키는 그대로 신뢰된다
+
+    expect("KeyNotTrusted", lambda: chain.transact("등록된 적 없는 키 폐기", r.retireKey(ISSUER, K2), "issuer"))
+    chain.transact("정기 교체", r.rotateKey(ISSUER, K2, False), "issuer")
+    chain.transact("과거 키 폐기", r.retireKey(ISSUER, THUMB), "issuer")
+    expect("KeyNotTrusted", lambda: chain.transact("이미 폐기된 키 재폐기", r.retireKey(ISSUER, THUMB), "issuer"))
+    # 정기 교체로 다시 신뢰 목록에 올리면 폐기할 수 있다
+    chain.transact("이전 키 복귀", r.rotateKey(ISSUER, THUMB, False), "issuer")
+    assert r.isTrustedKey(ISSUER, THUMB).call()
+    chain.transact("다시 폐기", r.retireKey(ISSUER, THUMB), "issuer")
+    assert not r.isTrustedKey(ISSUER, THUMB).call()
+
+
+def test_constructor_refuses_arguments_that_would_freeze_the_program(env):
+    chain, _, _ = env
+    op = chain.roles["operator"]
+    zero = "0x" + "00" * 20
+    future = int(time.time()) + 86400
+    good = ["사업", chain.registry.address, op, 9000, future]
+    assert deploy_error(chain, "PurposeVoucher", ["사업", chain.registry.address, zero, 9000, future], op) == "ZeroAddress"
+    assert deploy_error(chain, "PurposeVoucher", ["사업", zero, op, 9000, future], op) == "ZeroAddress"
+    assert deploy_error(chain, "PurposeVoucher", ["사업", chain.registry.address, op, 0, future], op) == "ZeroAmount"
+    chain_now = chain.w3.eth.get_block("latest")["timestamp"]
+    assert deploy_error(chain, "PurposeVoucher", ["사업", chain.registry.address, op, 9000, chain_now], op) == "ProgramEnded"
+    assert deploy_error(chain, "PurposeVoucher", ["사업", chain.registry.address, op, 9000, chain_now - 3600], op) == "ProgramEnded"
+    fresh = chain._deploy("PurposeVoucher", good, op)  # 같은 인자에서 하나만 고치면 배포된다
+    assert fresh.functions.operator().call() == op and fresh.functions.validUntil().call() == future
+
+
+def test_settle_refuses_when_nothing_is_owed(env):
+    chain, shop, kid = env
+    v = chain.voucher.functions
+    expect("NothingToSettle", lambda: chain.transact("빈 정산", v.settle(shop), "operator"))
+    expect("NothingToSettle", lambda: chain.transact("모르는 가맹점 정산", v.settle(merchant_address("NOBODY")), "operator"))
+
+    chain.transact("지급", v.grant(kid.address, 10_000, ISSUER, 42, NULL1, THUMB), "operator")
+    pay(chain, kid, shop, 4_000)
+    res = chain.transact("정산", v.settle(shop), "operator")
+    assert res.events == [{"event": "Settled", "args": {"merchant": shop, "amount": 4_000}}]
+    expect("NothingToSettle", lambda: chain.transact("재정산", v.settle(shop), "operator"))  # 빈 Settled 는 남지 않는다
+
+
+def test_eip712_domain_matches_domain_separator(env):
+    from eth_abi import encode
+    from eth_utils import keccak
+
+    chain, _, _ = env
+    v = chain.voucher.functions
+    fields, name, version, chain_id, verifying, salt, extensions = v.eip712Domain().call()
+    assert fields == b"\x0f" and salt == b"\x00" * 32 and extensions == []
+    assert (name, version) == ("DaeguPurposeVoucher", "1")
+    assert chain_id == chain.w3.eth.chain_id and verifying == chain.voucher.address
+
+    # 외부 지갑이 이 네 필드로 계산하는 도메인 해시가 컨트랙트가 서명 검증에 쓰는 값과 같다
+    type_hash = keccak(text="EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)")
+    expected = keccak(encode(["bytes32", "bytes32", "bytes32", "uint256", "address"],
+                             [type_hash, keccak(text=name), keccak(text=version), chain_id, verifying]))
+    assert v.domainSeparator().call() == expected
+    # app.chain 이 서명에 쓰는 도메인도 같은 값이다
+    typed = chain.payment_typed_data(Account.create().address, merchant_address("x"), 1, int(time.time()) + 60, b"\0" * 32)
+    assert (typed["domain"]["name"], typed["domain"]["version"], typed["domain"]["chainId"], typed["domain"]["verifyingContract"]) \
+        == (name, version, chain_id, verifying)

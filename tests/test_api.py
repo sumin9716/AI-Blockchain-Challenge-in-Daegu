@@ -215,3 +215,40 @@ def test_program_end_is_local_only(client, monkeypatch):
     r = client.post("/api/program/end")
     assert r.status_code == 400 and r.json()["error"]["code"] == "NOT_LOCAL"
     assert "burnExpired" in r.json()["error"]["message"]
+
+
+def test_concurrent_requests_are_serialized(client):
+    """상태 조회·결제·재검증이 동시에 들어와도 World 의 잠금이 한 번에 하나씩 처리한다 — 결제 nonce 가 꼬이거나 잔액이 어긋나지 않는다."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    client.post("/api/demo/reset")
+    client.post("/api/issuer/issue")
+    grant = client.post("/api/program/enroll", json={"disclose": NEED}).json()["grant"]["amount"]
+    before = client.get("/api/state").json()
+    shop = next(x for x in before["merchants"]["featured"] if not x.get("demo"))
+
+    def call(i):
+        kind = ("state", "pay", "reverify")[i % 3]
+        if kind == "state":
+            return kind, client.get("/api/state")
+        if kind == "pay":
+            return kind, client.post("/api/wallet/pay", json={"shop_id": shop["shop_id"], "amount": 1000})
+        return kind, client.post("/api/program/reverify")
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(call, range(24)))
+
+    assert all(r.status_code == 200 for _, r in results), [(k, r.status_code) for k, r in results if r.status_code != 200]
+    pays = [r.json() for k, r in results if k == "pay"]
+    assert len(pays) == 8
+    for p in pays:
+        assert p["ok"] is True or p["error"]["code"] in ("InsufficientBalance", "ExceedsPerPaymentLimit"), p
+    ok_pays = sum(1 for p in pays if p["ok"])
+    assert ok_pays == min(8, grant // 1000)  # 잔액이 닿는 한 전부 통과해야 한다(nonce 가 꼬여 BadSignature 가 나면 실패)
+    assert all(r.json()["verification"]["ok"] for k, r in results if k == "reverify")
+
+    st = client.get("/api/state").json()
+    assert st["wallet"]["balance"] == grant - ok_pays * 1000
+    assert len(st["wallet"]["receipts"]) == ok_pays
+    assert len({x["approval_no"] for x in st["wallet"]["receipts"]}) == ok_pays  # 승인번호도 겹치지 않는다
+    assert st["chain"]["tx_count"] == before["chain"]["tx_count"] + ok_pays  # 조회·재검증은 체인에 쓰지 않는다

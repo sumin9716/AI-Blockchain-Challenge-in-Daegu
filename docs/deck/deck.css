@@ -196,7 +196,14 @@ figcaption { font-size: 22px; color: var(--muted); margin-top: 14px; line-height
 .scope h3::before { content: none; }
 .scope ul.b { font-size: 23px; }
 .scope ul.b li { margin-bottom: 8px; }
+.roadmap-head { font-size: 28px; font-weight: 600; margin-top: 26px; display: flex; gap: 12px; align-items: baseline; }
 .roadmap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 28px; margin-top: 18px; font-size: 23px; line-height: 1.45; }
+/* 테스트넷 배포 완료 뒤(deck.js 가 붙임): "실제" 열에 한 줄이 늘어나므로 간격을 조금 줄인다 */
+.slide.deployed .scope .col { padding: 16px 28px; }
+.slide.deployed .scope ul.b { font-size: 22px; }
+.slide.deployed .scope ul.b li { margin-bottom: 5px; }
+.slide.deployed .roadmap-head { margin-top: 14px; }
+.slide.deployed .roadmap { margin-top: 10px; gap: 8px 28px; font-size: 22px; }
 .roadmap div { display: flex; gap: 12px; }
 .roadmap .n { font-family: var(--serif); color: var(--accent); flex: none; }
 

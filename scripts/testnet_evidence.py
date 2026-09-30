@@ -39,21 +39,33 @@ def deploy_block(w3, deployment: dict) -> int:
     return int(w3.eth.get_transaction_receipt(txs[0]["hash"])["blockNumber"])
 
 
-def from_rpc(dep_file: Path, rpc_url: str, explorer: str | None) -> dict:
-    from web3 import Web3
+AMOY_BLOCK_SECONDS = 2   # Polygon Amoy 블록 간격(대략) — 훑을 범위를 시간으로 감 잡는 데만 쓴다
 
+
+def from_rpc(dep_file: Path, rpc_url: str, explorer: str | None, *, to_block: int | None = None, w3=None) -> dict:
+    """배포 블록부터 to_block(기본 최신)까지 읽는다. w3 는 테스트에서 로컬 EVM 을 끼우기 위한 자리."""
     from app.chain import load_artifact
 
     dep = json.loads(dep_file.read_text(encoding="utf-8"))
-    w3 = Web3(Web3.HTTPProvider(rpc_url, request_kwargs={"timeout": 30}))
+    if w3 is None:
+        from web3 import Web3
+
+        w3 = Web3(Web3.HTTPProvider(rpc_url, request_kwargs={"timeout": 30}))
     if not w3.is_connected():
         sys.exit(f"RPC에 연결할 수 없습니다: {rpc_url}")
     registry = w3.eth.contract(address=dep["CredentialRegistry"], abi=load_artifact("CredentialRegistry")["abi"])
     voucher = w3.eth.contract(address=dep["PurposeVoucher"], abi=load_artifact("PurposeVoucher")["abi"])
     start = deploy_block(w3, dep)
-    print(f"{dep.get('network')} chain {w3.eth.chain_id} · 블록 {start} → {w3.eth.block_number} 에서 이벤트를 읽습니다")
+    latest = w3.eth.block_number
+    end = latest if to_block is None else min(int(to_block), latest)
+    span = max(0, end - start + 1)
+    print(f"{dep.get('network')} chain {w3.eth.chain_id} · 블록 {start} → {end} ({span:,}블록) 에서 이벤트를 읽습니다")
+    if span > evidence.DEFAULT_BATCH:
+        hours = span * AMOY_BLOCK_SECONDS / 3600
+        print(f"  힌트: 배포 뒤 약 {hours:.1f}시간치 블록입니다(Amoy ≈ {AMOY_BLOCK_SECONDS}초/블록). "
+              "시연 직후에 실행하거나 --to-block 으로 끝 블록을 잡으면 훑는 범위가 작아집니다.")
     return evidence.collect(
-        w3, registry, voucher, from_block=start, explorer=explorer, network=dep.get("network", "rpc"),
+        w3, registry, voucher, from_block=start, to_block=end, explorer=explorer, network=dep.get("network", "rpc"),
         include_txs=[t["hash"] for t in dep.get("transactions", []) if "배포" in t.get("label", "")],
     )
 
@@ -103,6 +115,7 @@ def main(argv: list[str] | None = None) -> dict:
     ap.add_argument("--out", default=str(DECK), help="출력 폴더 (기본 docs/deck)")
     ap.add_argument("--rpc", help="RPC URL (기본 .env 의 RPC_URL)")
     ap.add_argument("--explorer", help="탐색기 URL (기본 .env 의 EXPLORER_URL; 로컬은 없음)")
+    ap.add_argument("--to-block", type=int, metavar="N", help="RPC 모드에서 읽을 마지막 블록 (기본 최신 블록)")
     a = ap.parse_args(argv)
 
     s = load_settings()
@@ -116,7 +129,8 @@ def main(argv: list[str] | None = None) -> dict:
     else:
         dep_file = Path(a.deployment) if a.deployment else s.deployment_file
         if dep_file.exists():
-            ev, how = from_rpc(dep_file, a.rpc or s.rpc_url, a.explorer or s.explorer_url), f"{dep_file.name} 의 배포 주소로 RPC 에서 읽은 기록"
+            ev, how = (from_rpc(dep_file, a.rpc or s.rpc_url, a.explorer or s.explorer_url, to_block=a.to_block),
+                       f"{dep_file.name} 의 배포 주소로 RPC 에서 읽은 기록")
         elif RESULTS.exists():
             ev, how = from_results(RESULTS), f"배포 파일({dep_file.relative_to(ROOT)})이 없어 results.json 의 체인 기록"
         else:

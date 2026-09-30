@@ -1,7 +1,10 @@
 """체인 연결 계층.
 
 local(기본) — 프로세스 안에서 EVM을 띄운다. 설치·가스비·테스트 코인 없이 바로 시연된다.
-rpc        — Polygon Amoy 같은 실제 테스트넷. deployments/<network>.json 의 주소에 붙는다.
+rpc        — 실제 노드. NETWORK 프로필(amoy · daeguchain)의 RPC 에 붙고 deployments/<network>.json 의 주소를 쓴다.
+
+세 프로필 모두 같은 `Chain` 구현을 쓴다(EVM 호환 가정). World 가 체인에 기대는 것은 app/adapters.py 의
+`ChainAdapter` 프로토콜이 전부이며, 대구체인이 EVM 호환이 아니면 그 프로토콜을 다른 클래스로 구현한다.
 """
 from __future__ import annotations
 
@@ -11,7 +14,7 @@ import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
+from typing import Mapping, Optional
 
 from eth_account import Account
 from eth_utils import keccak
@@ -28,6 +31,59 @@ _REVERT_ERRORS = (ContractCustomError, ContractLogicError, TransactionFailed)
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "contracts" / "build"
+
+# 네트워크 프로필. 대구체인은 공개된 RPC·chain id 가 아직 없어 환경변수(DAEGUCHAIN_*)로 채운다 — network_profile() 참고.
+NETWORKS = {
+    "amoy": {
+        "name": "Polygon Amoy 테스트넷", "chain_id": 80002,
+        "rpc_url": "https://rpc-amoy.polygon.technology", "explorer_url": "https://amoy.polygonscan.com",
+        "native": "POL", "faucet": "https://faucet.polygon.technology", "kind": "public-evm", "status": "사용 가능",
+    },
+    "daeguchain": {
+        "name": "대구체인", "chain_id": None, "rpc_url": "", "explorer_url": "",
+        "native": None, "faucet": None, "kind": "permissioned-evm", "status": "API 확보 대기",
+    },
+}
+DAEGUCHAIN_ENV = ("DAEGUCHAIN_RPC_URL", "DAEGUCHAIN_CHAIN_ID", "DAEGUCHAIN_EXPLORER_URL")
+DEPLOY_COMMAND = ".venv/bin/python scripts/deploy_amoy.py --network {network}"
+
+
+def network_profile(name: str, env: Optional[Mapping] = None) -> dict:
+    """프로필 사본. 대구체인은 호출 시점의 env(기본 os.environ)에서 DAEGUCHAIN_* 를 읽어 채운다.
+
+    알 수 없는 이름은 kind="unknown" 프로필로 돌려주고, 연결 단계(Chain.connect)에서 거부한다.
+    """
+    import os
+
+    env = os.environ if env is None else env
+    base = NETWORKS.get(name)
+    if base is None:
+        return {"name": name, "chain_id": None, "rpc_url": "", "explorer_url": "", "native": None, "faucet": None,
+                "kind": "unknown", "status": "알 수 없는 네트워크"}
+    p = dict(base)
+    if name == "daeguchain":
+        p["rpc_url"] = (env.get("DAEGUCHAIN_RPC_URL") or "").strip()
+        p["explorer_url"] = (env.get("DAEGUCHAIN_EXPLORER_URL") or "").strip()
+        raw = (env.get("DAEGUCHAIN_CHAIN_ID") or "").strip()
+        p["chain_id"] = int(raw) if raw else None
+        p["status"] = "설정됨" if p["rpc_url"] and p["chain_id"] else "API 확보 대기"
+    return p
+
+
+def profile_for_settings(settings) -> dict:
+    """Settings 값으로 프로필을 만든다(환경변수가 아니라 설정 객체를 믿는다 — 테스트에서 Settings 를 직접 만들 수 있게)."""
+    env = {
+        "DAEGUCHAIN_RPC_URL": settings.daeguchain_rpc_url,
+        "DAEGUCHAIN_CHAIN_ID": "" if settings.daeguchain_chain_id is None else str(settings.daeguchain_chain_id),
+        "DAEGUCHAIN_EXPLORER_URL": settings.daeguchain_explorer_url,
+    }
+    p = network_profile(settings.network, env)
+    # RPC_URL · EXPLORER_URL 을 채웠으면 프로필보다 우선한다
+    if settings.rpc_url:
+        p["rpc_url"] = settings.rpc_url
+    if settings.explorer_url:
+        p["explorer_url"] = settings.explorer_url
+    return p
 
 ERROR_MESSAGES = {
     "NotGovernor": "신뢰 목록 관리 권한이 없습니다.",
@@ -52,6 +108,9 @@ ERROR_MESSAGES = {
     "ZeroAddress": "주소가 비어 있습니다(0x0). 수급자·가맹점·관리 계정 주소를 확인해 주세요.",
     "ZeroAmount": "금액이 0원입니다. 지급·결제 금액은 1원 이상이어야 합니다.",
     "UnknownIssuer": "등록된 적 없는 발급기관입니다.",
+    "SameKey": "지금 쓰는 키와 같은 지문입니다. 다른 키로 교체해 주세요.",
+    "KeyNotTrusted": "신뢰 목록에 없는 키라 폐기할 것이 없습니다.",
+    "NothingToSettle": "정산할 금액이 없습니다.",
 }
 
 
@@ -84,6 +143,8 @@ def merchant_address(merchant_ref: str) -> str:
 
 
 class Chain:
+    """EVM 구현 하나로 로컬 EVM · Polygon Amoy · EVM 호환 대구체인을 모두 다룬다 (adapters.ChainAdapter 를 만족)."""
+
     def __init__(self, w3: Web3, roles: dict, registry, voucher, network: str, explorer: Optional[str] = None,
                  signer: Optional[Account] = None):
         self.w3 = w3
@@ -91,10 +152,12 @@ class Chain:
         self.registry = registry
         self.voucher = voucher
         self.network = network
-        self.explorer = explorer
+        self.explorer = explorer or None
         self._signer = signer
         self._errors: dict[str, str] = {}
         self.log: list[dict] = []
+        self.deploy_block: int = 0   # 이벤트를 읽기 시작할 블록 (rpc 는 배포 기록에서, 로컬은 0)
+        self.valid_until: Optional[int] = None   # 사업 종료 시각 (로컬은 배포 인자, rpc 는 배포 기록)
         if registry is not None and voucher is not None:
             self._index_errors()
 
@@ -116,6 +179,7 @@ class Chain:
         governor, issuer_ctl, operator = w3.eth.accounts[:3]
         roles = {"governor": governor, "issuer": issuer_ctl, "operator": operator}
         chain = cls(w3, roles, None, None, network="local")
+        chain.valid_until = valid_until
         chain.registry = chain._deploy("CredentialRegistry", [], governor)
         chain.voucher = chain._deploy(
             "PurposeVoucher",
@@ -126,14 +190,64 @@ class Chain:
         return chain
 
     @classmethod
-    def rpc(cls, *, rpc_url: str, private_key: str, deployment_file: Path, explorer: Optional[str]) -> "Chain":
-        w3 = Web3(Web3.HTTPProvider(rpc_url, request_kwargs={"timeout": 30}))
+    def connect(cls, settings, *, w3: Optional[Web3] = None) -> "Chain":
+        """설정에 맞는 체인을 고른다. local 이면 프로세스 안 EVM, 아니면 NETWORK 프로필의 RPC 에 붙는다.
+
+        w3 를 주면 그 연결을 쓴다(테스트에서 eth-tester 를 넣는다). 대구체인은 app/adapters.py 가 맡는다.
+        """
+        if settings.chain_mode == "local":
+            return cls.local(program_name=settings.program_name, max_per_payment=settings.max_per_payment,
+                             valid_until=int(time.time()) + settings.program_days * 86400)
+        if settings.chain_mode != "rpc":
+            raise ChainError("BAD_CHAIN_MODE", f"CHAIN_MODE 는 local 또는 rpc 여야 합니다: {settings.chain_mode!r}")
+        if settings.network == "daeguchain":
+            from .adapters import daeguchain
+            return daeguchain(settings, w3=w3)
+        profile = profile_for_settings(settings)
+        if profile["kind"] == "unknown":
+            raise ChainError("UNKNOWN_NETWORK", f"알 수 없는 NETWORK 입니다: {settings.network!r} (가능: {', '.join(NETWORKS)})")
+        return cls.rpc_from_settings(settings, profile, w3=w3)
+
+    @classmethod
+    def rpc_from_settings(cls, settings, profile: dict, *, w3: Optional[Web3] = None) -> "Chain":
+        """프로필이 정해진 뒤의 공통 절차: 키·배포 파일 확인 → Chain.rpc."""
+        if not profile.get("rpc_url"):
+            raise ChainError("NO_RPC_URL", f"{profile['name']} 의 RPC 주소가 없습니다. RPC_URL 을 설정해 주세요.")
+        if not settings.operator_private_key:
+            raise ChainError("NO_OPERATOR_KEY", "OPERATOR_PRIVATE_KEY 가 없습니다. 테스트넷 전용 새 지갑의 키를 .env 에 넣어 주세요.")
+        dep_file = settings.deployment_file
+        if not dep_file.exists():
+            raise ChainError("NO_DEPLOYMENT", f"배포 기록이 없습니다: {dep_file.name} — 먼저 "
+                                              f"`{DEPLOY_COMMAND.format(network=settings.network)}` 를 실행해 주세요.")
+        return cls.rpc(rpc_url=profile["rpc_url"], private_key=settings.operator_private_key, deployment_file=dep_file,
+                       explorer=profile.get("explorer_url") or None, w3=w3, expected_chain_id=profile.get("chain_id"))
+
+    @classmethod
+    def rpc(cls, *, rpc_url: str, private_key: str, deployment_file: Path, explorer: Optional[str],
+            w3: Optional[Web3] = None, expected_chain_id: Optional[int] = None) -> "Chain":
+        """기존 배포에 붙는다. 노드의 chain id 가 배포 기록(또는 프로필)과 다르면 WRONG_NETWORK 로 거부한다."""
+        if w3 is None:
+            w3 = Web3(Web3.HTTPProvider(rpc_url, request_kwargs={"timeout": 30}))
         acct = Account.from_key(private_key)
         roles = {"governor": acct.address, "issuer": acct.address, "operator": acct.address}
         dep = json.loads(deployment_file.read_text(encoding="utf-8"))
+        try:
+            chain_id = int(w3.eth.chain_id)
+        except Exception as exc:  # 연결 거부·시간 초과·DNS 실패 — 종류가 많아 메시지로 구분한다
+            raise ChainError("RPC_UNREACHABLE", f"RPC 노드에 연결할 수 없습니다: {rpc_url} ({type(exc).__name__}). "
+                                                "주소·네트워크·방화벽을 확인해 주세요.") from exc
+        want = dep.get("chain_id")
+        if want is None:
+            want = expected_chain_id
+        if want is not None and int(want) != chain_id:
+            raise ChainError("WRONG_NETWORK", f"RPC 노드의 chain id({chain_id})가 배포 기록 {deployment_file.name} 의 "
+                                              f"chain id({want})와 다릅니다. RPC_URL 또는 NETWORK 를 확인해 주세요.")
         registry = w3.eth.contract(address=dep["CredentialRegistry"], abi=load_artifact("CredentialRegistry")["abi"])
         voucher = w3.eth.contract(address=dep["PurposeVoucher"], abi=load_artifact("PurposeVoucher")["abi"])
-        return cls(w3, roles, registry, voucher, network=dep.get("network", "rpc"), explorer=explorer, signer=acct)
+        chain = cls(w3, roles, registry, voucher, network=dep.get("network", "rpc"), explorer=explorer, signer=acct)
+        chain.deploy_block = int(dep.get("deploy_block") or 0)
+        chain.valid_until = int(dep["valid_until"]) if dep.get("valid_until") is not None else None
+        return chain
 
     def _deploy(self, name: str, args: list, sender: str):
         art = load_artifact(name)
