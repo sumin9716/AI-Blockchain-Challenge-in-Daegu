@@ -289,3 +289,96 @@ def test_deactivated_issuer_freezes_its_grants(env):
     chain.transact("지급", v.grant(kid.address, 10_000, ISSUER, 42, NULL1, THUMB), "operator")
     chain.transact("발급기관 정지", r.setIssuerActive(ISSUER, False), "governor")
     expect("UntrustedIssuerKey", lambda: pay(chain, kid, shop, 1_000))
+
+
+# ── 사업 종료 · 잔액 소각 ─────────────────────────────────
+
+
+def short_program(hours=1):
+    """종료가 가까운 사업을 띄우고 지급까지 끝낸 상태를 만든다."""
+    now = int(time.time())
+    chain = Chain.local(program_name="짧은 사업", max_per_payment=9000, valid_until=now + 3600 * hours)
+    r, v = chain.registry.functions, chain.voucher.functions
+    chain.transact("등록", r.registerIssuer(ISSUER, chain.roles["issuer"], THUMB, "서구청"), "governor")
+    shop = merchant_address("SHOP-1")
+    chain.transact("가맹점", v.setMerchant(shop, to_bytes32("SHOP-1"), MEAL, True), "operator")
+    kid = Account.create()
+    chain.transact("지급", v.grant(kid.address, 10_000, ISSUER, 42, NULL1, THUMB), "operator")
+    return chain, shop, kid, now
+
+
+def end(chain, now, hours=2):
+    chain.w3.provider.ethereum_tester.time_travel(now + 3600 * hours)
+    chain.w3.provider.ethereum_tester.mine_blocks(1)
+
+
+def test_burn_expired_after_program_end_is_permissionless_and_idempotent():
+    chain, shop, kid, now = short_program()
+    v = chain.voucher.functions
+    pay(chain, kid, shop, 3_000)
+
+    # 종료 전에는 누구도 소각할 수 없다
+    expect("ProgramNotEnded", lambda: chain.transact("이른 소각", v.burnExpired([kid.address]), "operator"))
+    assert v.balanceOf(kid.address).call() == 7_000
+
+    end(chain, now)
+    # 소각 전이라도 쓸 수 있는 돈은 0, 장부 잔액은 아직 그대로
+    assert v.spendableBalanceOf(kid.address).call() == 0
+    assert v.balanceOf(kid.address).call() == 7_000
+
+    # 집행기관이 아닌 계정(keeper 역할)이 호출해도 된다 — 그래서 "자동" 소각
+    res = chain.transact("종료 후 소각", v.burnExpired([kid.address, Account.create().address]), "governor")
+    assert v.balanceOf(kid.address).call() == 0
+    assert v.totalSupply().call() == 0
+    assert v.expiredTotal().call() == 7_000
+    events = [(e["event"], e["args"]) for e in res.events]
+    assert ("Expired", {"beneficiary": kid.address, "amount": 7_000}) in events
+    assert any(name == "Transfer" and args["from"] == kid.address and int(args["to"], 16) == 0 and args["value"] == 7_000
+               for name, args in events)
+    assert sum(name == "Expired" for name, _ in events) == 1  # 잔액 0인 주소는 조용히 건너뛴다
+
+    # 다시 호출해도 아무 일도 없다(멱등) — 이벤트 없음, 합계 그대로
+    again = chain.transact("재소각", v.burnExpired([kid.address]), "issuer")
+    assert again.events == []
+    assert v.expiredTotal().call() == 7_000 and v.totalSupply().call() == 0
+
+
+def test_program_end_blocks_rebind_but_settlement_still_works():
+    chain, shop, kid, now = short_program()
+    r, v = chain.registry.functions, chain.voucher.functions
+    pay(chain, kid, shop, 4_000)
+    chain.transact("구 증명 폐기", r.revoke(ISSUER, 42), "issuer")
+
+    end(chain, now)
+    expect("ProgramEnded", lambda: chain.transact("종료 후 연결", v.rebind(NULL1, kid.address, 43, THUMB), "operator"))
+    expect("ProgramEnded", lambda: chain.transact("종료 후 연결(새 지갑)", v.rebind(NULL1, Account.create().address, 43, THUMB), "operator"))
+    # 사업 종료 + 서명 유효시간 경과가 겹치면 사업 종료가 사유로 뜬다
+    expect("ProgramEnded", lambda: pay(chain, kid, shop, 1_000, deadline=now - 60))
+
+    # 가맹점이 이미 제공한 급식 대금은 종료 뒤에도 정산된다
+    assert v.receivable(shop).call() == 4_000
+    chain.transact("종료 후 소각", v.burnExpired([kid.address]), "operator")
+    assert v.receivable(shop).call() == 4_000  # 소각은 정산 대기액을 건드리지 않는다
+    res = chain.transact("종료 후 정산", v.settle(shop), "operator")
+    assert res.events[0] == {"event": "Settled", "args": {"merchant": shop, "amount": 4_000}}
+    assert v.receivable(shop).call() == 0
+
+
+def test_explicit_revert_reasons_for_zero_inputs(env):
+    chain, shop, kid = env
+    r, v = chain.registry.functions, chain.voucher.functions
+    zero = "0x" + "00" * 20
+    expect("ZeroAddress", lambda: chain.transact("빈 주소 지급", v.grant(zero, 1_000, ISSUER, 42, NULL1, THUMB), "operator"))
+    expect("ZeroAmount", lambda: chain.transact("0원 지급", v.grant(kid.address, 0, ISSUER, 42, NULL1, THUMB), "operator"))
+    expect("ZeroAddress", lambda: chain.transact("빈 가맹점", v.setMerchant(zero, to_bytes32("x"), MEAL, True), "operator"))
+    expect("ZeroAddress", lambda: chain.transact("빈 가맹점 일괄", v.setMerchants([shop, zero], [MEAL, MEAL], [MEAL, MEAL], True), "operator"))
+    assert v.balanceOf(kid.address).call() == 0 and v.totalSupply().call() == 0
+
+    chain.transact("지급", v.grant(kid.address, 10_000, ISSUER, 42, NULL1, THUMB), "operator")
+    expect("ZeroAmount", lambda: pay(chain, kid, shop, 0))
+    expect("ZeroAddress", lambda: chain.transact("빈 주소로 연결", v.rebind(NULL1, zero, 43, THUMB), "operator"))
+
+    expect("ZeroAddress", lambda: chain.transact("관리 계정 없는 등록", r.registerIssuer(to_bytes32("x"), zero, THUMB, "x"), "governor"))
+    expect("UnknownIssuer", lambda: chain.transact("없는 발급기관 정지", r.setIssuerActive(to_bytes32("없는-구청"), False), "governor"))
+    chain.transact("정지", r.setIssuerActive(ISSUER, False), "governor")  # 등록된 발급기관은 정지된다
+    assert not r.isActiveIssuer(ISSUER).call()

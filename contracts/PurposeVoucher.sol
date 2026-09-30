@@ -6,6 +6,26 @@ import "./CredentialRegistry.sol";
 /// @title 목적성 지원금 토큰
 /// @notice 지정 가맹점에서만 쓸 수 있고, 사람 간 이전·현금화가 불가능한 지원금 잔액.
 ///         수급자는 가스비를 내지 않는다 — 결제 의사를 서명만 하고, 집행기관이 대신 제출한다.
+///         사업 기간(validUntil)이 끝나면 지급·연결·결제가 모두 멈추고, 남은 잔액은 누구나 소각(반납)할 수 있다.
+///
+/// @dev 거부 사유는 전부 이름 있는 custom error 로 드러난다(빈 revert 없음).
+///      NotOperator            집행기관이 아닌 계정이 관리 함수를 호출
+///      LengthMismatch         일괄 등록 배열 길이 불일치
+///      ZeroAddress            수급자·가맹점 주소가 0
+///      ZeroAmount             지급·결제 금액이 0
+///      AlreadyGranted         같은 가명 번호로 이미 지급됨(가구 중복 수령)
+///      UnknownGrant           연결할 기존 지급이 없음
+///      BeneficiaryInUse       새 주소가 이미 다른 지급에 연결됨
+///      UntrustedIssuerKey     근거 증명의 서명키가 신뢰 목록에 없음(유출 폐기 등)
+///      IssuerInactive         발급기관이 정지됨
+///      CredentialRevoked      근거 증명이 폐기됨
+///      MerchantNotAllowed     화이트리스트 밖이거나 정지된 가맹점
+///      ExceedsPerPaymentLimit 1회 결제 한도 초과
+///      InsufficientBalance    잔액 부족
+///      ProgramEnded           사업 기간 종료 후 지급·연결·결제
+///      ProgramNotEnded        사업 기간이 끝나기 전에 소각 시도
+///      SignatureExpired       결제 의사의 유효시간 경과
+///      BadSignature           서명자가 수급자가 아니거나 형식 불량(high-s, v)
 contract PurposeVoucher {
     string public name;
     string public constant symbol = "DGMEAL";
@@ -29,6 +49,8 @@ contract PurposeVoucher {
     }
 
     uint256 public totalSupply;
+    /// @notice 사업 종료 후 소각·반납된 총액. 집행기관이 예산 반납액을 대조할 때 쓴다.
+    uint256 public expiredTotal;
     mapping(address => uint256) public balanceOf;
     mapping(address => uint256) public nonces;
     mapping(address => uint256) public receivable; // 가맹점 정산 대기액
@@ -48,9 +70,13 @@ contract PurposeVoucher {
     event Rebound(address indexed from, address indexed to, uint256 balance);
     event Paid(address indexed merchant, uint256 amount, bytes32 receiptRef);
     event Settled(address indexed merchant, uint256 amount);
+    /// @notice 사업 종료 후 미사용 잔액이 소각(반납)됨
+    event Expired(address indexed beneficiary, uint256 amount);
 
     error NotOperator();
     error LengthMismatch();
+    error ZeroAddress();
+    error ZeroAmount();
     error AlreadyGranted();
     error UnknownGrant();
     error BeneficiaryInUse();
@@ -61,6 +87,7 @@ contract PurposeVoucher {
     error ExceedsPerPaymentLimit();
     error InsufficientBalance();
     error ProgramEnded();
+    error ProgramNotEnded();
     error SignatureExpired();
     error BadSignature();
 
@@ -100,6 +127,7 @@ contract PurposeVoucher {
     }
 
     function _setMerchant(address merchant, bytes32 merchantRef, bytes32 category, bool active) private {
+        if (merchant == address(0)) revert ZeroAddress();
         merchants[merchant] = Merchant(active, category);
         emit MerchantUpdated(merchant, merchantRef, category, active);
     }
@@ -117,6 +145,8 @@ contract PurposeVoucher {
         bytes32 keyThumbprint
     ) external onlyOperator {
         if (block.timestamp > validUntil) revert ProgramEnded();
+        if (beneficiary == address(0)) revert ZeroAddress();
+        if (amount == 0) revert ZeroAmount();
         if (!registry.isActiveIssuer(issuerId)) revert IssuerInactive();
         if (!registry.isTrustedKey(issuerId, keyThumbprint)) revert UntrustedIssuerKey();
         if (registry.isRevoked(issuerId, statusIndex)) revert CredentialRevoked();
@@ -132,10 +162,13 @@ contract PurposeVoucher {
 
     /// @notice 재발급된 증명에 기존 지원금을 다시 연결한다. 추가 지급은 없다.
     ///         지갑을 잃어버려 주소가 바뀐 경우 남은 잔액을 새 주소로 옮긴다.
+    ///         사업 기간이 끝난 뒤에는 연결도 막는다 — 남은 잔액은 소각(반납) 대상이다.
     function rebind(bytes32 nullifier, address newBeneficiary, uint256 newStatusIndex, bytes32 newKeyThumbprint)
         external
         onlyOperator
     {
+        if (block.timestamp > validUntil) revert ProgramEnded();
+        if (newBeneficiary == address(0)) revert ZeroAddress();
         address old = nullifierOwner[nullifier];
         if (old == address(0)) revert UnknownGrant();
         bytes32 issuerId = grantRef[old].issuerId;
@@ -157,6 +190,8 @@ contract PurposeVoucher {
     }
 
     /// @notice 수급자가 서명한 결제 의사를 누구나 제출할 수 있다(보통 집행기관이 가스비를 대납).
+    /// @dev 사업 종료(ProgramEnded)를 서명 유효시간(SignatureExpired)보다 먼저 확인한다 —
+    ///      둘 다 지났을 때 단말에 "다시 결제해 주세요"가 아니라 "사업이 끝났다"가 떠야 한다.
     function payWithSig(
         address beneficiary,
         address merchant,
@@ -167,8 +202,9 @@ contract PurposeVoucher {
         bytes32 r,
         bytes32 s
     ) external {
-        if (block.timestamp > deadline) revert SignatureExpired();
         if (block.timestamp > validUntil) revert ProgramEnded();
+        if (block.timestamp > deadline) revert SignatureExpired();
+        if (amount == 0) revert ZeroAmount();
 
         bytes32 digest = keccak256(
             abi.encodePacked(
@@ -202,10 +238,37 @@ contract PurposeVoucher {
     }
 
     /// @notice 집행기관이 원화로 정산한 뒤 호출한다.
+    ///         사업 종료 후에도 호출할 수 있다 — 가맹점이 이미 제공한 급식 대금은 여전히 갚아야 할 돈이다.
     function settle(address merchant) external onlyOperator {
         uint256 amount = receivable[merchant];
         receivable[merchant] = 0;
         emit Settled(merchant, amount);
+    }
+
+    /// @notice 사업 기간이 끝난 뒤 남은 지원금을 소각(예산 반납)한다.
+    ///         권한 검사가 없다 — 집행기관뿐 아니라 keeper·누구나 호출할 수 있어 "자동" 소각이 된다.
+    ///         잔액이 0인 주소는 조용히 건너뛰므로 여러 번 호출해도 안전하다(멱등).
+    ///         validUntil 이후에는 결제 자체가 막혀 있으므로, 소각 전이라도 이 잔액은 이미 쓸 수 없는 돈이다.
+    function burnExpired(address[] calldata beneficiaries) external {
+        if (block.timestamp <= validUntil) revert ProgramNotEnded();
+        for (uint256 i = 0; i < beneficiaries.length; i++) {
+            address b = beneficiaries[i];
+            uint256 bal = balanceOf[b];
+            if (bal == 0) continue;
+            balanceOf[b] = 0;
+            totalSupply -= bal;
+            expiredTotal += bal;
+            emit Transfer(b, address(0), bal);
+            emit Expired(b, bal);
+        }
+    }
+
+    /// @notice 지금 실제로 쓸 수 있는 잔액. 사업 종료 후에는 소각 전이라도 0이다.
+    /// @dev balanceOf 는 장부(아직 소각되지 않은 액수)이고, spendableBalanceOf 는 지갑·단말이 보여줄 값이다.
+    ///      소각 트랜잭션이 아직 안 들어갔을 때 지갑이 "쓸 수 있는 돈"으로 잘못 보여주는 일을 막는다.
+    function spendableBalanceOf(address beneficiary) external view returns (uint256) {
+        if (block.timestamp > validUntil) return 0;
+        return balanceOf[beneficiary];
     }
 
     function domainSeparator() public view returns (bytes32) {

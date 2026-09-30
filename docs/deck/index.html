@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>대구 증명지갑 — 발표 자료</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="deck.css">
+</head>
+<body>
+<div class="stage" id="stage">
+
+<!-- 1 표지 -->
+<section class="slide cover" data-title="표지">
+  <div class="seal">證</div>
+  <h1>대구 증명지갑 — 낙인 없는 복지 집행을 위한<br>블록체인 신뢰 인프라</h1>
+  <p class="tagline">덜 보여주고, 더 받는다</p>
+  <div class="meta">
+    <span>팀명 <b>김수민</b></span><span class="sep"></span>
+    <span>공모주제 <b>⑤ 블록체인 기반 신뢰 인프라</b></span><span class="sep"></span>
+    <span>2026 AI Blockchain Challenge in Daegu</span>
+  </div>
+</section>
+
+<!-- 2 문제 -->
+<section class="slide" data-title="문제">
+  <div class="kicker"><span class="n">1</span>문제</div>
+  <h2>자격 하나를 확인받으려고 너무 많이 보여주고, 카드를 내미는 순간 드러난다</h2>
+  <div class="body">
+    <div class="cards two">
+      <div class="card"><div class="idx">①</div><h3>증명 부담과 과잉 노출</h3>
+        <p>복지를 신청할 때마다 소득·가족관계 서류를 새로 떼어 내고, “자격이 된다”는 사실 하나를 확인받으려고 <b>소득액·가족 구성까지 통째로</b> 넘깁니다.</p></div>
+      <div class="card"><div class="idx">②</div><h3>결제 순간의 낙인</h3>
+        <p>자격 증명과 지원금이 한 장의 카드에 붙어 있어, 카드를 내미는 순간 <b>가맹점과 주변에 지원 대상임이 드러납니다.</b></p></div>
+      <div class="card"><div class="idx">③</div><h3>사용처 편중</h3>
+        <p>대구 아동급식카드 가맹점 4,659곳 중 편의점이 <b>1,681곳(36.1%)</b>. 가맹점 목록이 바뀌어도 결제 통제에 반영되기까지 별도 절차가 필요합니다.<br><span class="faint" style="font-size:20px">출처: 공공데이터포털 「대구광역시_아동급식카드가맹점정보」, 2022-11-01 기준</span></p></div>
+      <div class="card"><div class="idx">④</div><h3>부정사용 대응의 한계</h3>
+        <p>카드깡·한도 쪼개기는 <b>결제 이후 기록에서만</b> 드러나고, 담당자가 가맹점 전체의 결제 기록을 일일이 살펴볼 수 없습니다.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 한 바퀴 -->
+<section class="slide" data-title="한 바퀴">
+  <div class="kicker"><span class="n">2</span>핵심 솔루션</div>
+  <h2>한 바퀴: 증명이 들어가고, 자금이 나온다</h2>
+  <div class="body">
+    <div class="fig-loop">
+      <figure><img src="../proposal/순환구조.png" alt="신원, 데이터 주권, 토큰화가 하나의 순환을 이루는 구조"></figure>
+      <div>
+        <p style="font-size:27px;line-height:1.6;margin-bottom:30px">공모주제 ⑤의 세 갈래(마이데이터 안전 공유 · 데이터 주권 · 토큰화 자산 관리)를 기능 셋으로 나열하지 않고, <b>같은 지갑 안에서 도는 한 사이클</b>로 묶었습니다.</p>
+        <ul class="b">
+          <li><b>신원</b> — 지원금이 목적성을 가지려면 수급 자격이 검증돼 있어야 합니다.</li>
+          <li><b>데이터 주권</b> — 그 검증이 개인정보를 통째로 넘기지 않으려면 선택적 공개가 필요합니다.</li>
+          <li><b>토큰화</b> — 집행 이력이 다시 증명의 근거가 되면서 루프가 닫힙니다.</li>
+        </ul>
+        <div class="note" style="margin-top:30px">세 단계는 서로 없으면 성립하지 않습니다.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 구조도 -->
+<section class="slide" data-title="구조">
+  <div class="kicker"><span class="n">3</span>구조</div>
+  <h2>개인정보는 경계선을 넘지 않는다 <small>온체인에는 해시·서명·상태만 — 블록체인의 불변성과 개인정보보호법의 파기 의무가 충돌하지 않습니다</small></h2>
+  <div class="body">
+    <div class="split wide">
+      <figure class="fig-arch"><img src="../proposal/구조도.png" alt="시스템 구조도: 오프체인에 원본, 온체인에 키 지문·폐기 비트·잔액"></figure>
+      <div class="col">
+        <h3>체인에 무엇을 쓰고, 무엇을 쓰지 않는가</h3>
+        <table class="grid compact">
+          <tr><th>사건</th><th>온체인 기록</th><th>기록하지 않는 것</th></tr>
+          <tr class="hl"><td class="k">발급</td><td><b>없음</b></td><td>증명 내용, 수급자</td></tr>
+          <tr><td class="k">발급기관 등록</td><td>발급기관 ID 해시, 키 지문, 관리 계정</td><td>—</td></tr>
+          <tr><td class="k">지급</td><td>가명 주소, 금액, 발급기관 ID, 사업·기간 전용 가명 번호, 서명키 지문</td><td>이름, 소득, 공개한 항목</td></tr>
+          <tr><td class="k">결제</td><td>가맹점 주소, 금액, 영수증 참조 해시</td><td>수급자 이름, 지원 대상 여부</td></tr>
+          <tr><td class="k">폐기</td><td>발급기관 ID, 상태 인덱스(무작위 32비트)</td><td>누구의 증명인지</td></tr>
+        </table>
+        <div class="note chainy" style="margin-top:22px">체인 기록 전체에 증명 속 값이 없는지 <b>자동 테스트</b>로 확인합니다.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 검증 6단계 -->
+<section class="slide" data-title="검증 6단계">
+  <div class="kicker"><span class="n">4</span>검증</div>
+  <h2>집행기관이 증명을 받으면 — 6단계, 실패한 단계에서 멈춘다</h2>
+  <div class="body">
+    <table class="grid mid">
+      <tr><th class="c">#</th><th>확인</th><th class="c">위치</th><th>막는 것</th><th>구현</th></tr>
+      <tr><td class="c">1</td><td>이 증명에 서명한 키가 발급기관 신뢰 목록에 있는가</td><td class="c"><span class="tag on">온체인</span></td><td>가짜 발급기관, 유출된 서명키</td><td class="mono" style="font-size:21px">CredentialRegistry.isTrustedKey(issuerId, jwk 지문)</td></tr>
+      <tr><td class="c">2</td><td>발급기관 서명이 맞고 유효기간 안인가</td><td class="c"><span class="tag off">오프체인</span></td><td>위·변조, 만료</td><td class="mono" style="font-size:21px">ES256 JWS, exp</td></tr>
+      <tr><td class="c">3</td><td>공개한 항목이 서명된 원본에 들어 있는가</td><td class="c"><span class="tag off">오프체인</span></td><td>지어낸 항목</td><td class="mono" style="font-size:21px">disclosure SHA-256 ∈ _sd</td></tr>
+      <tr><td class="c">4</td><td>제시한 사람이 증명의 주인인가 (보유자 키 · nonce · 수신기관)</td><td class="c"><span class="tag off">오프체인</span></td><td>탈취한 증명, 재사용, 제시 후 변조</td><td class="mono" style="font-size:21px">KB-JWT: cnf.jwk, aud, nonce, sd_hash</td></tr>
+      <tr><td class="c">5</td><td>발급기관이 폐기하지 않았는가</td><td class="c"><span class="tag on">온체인</span></td><td>자격이 끝난 증명 — 지급·결제 때도 컨트랙트가 다시 확인</td><td class="mono" style="font-size:21px">CredentialRegistry.isRevoked(issuerId, idx)</td></tr>
+      <tr><td class="c">6</td><td>요건 충족: 급식 대상 · 대구 거주 · 가명 번호 · 아동 수</td><td class="c"><span class="tag off">오프체인</span></td><td>대상 외 신청, 과소 공개 (과잉 공개는 경고 후 미사용)</td><td class="mono" style="font-size:21px">child_meal_eligible, resident_of, nullifier, children(1~3)</td></tr>
+    </table>
+    <div class="note" style="margin-top:26px">집행기관이 받는 것은 <b>“대구광역시 거주 / 아동급식 지원 대상: 예”와 지원금 계산·중복 방지에 필요한 아동 수·가명 번호뿐</b>입니다. 이름·소득·아이 정보는 해시로만 존재합니다. 오프체인 검증을 건너뛰어도 <b>컨트랙트가 같은 폐기 비트와 서명키 신뢰 여부를 직접 확인</b>합니다.</div>
+  </div>
+</section>
+
+<!-- 6 컨트랙트가 강제하는 것 -->
+<section class="slide" data-title="컨트랙트">
+  <div class="kicker"><span class="n">5</span>컨트랙트</div>
+  <h2>컨트랙트가 강제하는 것 <small>거부 사유는 전부 이름 있는 custom error 로 드러납니다 — 빈 revert 없음</small></h2>
+  <div class="body">
+    <div class="cards three">
+      <div class="card err"><h3>폐기 즉시 반영</h3><p>폐기 비트 하나가 켜지면 <b>검증·지급·결제 세 곳</b>에서 즉시 막힙니다. 폐기는 되돌릴 수 없고 재발급으로만 복구.<br><span class="code">CredentialRevoked</span></p></div>
+      <div class="card err"><h3>키 유출 대응</h3><p>유출된 서명키만 신뢰 목록에서 폐기하면 그 키의 증명은 1단계에서 거부되고, <b>그 키로 받은 잔액의 결제도 멈춥니다.</b> 정상 수급자는 재발급으로 연결.<br><span class="code">UntrustedIssuerKey</span></p></div>
+      <div class="card err"><h3>중복 수령 차단</h3><p>구청이 증명에 넣은 <b>HMAC 가명 번호</b>로 같은 가구의 두 번째 지급을 거부합니다. 재발급·새 지갑이어도 추가 지급 없이 잔액만 연결.<br><span class="code">AlreadyGranted</span></p></div>
+      <div class="card err"><h3>화이트리스트 가맹점만</h3><p>공공데이터 가맹점 목록이 곧 온체인 결제 허용 목록. 목록 밖이거나 담당자가 정지한 가맹점은 거부.<br><span class="code">MerchantNotAllowed</span></p></div>
+      <div class="card err"><h3>1회 한도 · 사업 기간</h3><p>1회 결제 한도를 넘거나 사업 기간이 끝나면 지급·결제 모두 거부. 이전 함수가 없어 <b>현금화·양도 불가.</b><br><span class="code">ExceedsPerPaymentLimit</span> <span class="code">ProgramEnded</span></p></div>
+      <div class="card err"><h3>사업 종료 후 잔액 자동 소각</h3><p>기간이 끝나면 남은 지원금은 <b>누구나 호출할 수 있는</b> <span class="code chainy">burnExpired</span> 로 소각(예산 반납)됩니다. 종료 전 호출은 거부, 반복 호출은 안전(멱등).<br><span class="code">ProgramNotEnded</span> → <span class="code chainy">Expired</span></p></div>
+    </div>
+    <div class="note chainy" style="margin-top:24px">결제는 수급자가 <b>EIP-712 결제 의사에 서명</b>만 하고 집행기관이 대신 제출합니다(가스비 대납) — 서명 도용·재전송은 <span class="mono" style="font-size:22px">BadSignature</span>.</div>
+  </div>
+</section>
+
+<!-- 7 AI 복지 매칭 -->
+<section class="slide" data-title="AI 매칭">
+  <div class="kicker"><span class="n">6</span>AI ①</div>
+  <h2>AI 복지 매칭 — 받을 수 있는 복지와 “보여줘야 할 최소한의 사실”을 함께 정한다</h2>
+  <div class="body">
+    <div class="split">
+      <div class="col">
+        <h3>흐름</h3>
+        <table class="grid">
+          <tr><td class="k">입력</td><td>보호자의 자연어 상황 설명 + 복지로 지자체복지서비스 목록(후보)</td></tr>
+          <tr><td class="k">출력 1</td><td>받을 수 있는 서비스와 <b>보호자가 이해할 수 있는 말로 쓴 이유</b></td></tr>
+          <tr><td class="k">출력 2</td><td>서비스마다 <b>공개해야 할 최소한의 사실</b> → 지갑의 기본 공개 선택이 됩니다</td></tr>
+          <tr><td class="k">모델</td><td class="mono" style="font-size:22px">claude-opus-5 · 구조화 출력(Pydantic) · 서버측 폴백</td></tr>
+        </table>
+      </div>
+      <div class="col">
+        <h3>AI 가 지어내지 못하게</h3>
+        <div class="cards" style="gap:18px">
+          <div class="card soft"><h3>후보 밖 결과는 버린다</h3><p>모델이 목록에 없는 서비스를 답하면 결과에서 <b>폐기</b>합니다. 지원 금액·선정 기준은 추측하지 않습니다.</p></div>
+          <div class="card soft"><h3>공개 항목은 고정 목록(enum)</h3><p>요구할 수 있는 항목을 <span class="mono" style="font-size:22px">DisclosableClaim</span> 으로 제한해 <b>필요 이상 정보를 요구할 수 없습니다.</b></p></div>
+          <div class="card soft"><h3>키가 없으면 규칙 기반</h3><p>호출이 실패하거나 키가 없으면 규칙 기반으로 계속 진행하고, 화면에 그 사실을 표시합니다.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 AI 부정사용 탐지 -->
+<section class="slide" data-title="AI 탐지">
+  <div class="kicker"><span class="n">7</span>AI ②</div>
+  <h2>AI 부정사용 탐지 — 가맹점 결제 패턴을 보고, 사람에게 정지를 권고한다</h2>
+  <div class="body">
+    <div class="split">
+      <div class="col">
+        <h3>원칙 네 가지</h3>
+        <ul class="b">
+          <li><b>개인정보를 더 모으지 않습니다.</b> 입력은 집행기관이 원래 보는 가명 주소·가맹점·금액·시각뿐.</li>
+          <li><b>대상은 가맹점입니다.</b> 수급자 개인을 부정수급자로 판정하지 않습니다.</li>
+          <li><b>AI 는 권고만 합니다.</b> 온체인 정지는 담당자가 확인하고 누릅니다. 소명되면 해제.</li>
+          <li><b>실존 가맹점에 의심 딱지를 붙이지 않습니다.</b> 시연은 가상 가맹점 120곳의 모의 거래로.</li>
+        </ul>
+        <p class="muted" style="font-size:22px;margin-top:22px">Isolation Forest(비지도) · 업종 안 강건 z-점수 · 규모 대비 기대 건수 · 아동 수 기준 결제 자리 분석 · 정지 권고에는 서로 다른 증거 2개 이상</p>
+      </div>
+      <div class="col">
+        <h3>합성 데이터 평가 (시드 30개)</h3>
+        <table class="grid">
+          <tr><th>조건</th><th class="c">정지 권고</th><th class="c">확인 필요 이상</th><th class="c">오탐</th></tr>
+          <tr><td>기본</td><td class="c">120/120</td><td class="c">120/120</td><td class="c">0</td></tr>
+          <tr><td>손님 많은 곳에 위장</td><td class="c">120/120</td><td class="c">120/120</td><td class="c">0</td></tr>
+          <tr><td>위장 + 부정 거래 50%</td><td class="c">103/120</td><td class="c">115/120</td><td class="c">0</td></tr>
+          <tr><td>위장 + 부정 거래 10%</td><td class="c">28/120</td><td class="c">54/120</td><td class="c">0</td></tr>
+        </table>
+        <div class="note warn" style="margin-top:22px"><b>실제 성능이 아닙니다.</b> 부정 패턴을 직접 심은 합성 데이터입니다. 정상 거래에 다자녀 가구의 연속 결제·추가 결제를 섞어 오판 여부를 확인했습니다. 한계: 부정이 30% 이하로 섞인 위장 한도 쪼개기, 아동 수만큼만 쪼개는 결탁은 구분이 어렵습니다.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 9 시연 화면 -->
+<section class="slide" data-title="시연 화면">
+  <div class="kicker"><span class="n">8</span>시연</div>
+  <h2>화면 3종 — 시민 지갑 · 집행기관 · 가맹점 단말</h2>
+  <div class="body">
+    <div class="shots">
+      <figure><img src="../screens/03_enroll_credential.png" alt="시민 지갑의 증명 카드: 공개할 항목 선택"><figcaption><b>시민 지갑</b>증명 카드에서 공개할 항목만 골라 제시</figcaption></figure>
+      <figure><img src="../screens/03_enroll_operator.png" alt="집행기관 화면: 검증 6단계와 받은 항목"><figcaption><b>집행기관 (iM뱅크)</b>6단계 검증 — 받은 것은 “예/아니오”와 아동 수·가명 번호뿐</figcaption></figure>
+      <figure><img src="../screens/04_pay_pos.png" alt="가맹점 단말: 금액과 승인번호"><figcaption><b>가맹점 단말</b>실제 공공데이터 가맹점 — 금액과 승인번호만</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- 10 테스트넷 기록 (deck.js 가 채운다) -->
+<section class="slide" data-title="온체인 기록" id="slide-evidence">
+  <div class="kicker"><span class="n">9</span>기록</div>
+  <h2 id="ev-title">한 번의 시연에서 체인에 남은 것</h2>
+  <div class="body" id="ev-body"></div>
+</section>
+
+<!-- 11 정직한 범위 + 로드맵 -->
+<section class="slide" data-title="범위와 로드맵">
+  <div class="kicker"><span class="n">10</span>범위</div>
+  <h2>무엇이 실제이고 무엇이 모의인가 — 그리고 본선에서 할 것</h2>
+  <div class="body">
+    <div class="scope">
+      <div class="col real"><h3 class="ok" style="color:var(--ok)">실제</h3><ul class="b">
+        <li><b>스마트컨트랙트 2종</b> — 로컬 EVM 에서 실제 트랜잭션, Amoy 배포 스크립트 포함</li>
+        <li><b>SD-JWT 선택적 공개</b> — 표준 공저자 구현체와 양방향 교차 검증</li>
+        <li><b>가맹점 화이트리스트 실데이터</b> — 공공데이터 4,659곳, 서구 259곳 온체인</li>
+        <li><b>가스비 대납 결제</b> — EIP-712 서명, 집행기관 제출</li>
+        <li><b>AI 복지 매칭</b> — Claude (키 필요, 없으면 규칙 기반)</li>
+        <li><b>AI 부정사용 탐지 모델</b> — 실제 모델, 모의 거래</li>
+      </ul></div>
+      <div class="col mock"><h3 style="color:var(--warn)">모의 · 시연용</h3><ul class="b">
+        <li><b>주민 정보·발급 판단</b> — 구청 판정은 고정값(실서비스: 사회보장정보시스템)</li>
+        <li><b>지갑 키 보관</b> — 서버 메모리(실서비스: 단말 보안영역)</li>
+        <li><b>복지서비스 목록</b> — 샘플, 복지로 API 키로 실데이터 전환</li>
+        <li><b>금액</b> — 월 150,000원 · 1회 9,000원은 설정값</li>
+        <li><b>탐지 성능 수치</b> — 합성 데이터 기준</li>
+      </ul></div>
+      <div class="col none"><h3 style="color:var(--muted)">미구현</h3><ul class="b">
+        <li><b>마이데이터 연동</b> — 본인신용정보관리업 허가 영역이라 범위 제외</li>
+        <li><b>공개 체인 연결성 완화</b> — 가명 주소와 결제 이벤트의 연결은 체인 분석으로 가능(알려진 한계)</li>
+        <li><b>테스트넷 실배포</b> — 스크립트만 준비</li>
+      </ul></div>
+    </div>
+    <h3 style="font-size:28px;font-weight:600;margin-top:26px;display:flex;gap:12px;align-items:baseline"><span class="accent">※</span>본선 로드맵</h3>
+    <div class="roadmap">
+      <div><span class="n">①</span><span>DIP 빅데이터활용센터 대구로 거래 데이터(아동급식 대상 여부 포함)로 정상 결제 분포 검증</span></div>
+      <div><span class="n">②</span><span>가맹점 화이트리스트를 머클 루트로 바꿔 등록 가스(현재 전체의 85%) 절감</span></div>
+      <div><span class="n">③</span><span>지급 주기별 주소 교체·일괄 정산으로 공개 체인 연결성 완화</span></div>
+      <div><span class="n">④</span><span>Polygon Amoy 테스트넷 배포</span></div>
+      <div><span class="n">⑤</span><span>복지로 API 실데이터 적용</span></div>
+      <div><span class="n">⑥</span><span>봉사 증명·사업별 잔액 분리 구현</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 12 마무리 -->
+<section class="slide closing" data-title="마무리">
+  <p class="one">자격은 증명되지만, <em>누가 지원받는지는 드러나지 않습니다.</em><br>덜 보여주고, 더 받는다.</p>
+  <div class="cmd">
+    <div><span class="c"># Python 3.9 이상 · Node·Docker·노드·테스트 코인 불필요</span></div>
+    <div>python3 -m venv .venv</div>
+    <div>.venv/bin/pip install -r requirements.txt</div>
+    <div>.venv/bin/python -m app</div>
+  </div>
+  <p class="after">브라우저에서 <span class="mono">http://127.0.0.1:8700</span> — 서버를 켤 때마다 컨트랙트를 새로 배포하고 서구 가맹점 259곳을 온체인 화이트리스트에 등록합니다.</p>
+</section>
+
+</div>
+
+<div class="nav"><button data-go="prev" title="이전 (←)">←</button><button data-go="next" title="다음 (→)">→</button></div>
+<div class="help">← → 이동 · Home/End · 인쇄: Ctrl/Cmd+P</div>
+
+<script src="testnet_evidence.js"></script>
+<script src="deck.js"></script>
+</body>
+</html>

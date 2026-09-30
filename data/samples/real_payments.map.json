@@ -1,0 +1,17 @@
+{
+ "note": "real_payments.sample.csv 용 매핑. 컬럼명은 DIP 빅데이터활용센터 대구로 반출본의 레이아웃을 추정한 것이며, 실제 파일 헤더를 보고 columns 를 고치면 된다. 값은 정규 필드 → 원본 컬럼명. tx_id·child_gbn·shop_name·shop_type·gungu 는 선택.",
+ "columns": {
+  "tx_id": "승인번호",
+  "subject": "회원식별키",
+  "shop_id": "가맹점ID",
+  "shop_name": "가맹점명",
+  "shop_type": "업종명",
+  "gungu": "구군",
+  "amount": "승인금액",
+  "paid_at": "승인일시",
+  "child_gbn": "CHILD_GBN"
+ },
+ "child_gbn_values": {"1": 1, "2": 2, "3": 3},
+ "shop_id_prefix": "real:",
+ "timezone": "Asia/Seoul"
+}

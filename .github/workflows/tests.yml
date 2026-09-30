@@ -1,0 +1,50 @@
+# 컨트랙트 · SD-JWT · 매칭 · 탐지 · API 시나리오를 밀어 넣을 때마다 세 운영체제에서 돌린다.
+# 로컬 EVM이 프로세스 안에서 뜨므로 외부 노드·비밀값이 필요 없다.
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  pytest:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.9", "3.12"]
+        include:
+          - os: ubuntu-latest        # README 가 검증했다고 적은 3.14 도 한 줄 돌린다
+            python: "3.14"
+    runs-on: ${{ matrix.os }}
+    # 윈도우 실기기 검증은 아직 없어(README) 윈도우 실패는 경고로만 본다
+    continue-on-error: ${{ matrix.os == 'windows-latest' }}
+    timeout-minutes: 30
+    env:
+      MATCHING_ENGINE: rule          # CI에서는 Claude 키 없이 규칙 기반으로만 돈다
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pytest -q -p no:cacheprovider
+
+  contracts-rebuild:
+    # 저장소의 contracts/build/*.json 이 .sol 원본과 같은 컴파일러로 다시 만든 결과와 일치하는지 확인한다.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: cd tools/solcjs && npm ci --no-audit --no-fund
+      - run: node scripts/compile.js
+      - run: git diff --exit-code -- contracts/build

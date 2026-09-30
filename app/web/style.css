@@ -72,11 +72,11 @@ button.wide { width: 100%; }
 
 /* ── stepper ───────────────────────── */
 .steps {
-  display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px;
+  display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 1px;
   background: var(--line); border-bottom: 1px solid var(--line);
 }
 .step {
-  display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px;
+  display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; min-width: 0;
   background: var(--surface); border: 0; text-align: left; color: var(--muted);
 }
 .step .n {
@@ -84,7 +84,7 @@ button.wide { width: 100%; }
   border: 1px solid var(--line); font-family: var(--mono); font-size: 11px; background: var(--sunk);
 }
 .step > div { min-width: 0; }
-.step strong { display: block; font-weight: 600; font-size: 13px; color: var(--ink); }
+.step strong { display: block; font-weight: 600; font-size: 13px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .step span.d { display: block; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .step.done .n { background: var(--ok); border-color: var(--ok); color: #fff; }
 .step.current { box-shadow: inset 0 -3px 0 var(--accent); }
@@ -105,10 +105,17 @@ button.wide { width: 100%; }
   padding: 18px 16px 20px; box-shadow: 0 1px 0 var(--line), 0 18px 40px -28px rgba(22, 32, 43, .45);
   display: grid; gap: 14px; min-height: 640px; align-content: start;
 }
+.status-line {
+  display: flex; justify-content: space-between; align-items: center; margin: -8px -2px -4px;
+  font-size: 11px; color: var(--faint); letter-spacing: .02em;
+}
+.status-line span:nth-child(2) { font-weight: 500; color: var(--muted); }
 .balance {
   padding: 14px 16px; background: var(--ink); color: #fff; border-radius: 12px;
   display: grid; gap: 2px;
 }
+.balance.over { background: #3a3f45; }
+.balance .sub.ended { color: #f1c7bf; opacity: 1; font-weight: 500; }
 .balance .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .balance .wallet-addr { font-family: var(--mono); font-size: 10.5px; color: #b9c3cb; }
 .balance .lbl { font-size: 11.5px; opacity: .75; }
@@ -169,6 +176,7 @@ textarea { resize: vertical; min-height: 64px; line-height: 1.5; }
 .receipt { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; padding: 5px 0; border-bottom: 1px dashed var(--hair); }
 .receipt:last-child { border-bottom: 0; }
 .receipt .amt { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.receipt .appr { display: block; font-size: 10.5px; color: var(--faint); }
 
 /* ── orgs ──────────────────────────── */
 .org-col { display: grid; gap: 14px; }
@@ -242,6 +250,14 @@ details.key td { padding: 4px 6px; border-bottom: 1px solid var(--hair); vertica
 .chain-sum .num { font-family: var(--mono); font-size: 20px; font-variant-numeric: tabular-nums; }
 .chain-sum .lbl { font-size: 11.5px; color: var(--muted); }
 .chain-sum .zero .num { color: var(--ok); }
+.chain-sum.three { grid-template-columns: 1fr 1fr minmax(0, 1.4fr); }
+.chain-sum.three div { padding: 10px 8px; }
+.chain-sum.three .lbl { font-size: 11px; white-space: nowrap; }
+.chain-sum .burn .num { color: var(--accent); font-size: 15px; }
+.chain-note {
+  margin: -6px 0 12px; padding: 7px 10px; font-size: 12px; color: var(--ok);
+  border-left: 3px solid var(--ok); background: var(--ok-soft);
+}
 .txs { display: grid; gap: 8px; max-height: calc(100vh - 290px); overflow-y: auto; padding-right: 2px; }
 .tx { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--chain); padding: 9px 11px; display: grid; gap: 5px; }
 .tx.new { animation: flash 1.2s ease-out; }
@@ -263,9 +279,56 @@ details.key td { padding: 4px 6px; border-bottom: 1px solid var(--hair); vertica
 .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: r .8s linear infinite; vertical-align: -2px; }
 @keyframes r { to { transform: rotate(360deg); } }
 
+/* ── 녹화 모드 ─────────────────────── */
+.caption[hidden] { display: none; }
+.caption {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 9;
+  display: flex; align-items: center; gap: 14px; padding: 12px 24px;
+  background: var(--ink); color: #fff; border-top: 2px solid var(--accent);
+  box-shadow: 0 -10px 30px -18px rgba(22, 32, 43, .6);
+}
+.caption .cap-step { flex: none; padding: 2px 8px; border: 1px solid rgba(255,255,255,.35); font-size: 12px; color: #dfe6ea; }
+.caption .cap-text { flex: 1; min-width: 0; font-family: var(--serif); font-size: 17px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.45; }
+.caption .cap-prog { flex: none; font-size: 12.5px; color: #b9c3cb; }
+.caption button.primary { flex: none; background: var(--accent); border-color: var(--accent); }
+.caption button.primary:hover { background: #8f2a1e; }
+.caption button.primary:disabled { opacity: .5; }
+
+/* 녹화 모드에서는 화면 전체가 아니라 세 단이 각각 스크롤된다 — 지갑과 체인 기록이 항상 보이고, 가운데 단만 현재 카드로 이동 */
+body.present { font-size: 15.5px; height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+body.present .bar, body.present .steps { flex: none; }
+body.present .stage {
+  flex: 1; min-height: 0; overflow: hidden; align-items: stretch;
+  grid-template-columns: 420px minmax(0, 1fr) 380px; gap: 16px; padding: 14px 18px 74px;
+}
+body.present .col { min-height: 0; overflow-y: auto; padding: 6px; scrollbar-width: thin; }
+body.present .org-col { align-content: start; }
+body.present .sources { display: none; }
+body.present .phone { min-height: 0; padding: 20px 18px 22px; }
+body.present .balance .amt { font-size: 28px; }
+body.present .balance .lbl, body.present .balance .sub { font-size: 12.5px; }
+body.present .cred { overflow: visible; }
+body.present .claim, body.present .match p, body.present .kv, body.present .checks li, body.present .receipt, body.present .reasons li { font-size: 13.5px; }
+body.present .hint, body.present .mon-note, body.present .chip { font-size: 12.5px; }
+body.present .step strong { font-size: 13.5px; }
+body.present .org-head h3, body.present .col-head h2 { font-size: 18px; }
+body.present .cred h3 { font-size: 17.5px; }
+body.present .alert { font-size: 13.5px; }
+body.present .tx .t { font-size: 13.5px; }
+body.present .txs { max-height: none; overflow: visible; }
+/* 현재 단계가 벌어지는 카드만 또렷하게 */
+body.present .phone, body.present .org, body.present #chain { transition: opacity .3s, box-shadow .3s; }
+body.present .phone:not(.spot), body.present .org:not(.spot), body.present #chain:not(.spot) { opacity: .85; }
+body.present .spot { opacity: 1; box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 4px var(--accent), 0 18px 40px -24px rgba(174, 53, 39, .5); }
+body.present .org.spot { border-color: var(--accent); }
+body.present .toast { bottom: 90px; }
+
 /* 1280×720 프로젝터에서도 체인 기록이 첫 화면에 보이도록 3단을 유지한다 */
 @media (max-width: 1400px) {
   .stage { grid-template-columns: 340px minmax(0, 1fr) 300px; gap: 16px; padding: 16px; }
+  .step { padding: 9px 10px; gap: 7px; }
+  .step span.d { display: none; }
+  body.present .stage { grid-template-columns: 380px minmax(0, 1fr) 330px; gap: 14px; }
 }
 @media (max-width: 1180px) {
   .stage { grid-template-columns: 340px minmax(0, 1fr); }
@@ -274,7 +337,10 @@ details.key td { padding: 4px 6px; border-bottom: 1px solid var(--hair); vertica
 }
 @media (max-width: 860px) {
   .stage { grid-template-columns: 1fr; padding: 16px; }
+  body.present .stage { grid-template-columns: 1fr; }
   .steps { grid-template-columns: repeat(2, 1fr); }
+  .caption { flex-wrap: wrap; padding: 10px 16px; }
+  .caption .cap-text { flex-basis: 100%; font-size: 15px; }
   .split { grid-template-columns: 1fr; }
   .bar { padding: 12px 16px; }
 }

@@ -41,6 +41,7 @@ ERROR_MESSAGES = {
     "ExceedsPerPaymentLimit": "1회 결제 한도를 넘었습니다.",
     "InsufficientBalance": "지원금 잔액이 부족합니다.",
     "ProgramEnded": "지원 사업 기간이 끝났습니다.",
+    "ProgramNotEnded": "사업 기간이 아직 끝나지 않아 소각할 수 없습니다.",
     "SignatureExpired": "결제 요청 유효시간이 지났습니다. 다시 결제해 주세요.",
     "BadSignature": "수급자 서명이 맞지 않습니다.",
     "AlreadyGranted": "이 가구는 이번 기간 지원금을 이미 받았습니다.",
@@ -48,6 +49,9 @@ ERROR_MESSAGES = {
     "BeneficiaryInUse": "새 지갑 주소가 이미 다른 지원금에 연결돼 있습니다.",
     "UntrustedIssuerKey": "이 지원금의 근거가 된 증명의 발급기관 서명키가 신뢰 목록에서 폐기됐습니다. 새 증명으로 재발급받아 주세요.",
     "LengthMismatch": "가맹점 목록의 길이가 맞지 않습니다.",
+    "ZeroAddress": "주소가 비어 있습니다(0x0). 수급자·가맹점·관리 계정 주소를 확인해 주세요.",
+    "ZeroAmount": "금액이 0원입니다. 지급·결제 금액은 1원 이상이어야 합니다.",
+    "UnknownIssuer": "등록된 적 없는 발급기관입니다.",
 }
 
 

@@ -1,0 +1,139 @@
+"""온체인 기록을 읽어 발표 덱 10번 슬라이드(docs/deck)와 마크다운 표를 만든다.
+
+세 가지 입력 중 하나를 쓴다.
+  (기본)          deployments/<NETWORK>.json 이 있으면 RPC_URL 에 붙어 배포 블록부터 이벤트를 읽는다.
+                  → 테스트넷의 실제 트랜잭션 해시가 슬라이드에 들어가고 Polygonscan 링크가 붙는다.
+  --from-results  capture_demo.py 가 남긴 results.json 의 체인 기록을 쓴다(체인 연결 불필요).
+  --local         프로세스 안의 EVM 에서 짧은 시나리오(등록·화이트리스트·지급·결제·폐기·소각)를 돌려 만든다.
+배포 파일이 없으면 docs/screens/results.json 이 있을 때 --from-results, 없으면 --local 로 자동 전환한다.
+
+출력: docs/deck/testnet_evidence.js (덱이 읽음), docs/deck/testnet_evidence.md (사람이 읽는 표).
+
+테스트넷 기록을 넣는 순서
+  1) .venv/bin/python scripts/deploy_amoy.py                # OPERATOR_PRIVATE_KEY · 테스트 POL 필요
+  2) CHAIN_MODE=rpc 로 서버를 켜고 시연을 한 번 돌린다        # 또는 scripts/capture_demo.py
+  3) .venv/bin/python scripts/testnet_evidence.py           # 이 스크립트 — 슬라이드 10 교체
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from app import evidence  # noqa: E402
+from app.config import ROOT, load_settings  # noqa: E402
+
+DECK = ROOT / "docs" / "deck"
+RESULTS = ROOT / "docs" / "screens" / "results.json"
+
+
+def deploy_block(w3, deployment: dict) -> int:
+    """배포 기록의 첫 트랜잭션(CredentialRegistry 배포) 영수증에서 시작 블록을 찾는다."""
+    txs = deployment.get("transactions") or []
+    if not txs:
+        return 0
+    return int(w3.eth.get_transaction_receipt(txs[0]["hash"])["blockNumber"])
+
+
+def from_rpc(dep_file: Path, rpc_url: str, explorer: str | None) -> dict:
+    from web3 import Web3
+
+    from app.chain import load_artifact
+
+    dep = json.loads(dep_file.read_text(encoding="utf-8"))
+    w3 = Web3(Web3.HTTPProvider(rpc_url, request_kwargs={"timeout": 30}))
+    if not w3.is_connected():
+        sys.exit(f"RPC에 연결할 수 없습니다: {rpc_url}")
+    registry = w3.eth.contract(address=dep["CredentialRegistry"], abi=load_artifact("CredentialRegistry")["abi"])
+    voucher = w3.eth.contract(address=dep["PurposeVoucher"], abi=load_artifact("PurposeVoucher")["abi"])
+    start = deploy_block(w3, dep)
+    print(f"{dep.get('network')} chain {w3.eth.chain_id} · 블록 {start} → {w3.eth.block_number} 에서 이벤트를 읽습니다")
+    return evidence.collect(
+        w3, registry, voucher, from_block=start, explorer=explorer, network=dep.get("network", "rpc"),
+        include_txs=[t["hash"] for t in dep.get("transactions", []) if "배포" in t.get("label", "")],
+    )
+
+
+def from_results(path: Path) -> dict:
+    return evidence.from_results(json.loads(path.read_text(encoding="utf-8")))
+
+
+def from_local(explorer: str | None = None) -> dict:
+    """서버 없이 로컬 EVM 에서 시나리오 한 바퀴. 슬라이드를 먼저 그려 보거나 테스트넷 배포 전 검토용."""
+    from eth_account import Account
+
+    from app.chain import Chain, merchant_address, sign_payment, to_bytes32
+
+    s = load_settings()
+    now = int(time.time())
+    chain = Chain.local(program_name=s.program_name, max_per_payment=s.max_per_payment, valid_until=now + 3600)
+    r, v = chain.registry.functions, chain.voucher.functions
+    issuer_id, thumb = to_bytes32("daegu-seogu"), to_bytes32("demo-key")
+    chain.transact("서구청을 발급기관 신뢰 목록에 등록", r.registerIssuer(issuer_id, chain.roles["issuer"], thumb, "대구광역시 서구청"), "governor")
+    shops = ["SHOP-A", "SHOP-B", "SHOP-C"]
+    chain.transact("가맹점 화이트리스트 반영", v.setMerchants(
+        [merchant_address(x) for x in shops], [to_bytes32(f"mealcard:{x}") for x in shops],
+        [to_bytes32("일반음식점")] * 3, True), "operator")
+    kid = Account.create()
+    chain.transact("지원금 지급", v.grant(kid.address, s.max_per_payment * 3, issuer_id, 42, to_bytes32("가구|사업|기간"), thumb), "operator")
+    deadline, ref = now + 600, to_bytes32("receipt-1")
+    typed = chain.payment_typed_data(kid.address, merchant_address("SHOP-A"), 8_000, deadline, ref)
+    sv, sr, ss = sign_payment(kid.key, typed)
+    chain.transact("결제", v.payWithSig(kid.address, merchant_address("SHOP-A"), 8_000, deadline, ref, sv, sr, ss), "operator")
+    chain.transact("증명 폐기", r.revoke(issuer_id, 42), "issuer")
+    tester = chain.w3.provider.ethereum_tester
+    tester.time_travel(now + 7200)          # 사업 종료 후로 이동
+    tester.mine_blocks(1)
+    chain.transact("사업 종료 소각", v.burnExpired([kid.address]), "operator")
+    return evidence.collect(chain.w3, chain.registry, chain.voucher, explorer=explorer, network="local",
+                            include_txs=[t["hash"] for t in chain.log[:2]])
+
+
+def main(argv: list[str] | None = None) -> dict:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    src = ap.add_mutually_exclusive_group()
+    src.add_argument("--from-results", metavar="RESULTS_JSON", nargs="?", const=str(RESULTS),
+                     help="capture_demo.py 의 results.json 에서 만든다 (기본 docs/screens/results.json)")
+    src.add_argument("--local", action="store_true", help="프로세스 안의 EVM 에서 시나리오를 돌려 만든다")
+    src.add_argument("--deployment", metavar="JSON", help="배포 기록 파일 (기본 deployments/<NETWORK>.json)")
+    ap.add_argument("--out", default=str(DECK), help="출력 폴더 (기본 docs/deck)")
+    ap.add_argument("--rpc", help="RPC URL (기본 .env 의 RPC_URL)")
+    ap.add_argument("--explorer", help="탐색기 URL (기본 .env 의 EXPLORER_URL; 로컬은 없음)")
+    a = ap.parse_args(argv)
+
+    s = load_settings()
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+
+    if a.from_results:
+        ev, how = from_results(Path(a.from_results)), f"results.json({a.from_results}) 의 체인 기록"
+    elif a.local:
+        ev, how = from_local(a.explorer), "로컬 EVM 시나리오"
+    else:
+        dep_file = Path(a.deployment) if a.deployment else s.deployment_file
+        if dep_file.exists():
+            ev, how = from_rpc(dep_file, a.rpc or s.rpc_url, a.explorer or s.explorer_url), f"{dep_file.name} 의 배포 주소로 RPC 에서 읽은 기록"
+        elif RESULTS.exists():
+            ev, how = from_results(RESULTS), f"배포 파일({dep_file.relative_to(ROOT)})이 없어 results.json 의 체인 기록"
+        else:
+            ev, how = from_local(None), f"배포 파일({dep_file.relative_to(ROOT)})도 results.json 도 없어 로컬 EVM 시나리오"
+
+    evidence.write_js(ev, out / "testnet_evidence.js")
+    evidence.write_md(ev, out / "testnet_evidence.md")
+    sm = ev["summary"]
+    print(f"출처: {how}")
+    print(f"네트워크 {sm['network']} · 트랜잭션 {sm['tx_count']}건 · 총 가스 {sm['total_gas']:,} · 개인정보 검사 {sm['privacy_passed']}/{sm['tx_count']}")
+    for i, row in enumerate(ev["rows"], 1):
+        print(f"  {i:>2}. {row['label']:<34} 블록 {row['block']:<8} 가스 {row['gas_used']:>9,}  {row['explorer'] or row['hash']}")
+    print(f"→ {out / 'testnet_evidence.js'}\n→ {out / 'testnet_evidence.md'}")
+    if sm["network"] != "amoy":
+        print("테스트넷 기록이 아닙니다. deploy_amoy.py → CHAIN_MODE=rpc 시연 → 이 스크립트 순서로 다시 만들면 교체됩니다.")
+    return ev
+
+
+if __name__ == "__main__":
+    main()
