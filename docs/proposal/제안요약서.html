@@ -93,7 +93,7 @@
   </div>
   <div class="summary">
     <div class="lbl"><span>[과제요약]</span><span>{{SUMMARY_LEN}}자 / 500자</span></div>
-    <p id="summary">대구 아동급식 지원은 자격을 증명하려면 서류를 내야 하고, 급식카드를 내미는 순간 지원 대상임이 드러납니다. 본 과제는 ‘덜 보여주고, 더 받는’ 블록체인 신원 인프라입니다. 구청이 발급한 자격증명(SD-JWT)을 시민 지갑에 두고, 신청할 때는 필요한 사실만 골라 공개합니다. 블록체인에는 발급기관 키 지문과 폐기 상태만 기록해 개인정보를 올리지 않습니다. 검증을 통과한 지원금은 지정 가맹점에서만 쓰이는 목적성 토큰으로 지급되고, 가맹점 단말에는 금액과 승인번호만 전달됩니다. AI는 보호자의 상황 설명으로 받을 수 있는 복지와 공개할 최소 항목을 찾고(Claude), 결제 패턴에서 카드깡·한도 쪼개기를 찾아 가맹점 정지를 권고합니다(Isolation Forest). 정지는 담당자가 확인한 뒤 온체인에 반영합니다. 대구 급식카드 가맹점 공공데이터 4,659곳을 반영한 동작하는 프로토타입과 자동 테스트 66개로 검증했습니다.</p>
+    <p id="summary">대구 아동급식 지원은 자격을 증명하려면 서류를 내야 하고, 급식카드를 내미는 순간 지원 대상임이 드러납니다. 본 과제는 ‘덜 보여주고, 더 받는’ 블록체인 신원 인프라입니다. 구청이 발급한 자격증명(SD-JWT)을 시민 지갑에 두고, 신청할 때는 필요한 사실만 골라 공개합니다. 블록체인에는 발급기관 키 지문과 폐기 상태만 기록해 개인정보를 올리지 않습니다. 검증을 통과한 지원금은 지정 가맹점에서만 쓰이는 목적성 토큰으로 지급되고, 가맹점 단말에는 금액과 승인번호만 전달됩니다. AI는 보호자의 상황 설명으로 받을 수 있는 복지와 공개할 최소 항목을 찾고(Claude), 결제 패턴에서 카드깡·한도 쪼개기를 찾아 가맹점 정지를 권고합니다(Isolation Forest). 정지는 담당자가 확인한 뒤 온체인에 반영합니다. 대구 급식카드 가맹점 공공데이터 4,659곳을 반영한 동작하는 프로토타입과 자동 테스트 124개로 검증했습니다.</p>
   </div>
 
   <h3 class="sec"><span class="n">1)</span> 제안내용의 목적 및 필요성</h3>
@@ -256,14 +256,14 @@
   <h4>기술 스택</h4>
   <table class="grid">
     <tr><th style="width:18%">영역</th><th style="width:38%">사용 기술</th><th>선택 이유 · 검증</th></tr>
-    <tr><td class="k">블록체인</td><td>Solidity 0.8.24 컨트랙트 2종, EVM (로컬 실행 · Polygon Amoy 배포 스크립트)</td><td>설치 없이 시연되는 로컬 EVM, 테스트넷으로 그대로 이전. 컨트랙트 테스트 19개</td></tr>
+    <tr><td class="k">블록체인</td><td>Solidity 0.8.24 컨트랙트 2종, EVM (로컬 실행 · Polygon Amoy 배포 스크립트)</td><td>설치 없이 시연되는 로컬 EVM, 테스트넷으로 그대로 이전. 컨트랙트 테스트 28개</td></tr>
     <tr><td class="k">신원·데이터 주권</td><td>SD-JWT (IETF), ES256, Key Binding JWT, RFC 7638 키 지문</td><td>EU 디지털 신원지갑 아키텍처가 채택한 형식 중 하나. <strong>표준 공저자 구현체(sd-jwt 0.10.4)와 양방향 상호운용 검증</strong></td></tr>
     <tr><td class="k">결제</td><td>EIP-712 서명 결제, 집행기관 가스비 대납</td><td>시민은 코인·가스비를 몰라도 됨. 서명 도용·재전송 차단 테스트</td></tr>
     <tr><td class="k">AI</td><td>Claude Opus 5 (구조화 출력, 서버측 폴백) · scikit-learn Isolation Forest</td><td>매칭: 후보 밖 결과 폐기. 탐지: 레이블 없는 초기 사업에 맞는 비지도 모델 + 사람이 읽는 이유</td></tr>
     <tr><td class="k">백엔드·화면</td><td>Python, FastAPI, web3.py · HTML/JavaScript (빌드 불필요)</td><td>명령 한 줄로 체인·서버·화면 동시 실행</td></tr>
     <tr><td class="k">데이터 저장</td><td>중앙 개인정보 DB 없음 — 증명은 지갑, 상태는 체인, 판정 원본은 구청</td><td>수집·보관 최소화. 공공데이터 스냅샷은 대표자명·전화·사업자번호 제거 후 저장</td></tr>
     <tr><td class="k">데이터셋</td><td>대구 아동급식카드 가맹점(파일 4,659곳 · 오픈API) · 한국사회보장정보원 지자체복지서비스 API · (본선) DIP 대구로 거래 데이터</td><td>서구 가맹점 259곳을 실제 온체인 화이트리스트로 반영. 복지서비스는 API 키 적용 전 샘플로 표시</td></tr>
-    <tr><td class="k">품질</td><td>pytest 자동 테스트 66개 · 헤드리스 브라우저 시연 자동 진행</td><td>시나리오 전체, 위협 모델, 동시 요청, API 오류, 표준 호환성, Python 3.9·3.12·3.14</td></tr>
+    <tr><td class="k">품질</td><td>pytest 자동 테스트 124개 · 헤드리스 브라우저 시연 자동 진행</td><td>시나리오 전체, 위협 모델, 동시 요청, API 오류, 표준 호환성, Python 3.9·3.12·3.14</td></tr>
   </table>
 
   <h4>위협과 방어 — 테스트로 확인한 것</h4>
@@ -322,20 +322,20 @@
     </div>
   </div>
   <div class="note chain"><strong>다음 단계 — 봉사·지역화폐까지 한 지갑으로.</strong> 대구체인 D마일(마일리지 → 대구로페이)과 연동하고 자원봉사센터를 발급기관으로 추가해, 봉사자임만 공개하고 할인가맹점(서구 136곳 등 공공데이터)·마일리지 혜택을 받습니다(무보수성 원칙에 맞춰 할인·기부 중심). 시민 모두가 같은 지갑으로 결제하면 가맹점은 지원금·마일리지·지역화폐를 구분할 수 없어 <strong>수급자가 시민 전체 속에 가려집니다.</strong></div>
-  <div class="note"><strong>본선 로드맵</strong> — ① DIP 빅데이터활용센터 대구로 거래 데이터(아동급식 대상 여부 포함)로 정상 결제 분포 검증 ② 가맹점 화이트리스트를 머클 루트로 바꿔 등록 가스(현재 전체의 85%) 절감 ③ 지급 주기별 주소 교체·일괄 정산으로 공개 체인 연결성 완화 ④ Polygon Amoy 테스트넷 배포 ⑤ 복지로 API 실데이터 적용 ⑥ 봉사 증명·사업별 잔액 분리 구현</div>
+  <div class="note"><strong>본선 로드맵</strong> — ① DIP 빅데이터활용센터 대구로 거래 데이터(아동급식 대상 여부 포함)로 정상 결제 분포 검증 ② 가맹점 화이트리스트를 머클 루트로 바꿔 등록 가스(현재 전체의 85%) 절감 ③ 지급 주기별 주소 교체·일괄 정산으로 공개 체인 연결성 완화 ④ Polygon Amoy 테스트넷 배포(스크립트·기록 표 준비됨) ⑤ 복지로 API 실데이터 적용 ⑥ 봉사 증명·사업별 잔액 분리 구현</div>
   <h3 class="sec"><span class="n">5)</span> 프로토타입 화면과 검증 결과</h3>
   <div class="two">
     <div>
       <h4>한 번의 시연에서 체인에 남은 것</h4>
       <table class="grid">
         <tr><th>트랜잭션</th><th class="c">이벤트</th><th class="r">가스</th></tr>
-        <tr><td>서구청 신뢰 목록 등록</td><td class="c">IssuerRegistered</td><td class="r">138,269</td></tr>
-        <tr><td>가맹점 259곳 반영 (3건)</td><td class="c">MerchantUpdated</td><td class="r">12,548,675</td></tr>
+        <tr><td>서구청 신뢰 목록 등록</td><td class="c">IssuerRegistered</td><td class="r">138,361</td></tr>
+        <tr><td>가맹점 259곳 반영 (3건)</td><td class="c">MerchantUpdated</td><td class="r">12,557,806</td></tr>
         <tr class="hl"><td>증명 발급</td><td class="c">—</td><td class="r">0</td></tr>
-        <tr><td>지원금 지급</td><td class="c">Granted</td><td class="r">195,015</td></tr>
-        <tr><td>결제 8,000원</td><td class="c">Paid</td><td class="r">107,534</td></tr>
+        <tr><td>지원금 지급</td><td class="c">Granted</td><td class="r">195,094</td></tr>
+        <tr><td>결제 8,000원</td><td class="c">Paid</td><td class="r">107,568</td></tr>
         <tr><td>증명 폐기</td><td class="c">CredentialRevoked</td><td class="r">50,398</td></tr>
-        <tr><td>가맹점 정지 (담당자)</td><td class="c">MerchantUpdated</td><td class="r">27,742</td></tr>
+        <tr><td>가맹점 정지 (담당자)</td><td class="c">MerchantUpdated</td><td class="r">27,800</td></tr>
       </table>
     </div>
     <div>
@@ -365,7 +365,7 @@
     <figure><img src="../screens/04_pay_pos.png" alt="가맹점 단말 결제 승인"><figcaption>④ 실제 서구 급식 가맹점 단말 — 금액·승인번호만</figcaption></figure>
   </div>
   <div class="shots">
-    <figure><div class="crop" style="height:83mm"><img src="../screens/07b_suspend_monitor.png" alt="AI 부정사용 탐지 화면"></div><figcaption>⑤ AI 부정사용 탐지 — 이유와 함께 정지 권고, 담당자가 누른 가맹점만 온체인 정지 (모의 가맹점)</figcaption></figure>
+    <figure><div class="crop" style="height:83mm"><img src="../screens/07b_suspend_monitor.png" alt="AI 부정사용 탐지 화면"></div><figcaption>⑤ AI 부정사용 탐지 — 이유와 함께 정지 권고, 담당자가 누른 가맹점만 온체인 정지 (모의 가맹점, 8단계 시연 중 7단계)</figcaption></figure>
     <div>
       <div class="note chain" style="margin-top:0"><strong>구현 범위를 정직하게 밝힙니다.</strong> 실제 구현: 컨트랙트 2종, SD-JWT 선택 공개, 서명 결제, 공공데이터 가맹점 화이트리스트, AI 매칭·탐지 모델. 모의: 구청의 자격 판정(시연용 고정값), 지갑 키 보관(서버 메모리 — 실서비스는 단말 보안영역), 부정사용 탐지용 한 달치 거래. 미구현: 마이데이터 실연동(본인신용정보관리업 허가 필요). 금액(1인 월 15만 원, 1회 9천 원)은 시연용 설정값입니다.</div>
       <div class="note"><strong>제출물 안내</strong> — 프로토타입 ZIP의 README.md에 실행 방법(명령 3줄)과 시연 순서, ARCHITECTURE.md에 위협 모델·AI 평가·실험 설계를 담았습니다. 캡처는 scripts/capture_demo.py로, 평가는 scripts/eval_fraud.py로 누구나 다시 만들 수 있습니다.</div>

@@ -103,6 +103,24 @@ def test_payment_restrictions(env):
     expect("MerchantNotAllowed", lambda: pay(chain, kid, shop, 100))
 
 
+def test_malleable_high_s_signature_is_rejected(env):
+    """같은 결제 의사의 (v', N-s) 변형 서명 — ecrecover 는 받아 주지만 컨트랙트는 high-s 를 거부해야 한다."""
+    chain, shop, kid = env
+    v = chain.voucher.functions
+    chain.transact("지급", v.grant(kid.address, 10_000, ISSUER, 42, NULL1, THUMB), "operator")
+    N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
+    deadline = int(time.time()) + 600
+    ref = to_bytes32("malleable")
+    typed = chain.payment_typed_data(kid.address, shop, 1_000, deadline, ref)
+    sv, sr, ss = sign_payment(kid.key, typed)
+    s2 = (N - int.from_bytes(ss, "big")).to_bytes(32, "big")
+    v2 = 27 if sv == 28 else 28
+    expect("BadSignature", lambda: chain.transact("변형 서명", v.payWithSig(kid.address, shop, 1_000, deadline, ref, v2, sr, s2), "operator"))
+    expect("BadSignature", lambda: chain.transact("잘못된 v", v.payWithSig(kid.address, shop, 1_000, deadline, ref, 29, sr, ss), "operator"))
+    chain.transact("원본 서명", v.payWithSig(kid.address, shop, 1_000, deadline, ref, sv, sr, ss), "operator")
+    assert v.balanceOf(kid.address).call() == 9_000
+
+
 def test_nobody_else_can_spend_or_replay(env):
     chain, shop, kid = env
     v = chain.voucher.functions

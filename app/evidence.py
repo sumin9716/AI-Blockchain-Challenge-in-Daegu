@@ -309,8 +309,13 @@ RANGE_ERROR_WORDS = ("range", "limit", "too many", "exceed")   # 공개 RPC 가 
 RANGE_ERROR_CODES = (-32005, -32602)                             # limit exceeded · invalid params(범위 초과)
 
 
+NOT_RANGE_WORDS = ("rate limit", "rate-limit", "ratelimit", "429", "compute unit", "quota")   # 속도 제한 — 범위와 무관
+
+
 def is_range_error(exc: BaseException) -> bool:
-    """제공자가 '범위가 넓다'고 거부한 것인지 — 그럴 때만 범위를 줄인다. 네트워크 장애·인증 오류는 줄여 봐야 소용없다."""
+    """제공자가 '범위가 넓다'고 거부한 것인지 — 그럴 때만 범위를 줄인다. 네트워크 장애·인증 오류·속도 제한은 줄여 봐야 소용없다."""
+    if any(w in str(exc).lower() for w in NOT_RANGE_WORDS):
+        return False
     for a in getattr(exc, "args", ()):
         if isinstance(a, dict):
             if a.get("code") in RANGE_ERROR_CODES:

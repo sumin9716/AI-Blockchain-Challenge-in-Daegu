@@ -3,11 +3,13 @@
   .venv/bin/python scripts/build_proposal.py --team "홍길동 외 2명"
 출력: docs/proposal/제안요약서.pdf · 구조도.png · 순환구조.png · 제안요약서_본문.txt · preview/page-N.png
 검사: 과제요약 500자 이하, 5쪽, 쪽마다 내용이 아래 쪽 번호 영역을 침범하지 않음
+필요: Chrome/Chromium(CHROME 환경변수, 없으면 흔한 경로 탐색 — capture_demo.py 와 같음), requirements-dev 의 websockets·pypdf, Google Fonts 접속
 """
 import argparse
 import base64
 import html
 import importlib.util
+import os
 import re
 import shutil
 import subprocess
@@ -50,9 +52,12 @@ def main() -> None:
 
     profile = tempfile.mkdtemp(prefix="daegu-proposal-")
     port = 9334
+    extra = os.environ.get("CHROME_FLAGS", "").split()
+    if sys.platform.startswith("linux") and hasattr(os, "geteuid") and os.geteuid() == 0 and "--no-sandbox" not in extra:
+        extra.append("--no-sandbox")  # 컨테이너의 root 세션에서는 샌드박스 없이만 뜬다 (capture_demo.py 와 같은 규칙)
     chrome = subprocess.Popen(
         [cap.find_chrome(), "--headless=new", f"--remote-debugging-port={port}", f"--user-data-dir={profile}",
-         "--hide-scrollbars", "--no-first-run", "--no-default-browser-check", "--allow-file-access-from-files", "about:blank"],
+         "--hide-scrollbars", "--no-first-run", "--no-default-browser-check", "--allow-file-access-from-files", *extra, "about:blank"],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(100):
@@ -109,13 +114,13 @@ def main() -> None:
             p.shot(DOC / "preview" / f"page-{i + 1}.png", f".page:nth-of-type({i + 1})")
         p.send("Emulation.setDeviceMetricsOverride", {"width": 900, "height": 1200, "deviceScaleFactor": 3, "mobile": False})
         p.shot(DOC / "구조도.png", "#architecture svg", 6)
-        p.shot(DOC / "순환구조.png", ".page:nth-of-type(2) figure svg", 6)
+        p.shot(DOC / "순환구조.png", "figure:not(#architecture) > svg", 6)  # 1쪽 순환 그림 (구조도와 같은 그림을 두 번 찍지 않도록 id 로 구분)
 
         text = p.js("""[...document.querySelectorAll('.page')].map((pg, i) => {
             const clone = pg.cloneNode(true); clone.querySelectorAll('.folio, svg, .shots').forEach(e => e.remove());
             document.body.appendChild(clone); const t = clone.innerText; clone.remove();
             return `──────── ${i + 1}쪽 ────────\\n` + t.replace(/\\n{3,}/g, '\\n\\n'); }).join('\\n\\n')""")
-        (DOC / "제안요약서_본문.txt").write_text(text + "\n\n[이미지] 2쪽 순환구조.png, 2쪽 구조도.png, 5쪽 docs/screens 캡처 4장\n", encoding="utf-8")
+        (DOC / "제안요약서_본문.txt").write_text(text + "\n\n[이미지] 1쪽 순환구조.png, 2쪽 구조도.png, 5쪽 docs/screens 캡처 5장\n", encoding="utf-8")
 
         p.send("Emulation.clearDeviceMetricsOverride")
         p.send("Emulation.setEmulatedMedia", {"media": "print"})

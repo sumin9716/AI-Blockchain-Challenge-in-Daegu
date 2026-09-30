@@ -204,3 +204,36 @@ def test_describe_adapters_shape(tmp_path, monkeypatch):
     assert d["chain"]["name"] == "Polygon Amoy 테스트넷" and d["chain"]["configured"] is False and d["chain"]["status"] == "설정 필요"
     assert json.dumps(d, ensure_ascii=False)  # 화면에 그대로 보내도 되는 값만
     assert "11111111" not in json.dumps(d)     # 비밀값은 없다
+
+
+def test_redact_url_hides_tokens_and_keys():
+    from app.chain import redact_url
+
+    assert redact_url("https://polygon-amoy.g.alchemy.com/v2/SECRETKEY") == "https://polygon-amoy.g.alchemy.com"
+    assert redact_url("https://user:pw@rpc.daeguchain.example:8545/?token=abc") == "https://rpc.daeguchain.example:8545"
+    assert "SECRET" not in redact_url("http://10.0.0.5:8545/SECRET")
+
+
+def test_fee_fields_fall_back_to_legacy_gas_price_without_eip1559():
+    """baseFeePerGas 가 없는 노드(허가형 체인·옛 노드)는 legacy gasPrice 로 보낸다."""
+    import time as _t
+
+    from app.chain import Chain
+
+    chain = Chain.local(program_name="p", max_per_payment=9000, valid_until=int(_t.time()) + 3600)
+    fields = chain._fee_fields()
+    assert "maxFeePerGas" in fields or "gasPrice" in fields
+
+    class FakeEth:
+        gas_price = 7
+        max_priority_fee = 1
+
+        @staticmethod
+        def get_block(_):
+            return {}
+
+    class FakeW3:
+        eth = FakeEth()
+
+    chain.w3 = FakeW3()
+    assert chain._fee_fields() == {"gasPrice": 7}

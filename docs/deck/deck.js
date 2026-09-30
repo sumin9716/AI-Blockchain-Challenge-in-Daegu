@@ -73,12 +73,15 @@
       return;
     }
     const s = ev.summary;
-    const amoy = s.network === 'amoy';
-    const netName = amoy ? 'Polygon Amoy 테스트넷' : s.network === 'local' ? '로컬 EVM (eth-tester)' : `${s.network} (RPC)`;
+    const local = !s.network || s.network === 'local';
+    const amoy = s.network === 'amoy' || !local;   // 로컬 EVM 이 아니면 실배포 기록(Amoy · 대구체인 등)으로 보여 준다
+    const netName = s.network === 'amoy' ? 'Polygon Amoy 테스트넷' : local ? '로컬 EVM (eth-tester)'
+      : s.network === 'daeguchain' ? '대구체인' : `${s.network} (RPC)`;
+    const verifier = s.network === 'amoy' ? 'Polygonscan' : s.explorer ? '탐색기' : '노드';
     const rows = pickRows(ev.rows);
     const hidden = ev.rows.length - rows.length;
     document.getElementById('ev-title').innerHTML = amoy
-      ? '테스트넷에 남은 기록 <small>모든 해시는 Polygonscan 에서 검증할 수 있습니다 — 체인에 개인정보는 0바이트</small>'
+      ? `${esc(netName)}에 남은 기록 <small>모든 해시는 ${esc(verifier)}에서 검증할 수 있습니다 — 체인에 개인정보는 0바이트</small>`
       : '한 번의 시연에서 체인에 남은 것 <small>로컬 EVM 기록 — 테스트넷 배포 전. 표의 구조는 배포 후에도 같습니다</small>';
 
     const head = `<div id="ev-head"><span class="net ${amoy ? '' : 'local'}">${esc(netName)}${s.chain_id ? ` · chain id ${esc(s.chain_id)}` : ''}</span>` +
@@ -92,10 +95,10 @@
       const hash = r.explorer ? `<a href="${esc(r.explorer)}" target="_blank" rel="noopener">${esc(short(r.hash))}</a>` : `<span>${esc(short(r.hash))}</span>`;
       return `<tr><td class="c">${i + 1}</td><td>${esc(r.label)}</td><td class="ev">${esc(evs)}</td><td class="r">${num(r.block)}</td><td class="r">${esc(kst(r.timestamp))}</td><td class="r">${num(r.gas_used)}</td><td class="hash">${hash}</td><td class="c ${r.status === 1 ? 'ok' : 'accent'}">${r.status === 1 ? '성공' : '실패'}</td></tr>`;
     }).join('');
-    const table = `<table class="grid" id="ev-table"><tr><th class="c">#</th><th>기록</th><th>이벤트</th><th class="r">블록</th><th class="r">시각 (KST)</th><th class="r">가스</th><th>해시${amoy ? ' (Polygonscan)' : ''}</th><th class="c">상태</th></tr>${tr}</table>`;
+    const table = `<table class="grid" id="ev-table"><tr><th class="c">#</th><th>기록</th><th>이벤트</th><th class="r">블록</th><th class="r">시각 (KST)</th><th class="r">가스</th><th>해시${amoy ? ` (${esc(verifier)})` : ''}</th><th class="c">상태</th></tr>${tr}</table>`;
 
     const badge = amoy
-      ? `<span class="badge">Polygon Amoy 테스트넷 · Polygonscan에서 검증 가능</span>`
+      ? `<span class="badge">${esc(netName)} · ${esc(verifier)}에서 검증 가능</span>`
       : `<span class="badge local">로컬 EVM 기록 — 테스트넷 배포 전 (<code>scripts/deploy_amoy.py</code> 후 <code>testnet_evidence.py</code> 로 교체)</span>`;
     const more = `<span class="more">${hidden > 0 ? `표에는 ${rows.length}건만 — 전체 ${num(ev.rows.length)}건은 testnet_evidence.md<br>` : ''}${s.source === 'results' ? '출처: capture_demo.py 결과(results.json)' : '출처: 체인에서 직접 읽음(get_logs)'}</span>`;
     body.innerHTML = head + kpis + table + `<div id="ev-foot">${badge}${more}</div>`;
@@ -132,8 +135,7 @@
     scope.closest('.slide')?.classList.add('deployed');
   }
 
-  renderEvidence();
-  renderTestnetStatus();
+  try { renderEvidence(); renderTestnetStatus(); } catch (e) { console.error('evidence render failed', e); }   // 10·11번이 깨져도 덱은 뜬다
   fit();
   fromHash();
 })();

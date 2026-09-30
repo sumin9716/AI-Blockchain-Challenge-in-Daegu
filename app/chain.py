@@ -137,6 +137,14 @@ def to_bytes32(text: str) -> bytes:
     return keccak(text=text)
 
 
+def redact_url(url: str) -> str:
+    """오류 메시지용: 경로·쿼리에 든 API 키·접근 토큰을 지우고 scheme://host 만 남긴다."""
+    m = re.match(r"^(?:(\w+)://)?(?:[^/?#@]*@)?([^/?#]+)", url or "")
+    if not m:
+        return "(RPC URL)"
+    return f"{m.group(1)}://{m.group(2)}" if m.group(1) else m.group(2)
+
+
 def merchant_address(merchant_ref: str) -> str:
     """가맹점 식별자에서 결정적으로 주소를 만든다(데모용 정산 계정)."""
     return Web3.to_checksum_address(keccak(text=f"merchant:{merchant_ref}")[-20:])
@@ -234,7 +242,7 @@ class Chain:
         try:
             chain_id = int(w3.eth.chain_id)
         except Exception as exc:  # 연결 거부·시간 초과·DNS 실패 — 종류가 많아 메시지로 구분한다
-            raise ChainError("RPC_UNREACHABLE", f"RPC 노드에 연결할 수 없습니다: {rpc_url} ({type(exc).__name__}). "
+            raise ChainError("RPC_UNREACHABLE", f"RPC 노드에 연결할 수 없습니다: {redact_url(rpc_url)} ({type(exc).__name__}). "
                                                 "주소·네트워크·방화벽을 확인해 주세요.") from exc
         want = dep.get("chain_id")
         if want is None:
@@ -244,6 +252,11 @@ class Chain:
                                               f"chain id({want})와 다릅니다. RPC_URL 또는 NETWORK 를 확인해 주세요.")
         registry = w3.eth.contract(address=dep["CredentialRegistry"], abi=load_artifact("CredentialRegistry")["abi"])
         voucher = w3.eth.contract(address=dep["PurposeVoucher"], abi=load_artifact("PurposeVoucher")["abi"])
+        try:
+            voucher.functions.expiredTotal().call()   # 이번 ABI 에서 추가된 함수 — 옛 배포면 여기서 실패한다
+        except Exception as exc:
+            raise ChainError("STALE_DEPLOYMENT", f"{deployment_file.name} 의 컨트랙트가 현재 ABI 와 맞지 않습니다(옛 배포). "
+                                                 "deployments/ 의 파일을 옮기고 다시 배포해 주세요.") from exc
         chain = cls(w3, roles, registry, voucher, network=dep.get("network", "rpc"), explorer=explorer, signer=acct)
         chain.deploy_block = int(dep.get("deploy_block") or 0)
         chain.valid_until = int(dep["valid_until"]) if dep.get("valid_until") is not None else None
@@ -265,8 +278,18 @@ class Chain:
             fn.call({"from": sender})  # 먼저 시뮬레이션해서 거부 사유를 받아낸다
         except _REVERT_ERRORS as exc:
             raise self._decode_error(exc) from exc
-        tx = self._send(fn, sender)
-        receipt = self.w3.eth.wait_for_transaction_receipt(tx, timeout=120)
+        try:
+            tx = self._send(fn, sender)
+        except _REVERT_ERRORS as exc:   # 가스 추정 단계에서 거부되는 경우
+            raise self._decode_error(exc) from exc
+        except ChainError:
+            raise
+        except Exception as exc:        # 노드 오류·잔액 부족·nonce 충돌 등 — 원문은 로그에, 화면에는 한 줄
+            raise ChainError("TX_FAILED", f"트랜잭션을 보내지 못했습니다 ({type(exc).__name__}). 노드 상태와 가스비 잔액을 확인해 주세요.") from exc
+        try:
+            receipt = self.w3.eth.wait_for_transaction_receipt(tx, timeout=120)
+        except Exception as exc:
+            raise ChainError("TX_TIMEOUT", "트랜잭션이 120초 안에 블록에 담기지 않았습니다. 잠시 뒤 다시 시도해 주세요.") from exc
         if receipt.status != 1:
             raise ChainError("REVERTED", "트랜잭션이 거부됐습니다.")
         events = self._decode_events(receipt)
@@ -275,18 +298,27 @@ class Chain:
     def _send(self, fn, sender: str):
         if self._signer is None:
             return fn.transact({"from": sender})
-        # Polygon은 우선순위 수수료 하한(약 25 gwei)이 있어 기본 추정값이면 거부될 수 있다.
-        priority = max(self.w3.eth.max_priority_fee, Web3.to_wei(30, "gwei"))
-        base = self.w3.eth.get_block("latest").get("baseFeePerGas", 0)
         tx = fn.build_transaction({
             "from": sender,
             "nonce": self.w3.eth.get_transaction_count(sender, "pending"),
             "chainId": self.w3.eth.chain_id,
-            "maxPriorityFeePerGas": priority,
-            "maxFeePerGas": base * 2 + priority,
+            **self._fee_fields(),
         })
         signed = self._signer.sign_transaction(tx)
         return self.w3.eth.send_raw_transaction(signed.raw_transaction)
+
+    def _fee_fields(self) -> dict:
+        """수수료 필드. EIP-1559 블록(baseFeePerGas 있음)이면 type-2, 아니면(허가형 체인·옛 노드) legacy gasPrice.
+
+        Polygon 은 우선순위 수수료 하한(약 25 gwei)이 있어 기본 추정값이면 거부될 수 있으므로 amoy 에서만 30 gwei 를 바닥으로 둔다.
+        """
+        base = self.w3.eth.get_block("latest").get("baseFeePerGas")
+        if base is None:
+            return {"gasPrice": self.w3.eth.gas_price}
+        priority = self.w3.eth.max_priority_fee
+        if self.network == "amoy":
+            priority = max(priority, Web3.to_wei(30, "gwei"))
+        return {"maxPriorityFeePerGas": priority, "maxFeePerGas": base * 2 + priority}
 
     def _decode_error(self, exc) -> ChainError:
         name = self._errors.get(_revert_selector(exc) or "")
