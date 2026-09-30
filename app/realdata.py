@@ -183,7 +183,9 @@ def _read_rows(path: Path) -> tuple:
     except UnicodeDecodeError:
         text, enc = raw.decode("cp949"), "cp949"
     stripped = text.lstrip()
-    if path.suffix.lower() == ".json" or stripped[:1] in "[{":
+    if not stripped:
+        raise ValueError(f"파일이 비어 있습니다: {path.name}")
+    if path.suffix.lower() == ".json" or stripped[:1] in ("[", "{"):
         data = json.loads(text)
         if isinstance(data, dict):
             data = data.get("records") or data.get("rows") or data.get("data") or []

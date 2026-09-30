@@ -133,7 +133,7 @@ def main() -> None:
         p.send("Runtime.enable")
         p.send("Emulation.setDeviceMetricsOverride", {"width": 1440, "height": 900, "deviceScaleFactor": 2, "mobile": False})
         p.send("Page.navigate", {"url": BASE + "/"})
-        p.js("""(async () => { for (let i = 0; i < 300; i++) { if (window.S && S.state) break; await new Promise(r => setTimeout(r, 100)); }
+        p.js("""(async () => { for (let i = 0; i < 300; i++) { if (typeof S !== 'undefined' && S.state) break; await new Promise(r => setTimeout(r, 100)); }
                  await document.fonts.ready; await new Promise(r => setTimeout(r, 600)); return true; })()""", timeout=60)
         p.shot(out / "00_start.png")
 
@@ -175,7 +175,7 @@ def main() -> None:
         # 두 번째 패스 — 녹화 모드(?present=1): 자막·다음 버튼·스포트라이트가 보이는 첫 화면
         httpx.post(f"{BASE}/api/demo/reset", timeout=60).raise_for_status()
         p.send("Page.navigate", {"url": BASE + "/?present=1"})
-        p.js("""(async () => { for (let i = 0; i < 300; i++) { if (window.S && S.state && S.present) break; await new Promise(r => setTimeout(r, 100)); }
+        p.js("""(async () => { for (let i = 0; i < 300; i++) { if (typeof S !== 'undefined' && S.state && S.present) break; await new Promise(r => setTimeout(r, 100)); }
                  await document.fonts.ready; await new Promise(r => setTimeout(r, 400)); return true; })()""", timeout=60)
         t0 = time.time()
         for _ in range(3):  # 다음 → 지원 찾기 · 증명 발급 · 제시·지급

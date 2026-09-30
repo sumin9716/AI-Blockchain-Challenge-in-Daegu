@@ -68,7 +68,7 @@ REAL_PSEUDONYM_KEY=$(openssl rand -hex 32) \
 
 ## 5. 시연 화면 전환
 
-서버가 아래 환경변수를 읽도록 연결하면(`.env` 에 두면 됨) "지난 30일 결제 분석"이 모의 한 달치 대신 실데이터를 씁니다.
+서버는 `.env` 의 아래 환경변수를 읽어(`app/config.py` → `World`) "지난 30일 결제 분석"을 모의 한 달치 대신 실데이터로 돌립니다.
 
 ```
 REAL_PAYMENTS_CSV=/경로/대구로_아동급식.csv
@@ -76,12 +76,12 @@ REAL_PAYMENTS_MAP=/경로/mapping.json      # 없으면 default_mapping() 추정
 REAL_PSEUDONYM_KEY=…                      # 없으면 서버 기동마다 난수
 ```
 
-의도한 동작:
+동작(`tests/test_rpc_paths.py::test_real_payments_replace_simulation`):
 
-- `realdata.load_from_env()` 가 `RealDataset` 을 돌려주면 `World.monitor_simulate` 는 모의 거래를 만들지 않고 이 데이터셋의 `payments`·`children`·`merchants` 를 씁니다. 시연 중 발생한 실제 온체인 결제는 지금처럼 함께 분석합니다.
+- `REAL_PAYMENTS_CSV` 가 있으면 `World.monitor_simulate` 는 `realdata.load_payments` 로 파일을 한 번 읽고 모의 거래를 만들지 않고 이 데이터셋의 `payments`·`children`·`merchants` 를 씁니다. 시연 중 발생한 실제 온체인 결제는 지금처럼 함께 분석합니다.
 - 실데이터에는 심어 둔 정답이 없으므로 **"정답 확인" 패널은 숨기고** `answer_key`·`evaluation` 은 넣지 않습니다.
 - 가맹점 목록에서 실데이터 가맹점은 `real: True` 로 구분해 **"실데이터"** 로 표시합니다(모의 가맹점의 "[모의]" 표시와 대응). 정지 권고가 뜨더라도 화면 문구는 "권고"이며, 온체인 정지는 지금처럼 담당자가 누릅니다.
-- 화이트리스트 등록이 필요하면 `shop_id_prefix`(`real:`) 가 붙은 ID로 등록해 공공데이터 가맹점·모의 가맹점과 섞이지 않게 합니다.
+- 실데이터 가맹점은 `shop_id_prefix`(`real:`) 가 붙은 ID로 온체인 화이트리스트에 등록돼 공공데이터 가맹점·모의 가맹점과 섞이지 않습니다. 파일을 읽지 못하면 `DemoError("REAL_DATA")` 로 이유를 말합니다.
 
 ## 6. 파일
 

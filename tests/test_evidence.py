@@ -275,3 +275,12 @@ def test_cli_rpc_mode_honours_to_block(scenario, tmp_path, monkeypatch, capsys):
     real_from_rpc(dep_file, "http://unused", None, w3=chain.w3)
     out = capsys.readouterr().out
     assert "힌트" in out and "--to-block" in out and "시연 직후" in out
+
+
+def test_rate_limit_errors_are_not_treated_as_range_errors():
+    from app.evidence import is_range_error
+
+    assert not is_range_error(Exception({"code": -32005, "message": "rate limit exceeded"}))
+    assert not is_range_error(Exception("429 Too Many Requests — quota exceeded"))
+    assert is_range_error(Exception({"code": -32005, "message": "query returned more than 10000 results"}))
+    assert is_range_error(Exception("Block range is too large"))

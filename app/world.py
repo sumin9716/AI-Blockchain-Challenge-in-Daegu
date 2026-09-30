@@ -30,6 +30,7 @@ from .config import ROOT, Settings
 log = logging.getLogger("daegu-wallet.world")
 LOG_BATCH = 2000   # 공개 RPC(Amoy)는 넓은 블록 범위의 get_logs 를 거부한다 — 이 크기로 나눠 읽는다
 _RANGE_ERROR_HINTS = ("range", "limit", "exceed", "too many", "too large", "response size", "10000", "-32005")
+_NOT_RANGE_HINTS = ("rate limit", "rate-limit", "ratelimit", "429", "compute unit", "quota")   # 속도 제한 — 범위 문제가 아니다
 
 VCT = "urn:daegu:credential:child-meal-eligibility:1"
 PROGRAM_ID = "daegu-child-meal"
@@ -80,6 +81,15 @@ class DemoError(Exception):
 
 def _now() -> int:
     return int(time.time())
+
+
+def write_private(path, text: str) -> None:
+    """비밀 파일(서명키)을 소유자만 읽을 수 있게(0600) 쓴다. 윈도우는 모드를 무시하지만 해가 없다."""
+    import os
+
+    fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(text)
 
 
 def current_period() -> str:
@@ -289,8 +299,14 @@ class World:
         self.valid_until = int(dep["valid_until"])
         self.deploy_block = int(self.chain.deploy_block)
         self.issuer = self._load_issuer(s.issuer_file, dep["issuer_kid"])
+        missing = []
         for shop_id in dep["whitelist_shop_ids"]:
-            self.merchants.whitelist[shop_id] = self.merchants.find(shop_id)
+            try:
+                self.merchants.whitelist[shop_id] = self.merchants.find(shop_id)
+            except DemoError:
+                missing.append(shop_id)   # 스냅샷을 다시 받아 빠진 가맹점 — 온체인에는 남아 있지만 화면 목록에서만 뺀다
+        if missing:
+            log.warning("배포 기록의 가맹점 %d곳이 현재 스냅샷에 없어 화면 목록에서 뺐습니다: %s", len(missing), missing[:5])
         for t in dep.get("transactions", []):
             self.chain.log.append({"label": t["label"], "hash": t["hash"], "block": int(t.get("block") or 0),
                                    "gas_used": int(t.get("gas_used") or 0), "events": [], "at": int(t.get("at") or 0),
@@ -324,7 +340,7 @@ class World:
                "keys": [sdjwt.private_jwk(k) for k in self.issuer.keys.values()],
                "pseudonym_secret": self.issuer.secret.hex()}
         tmp = path.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(doc, indent=1), encoding="utf-8")
+        write_private(tmp, json.dumps(doc, indent=1))
         tmp.replace(path)
 
     def _register_whitelist(self) -> None:
@@ -557,9 +573,12 @@ class World:
         """정기 교체(compromised=False)는 이전 키로 발급한 증명을 유지하고, 유출 대응(True)은 무효로 만든다."""
         with self.lock:
             old = self.issuer.thumbprint
-            new = self.issuer.new_key()
+            candidate = sdjwt.generate_key()
+            new = sdjwt.jwk_thumbprint(sdjwt.public_jwk(candidate))
             label = "서구청 서명키 유출 대응 교체 (이전 키 폐기)" if compromised else "서구청 서명키 정기 교체"
             tx = self._tx(label, self.chain.registry.functions.rotateKey(self.issuer.issuer_id, new, compromised), "issuer")
+            self.issuer.key = candidate            # 온체인 교체가 성공한 뒤에만 발급 키를 바꾼다
+            self.issuer.keys[new.hex()] = candidate
             self._persist_issuer()
             self._event("rotate", label)
             return {"old": "0x" + old.hex(), "new": "0x" + new.hex(), "old_retired": compromised, "tx": tx}
@@ -696,7 +715,7 @@ class World:
             return list(w3.eth.get_logs(params))
         except Exception as exc:
             text = str(exc).lower()
-            if end <= start or not any(h in text for h in _RANGE_ERROR_HINTS):
+            if end <= start or not any(h in text for h in _RANGE_ERROR_HINTS) or any(h in text for h in _NOT_RANGE_HINTS):
                 raise
             mid = (start + end) // 2
             log.info("get_logs 범위 %d–%d 거부 → 절반으로 나눠 다시 읽음", start, end)
@@ -710,7 +729,8 @@ class World:
             directory = {**self.merchants.whitelist, **self.merchants.extra, OUTSIDE_MERCHANT["shop_id"]: OUTSIDE_MERCHANT}
             children = {**self.sim["children"], **self.operator.children}
             report = fraud.detect(payments, directory, max_per_payment=self.settings.max_per_payment,
-                                  window_end=max(self.sim["window_end"], _now()), seed=self.sim["seed"],
+                                  window_end=self.sim["window_end"] if self.sim.get("real") else max(self.sim["window_end"], _now()),
+                                  seed=self.sim["seed"],
                                   children=children or None)
             for r in report["rows"]:
                 r["real"] = bool(directory.get(r["shop_id"], {}).get("real"))

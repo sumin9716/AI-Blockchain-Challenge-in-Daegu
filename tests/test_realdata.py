@@ -180,3 +180,12 @@ def test_eval_script_real_mode_writes_aggregates_only(tmp_path):
     assert len(res["rows"]) == 10 and res["rows"][0]["name"].startswith("[샘플]")
     for s in raw_subjects():
         assert s not in out.read_text(encoding="utf-8")
+
+
+def test_empty_file_gives_a_clear_error(tmp_path):
+    from app import realdata
+
+    empty = tmp_path / "empty.csv"
+    empty.write_text("", encoding="utf-8")
+    with pytest.raises(ValueError, match="비어"):
+        realdata.load_payments(empty, realdata.default_mapping())

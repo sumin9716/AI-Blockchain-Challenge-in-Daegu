@@ -32,7 +32,7 @@ from web3 import Web3  # noqa: E402
 from app import sdjwt  # noqa: E402
 from app.chain import NETWORKS, Chain, profile_for_settings, to_bytes32  # noqa: E402
 from app.config import ROOT, Settings, load_settings  # noqa: E402
-from app.world import IssuerOffice, MerchantDirectory  # noqa: E402
+from app.world import IssuerOffice, MerchantDirectory, write_private  # noqa: E402
 
 # 가스 추정(로컬 EVM 실측): 컨트랙트 2개 배포 + 서구청 등록 + 가맹점 259곳(100곳씩 3회) ≈ 15.3M gas.
 # Amoy 는 우선순위 수수료 하한이 있어 30 gwei 로 잡으면 ≈ 0.46 POL, 시연(지급·결제·폐기·정지 등) ≈ 0.2 POL 이 더 든다.
@@ -97,11 +97,11 @@ def deploy(chain: Chain, s: Settings, *, network: str, dep_file: Path, issuer_fi
     dep_file.parent.mkdir(exist_ok=True)
     dep_file.write_text(json.dumps(dep, ensure_ascii=False, indent=1), encoding="utf-8")
     # 새 형식: 현재 키 + 모든 키(교체 이력) + 가명 번호 비밀. 서버가 키를 교체하면 이 파일을 다시 쓴다.
-    issuer_file.write_text(json.dumps({
+    write_private(issuer_file, json.dumps({
         "kid": issuer.kid, "private_jwk": sdjwt.private_jwk(issuer.key),
         "keys": [sdjwt.private_jwk(k) for k in issuer.keys.values()],
         "pseudonym_secret": issuer.secret.hex(),
-    }, indent=1), encoding="utf-8")
+    }, indent=1))   # 소유자만 읽는 파일(0600)
     return dep
 
 

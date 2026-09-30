@@ -122,14 +122,17 @@ async function run(key, fn) {
   S.fromFlow = !!run._viaFlow;
   run._viaFlow = false;
   render();
+  let ok = true;
   try {
     await fn();
   } catch (e) {
+    ok = false;
     toast(e.message || "문제가 생겼습니다.", true);
   } finally {
     S.busy = null;
     await refresh();
   }
+  return ok;
 }
 
 function btn(label, key, onclick, cls = "primary", disabled = false, title = null) {
@@ -259,7 +262,7 @@ async function payAs(shop, amount) {
   S.payShop = shop;
   S.amount = amount;
   render();
-  await act.pay();
+  return act.pay();
 }
 
 async function flowNext() {
@@ -271,28 +274,30 @@ async function flowNext() {
   S.flow += 1;
   run._viaFlow = true;
   render();
+  let ok = true;   // 서버 오류로 실패한 단계는 진행도를 되돌려 같은 단계를 다시 누를 수 있게 한다
   switch (item.key) {
-    case "match": await act.match(); break;
-    case "issue": await act.issue(); break;
-    case "enroll": await act.enroll(); break;
-    case "pay": await payAs(defaultShop(), 8000); break;
+    case "match": ok = await act.match(); break;
+    case "issue": ok = await act.issue(); break;
+    case "enroll": ok = await act.enroll(); break;
+    case "pay": ok = await payAs(defaultShop(), 8000); break;
     case "pay-outside":   // 단말에 거절 결과를 보여 준 채 두고, 다음 단계로 넘어갈 때 원래 가맹점으로 되돌린다
       S.restoreShop = S.payShop || defaultShop();
-      await payAs("DEMO-OUTSIDE", 3000);
+      ok = await payAs("DEMO-OUTSIDE", 3000);
       break;
-    case "revoke": await act.revoke(); break;
-    case "reverify": await act.reverify(); break;
-    case "pay-revoked": await payAs(S.payShop || defaultShop(), 8000); break;
-    case "scan": await act.scan(); break;
+    case "revoke": ok = await act.revoke(); break;
+    case "reverify": ok = await act.reverify(); break;
+    case "pay-revoked": ok = await payAs(S.payShop || defaultShop(), 8000); break;
+    case "scan": ok = await act.scan(); break;
     case "suspend": {
       const rec = (S.state?.monitor?.report?.flagged || []).find((r) => r.level === "정지 권고" && !S.state.merchants.suspended[r.shop_id]);
-      if (!rec) { run._viaFlow = false; toast("정지 권고 가맹점이 없습니다. 먼저 30일 결제 분석을 실행해 주세요.", true); break; }
-      await act.suspend(rec.shop_id, rec.name);   // 정지 후 S.payShop이 그 가맹점으로 바뀐다
+      if (!rec) { run._viaFlow = false; ok = false; toast("정지 권고 가맹점이 없습니다. 먼저 30일 결제 분석을 실행해 주세요.", true); break; }
+      ok = await act.suspend(rec.shop_id, rec.name);   // 정지 후 S.payShop이 그 가맹점으로 바뀐다
       break;
     }
-    case "pay-suspended": await payAs(S.payShop || defaultShop(), 8000); break;
-    case "end": await act.end(); break;
+    case "pay-suspended": ok = await payAs(S.payShop || defaultShop(), 8000); break;
+    case "end": ok = await act.end(); break;
   }
+  if (ok === false) { S.flow = Math.max(0, S.flow - 1); render(); }
 }
 
 function setPresent(on) {
@@ -316,7 +321,9 @@ document.addEventListener("keydown", (e) => {
   if (!S.present || e.altKey || e.ctrlKey || e.metaKey) return;
   const t = e.target;
   if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
-  if (e.key === "ArrowRight" || e.key === " " || e.key === "Spacebar") { e.preventDefault(); flowNext(); }
+  const space = e.key === " " || e.key === "Spacebar";
+  if (space && t && (t.tagName === "BUTTON" || t.tagName === "A")) return;   // 초점 있는 버튼은 Space 로 눌리므로 겹치지 않게
+  if (e.key === "ArrowRight" || space) { e.preventDefault(); flowNext(); }
 });
 
 // ── render: steps ──────────────────────────────────────
@@ -347,7 +354,7 @@ function renderWallet() {
     h("div", { class: "top" }, h("span", { class: "lbl" }, "목적성 지원금 잔액"), h("span", { class: "wallet-addr" }, short(st.wallet.address, 6, 4))),
     h("div", { class: "amt" }, won(st.wallet.balance)),
     over
-      ? h("div", { class: "sub ended" }, `사업 종료 · 잔액 반납됨${st.program.expired_total ? ` (${won(st.program.expired_total)} 소각)` : ""}`)
+      ? h("div", { class: "sub ended" }, st.program.expired_total ? `사업 종료 · 잔액 반납됨 (${won(st.program.expired_total)} 소각)` : "사업 종료 · 사용 불가 (소각 대기 — 누구나 burnExpired 호출 가능)")
       : h("div", { class: "sub" }, `${st.merchants.gungu} 급식카드 가맹점 ${st.merchants.whitelist_count.toLocaleString()}곳에서만 · 1회 ${won(st.program.max_per_payment)} 한도`),
     // 종료 뒤 소각 전(테스트넷에서 종료일이 지난 상태): 장부에는 남아 있지만 쓸 수 없는 금액
     Number(st.wallet.ledger_balance || 0) > Number(st.wallet.balance || 0)
@@ -518,8 +525,9 @@ function renderOperator() {
         view.hidden_count != null ? h("div", { class: "kv" }, h("span", {}, "숨겨진 항목"), h("span", { class: "v" }, `최대 ${view.hidden_count}개`)) : null,
         h("span", { class: "faint", style: "font-size:12px" }, "이름·소득·아이 정보는 해시로만 존재해 볼 수 없습니다. 가짜 해시가 섞여 항목 수도 정확히 알 수 없습니다."))) : null,
     view?.over_disclosed?.length && S.revealed >= steps.length ? h("div", { class: "alert warn" }, `필요 이상으로 받은 항목: ${view.over_disclosed.join(", ")} — 요건 확인에 쓰지 않으며 저장하지 않습니다.`) : null,
-    ended() ? h("div", { class: "alert ok" },
-      `사업 기간 종료 — 미사용 잔액 ${won(st.program.expired_total || 0)}을 컨트랙트가 소각(반납)했습니다. 이후 지급·결제는 ProgramEnded로 거부됩니다.`) : null,
+    ended() ? h("div", { class: "alert ok" }, st.program.expired_total
+      ? `사업 기간 종료 — 미사용 잔액 ${won(st.program.expired_total)}을 컨트랙트가 소각(반납)했습니다. 이후 지급·결제는 ProgramEnded로 거부됩니다.`
+      : "사업 기간 종료 — 지급·결제는 ProgramEnded로 거부됩니다. 남은 잔액은 누구나 burnExpired 로 소각(반납)할 수 있습니다.") : null,
     h("div", { class: "org-actions" },
       btn("같은 증명으로 다시 검증", "reverify", act.reverify, current === 5 ? "primary" : "ghost", !c || st.operator.enrollments === 0),
       btn("사업 기간 종료 → 미사용 잔액 소각", "end", act.end, "danger", st.operator.enrollments === 0 || ended() || !isLocal(),
