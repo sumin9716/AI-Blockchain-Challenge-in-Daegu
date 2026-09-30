@@ -482,7 +482,7 @@ class World:
         with self.lock:
             merchant = self.merchants.find(shop_id)
             addr = MerchantDirectory.address(shop_id)
-            deadline = _now() + 600
+            deadline = self._chain_now() + 600  # 로컬 EVM 시각을 옮긴 뒤에도 유효시간이 아니라 사업 종료가 사유로 뜨게
             receipt_ref = keccak(text=f"{shop_id}:{secrets.token_hex(8)}")
             typed = self.chain.payment_typed_data(self.wallet.address, addr, amount, deadline, receipt_ref)
             v, r, s = sign_payment(self.wallet.account.key, typed)
@@ -625,7 +625,36 @@ class World:
                         "체인에는 폐기 비트 하나만 켜집니다. 누구의 증명인지는 기록되지 않습니다.", tx)
             return {"tx": tx}
 
+    # 5. 사업 종료 · 잔액 소각 ------------------------------------
+
+    def end_program(self) -> dict:
+        """사업 기간 종료 시연. 로컬 EVM의 시각을 종료일 뒤로 옮긴 뒤 burnExpired 로 미사용 잔액을 소각(반납)한다.
+
+        burnExpired 는 권한 검사가 없어 누구나(keeper) 호출할 수 있다 — 그래서 "자동" 소각이다.
+        테스트넷에서는 시각을 옮길 수 없으므로 종료일이 실제로 지난 뒤 같은 함수를 호출하면 된다.
+        """
+        with self.lock:
+            if self.settings.chain_mode == "rpc":
+                raise DemoError("NOT_LOCAL", "테스트넷에서는 체인 시각을 옮길 수 없습니다. 사업 종료일 이후 burnExpired 를 호출하면 같은 동작을 합니다.")
+            tester = self.chain.w3.provider.ethereum_tester
+            target = max(self.valid_until + 1, self._chain_now() + 1)
+            tester.time_travel(target)
+            tester.mine_blocks(1)
+            before = self.balance()
+            tx = self._tx("사업 기간 종료 — 미사용 잔액 자동 소각 (반납)",
+                          self.chain.voucher.functions.burnExpired([self.wallet.address]), "operator")
+            self._event("end", f"사업 기간 종료 — 미사용 잔액 {before:,}원 자동 소각(반납)",
+                        "종료일이 지나면 결제가 막히고, 남은 잔액은 누구나 소각을 실행할 수 있습니다. 가맹점 정산 대기액은 그대로 남습니다.", tx)
+            return {"burned": before, "balance": self.balance(), "tx": tx, "ended": True,
+                    "expired_total": self.chain.voucher.functions.expiredTotal().call()}
+
     # 조회 ---------------------------------------------------
+
+    def _chain_now(self) -> int:
+        """컨트랙트가 보는 시각. 로컬 EVM은 시연을 위해 시각을 옮길 수 있어 최신 블록 시각을 따른다."""
+        if self.settings.chain_mode == "rpc":
+            return _now()
+        return max(_now(), int(self.chain.w3.eth.get_block("latest").timestamp))
 
     def balance(self) -> int:
         return self.chain.voucher.functions.balanceOf(self.wallet.address).call()
@@ -677,6 +706,8 @@ class World:
                     "name": self.settings.program_name, "monthly_amount": self.settings.monthly_amount,
                     "max_per_payment": self.settings.max_per_payment, "valid_until": self.valid_until,
                     "operator": self.operator.name, "required": [CLAIM_LABELS[k] for k in REQUIRED],
+                    "ended": self._chain_now() > self.valid_until,
+                    "expired_total": c.voucher.functions.expiredTotal().call(),
                 },
                 "chain": {
                     "network": c.network, "chain_id": c.w3.eth.chain_id, "block": c.w3.eth.block_number,

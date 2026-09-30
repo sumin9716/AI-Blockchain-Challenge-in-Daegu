@@ -3,14 +3,48 @@
 const GUNGU = ["중구", "동구", "서구", "남구", "북구", "수성구", "달서구", "달성군", "군위군"];
 const HOUSEHOLD_TAGS = ["저소득", "한부모·조손", "다자녀", "장애인", "맞벌이"];
 const STEP_DEFS = [
-  ["지원 찾기", "AI가 받을 수 있는 지원을 찾음"],
+  ["지원 찾기", "AI가 지원을 찾아줌"],
   ["증명 발급", "서구청 → 시민 지갑"],
-  ["선택 공개·지급", "필요한 사실만 보여주기"],
-  ["가맹점 결제", "지원 대상임이 드러나지 않게"],
+  ["선택 공개·지급", "필요한 사실만 공개"],
+  ["가맹점 결제", "가맹점엔 금액만"],
   ["증명 폐기", "가구 상황 변경"],
   ["재검증", "폐기가 즉시 반영됨"],
   ["부정사용 탐지", "AI 권고 → 사람이 정지"],
+  ["사업 종료·소각", "미사용 잔액 자동 반납"],
 ];
+// 녹화 모드 자막 — 단계마다 녹화하면서 말할 한 줄. 마지막은 12단계를 모두 마친 뒤.
+const CAPTIONS = [
+  "AI가 보호자의 상황 설명을 읽고 받을 수 있는 지원과, 보여줘야 할 최소한의 사실을 정합니다",
+  "발급은 체인에 아무것도 쓰지 않습니다 — 트랜잭션 수가 늘지 않습니다",
+  "집행기관은 여섯 가지를 확인하지만, 받는 것은 '대상: 예'와 지원금 계산에 필요한 항목뿐입니다",
+  "가맹점 단말에는 금액과 승인번호만 뜹니다 — 화이트리스트 밖 업소는 컨트랙트가 거부합니다",
+  "가구 상황이 바뀌면 체인에는 폐기 비트 하나만 켜집니다 — 누구의 증명인지는 남지 않습니다",
+  "같은 증명을 다시 내면 다섯 번째 확인에서 즉시 실패하고, 결제도 컨트랙트가 막습니다",
+  "AI는 가맹점 결제 패턴으로 정지를 권고할 뿐, 온체인 정지는 담당자가 확인하고 누릅니다",
+  "사업 기간이 끝나면 남은 지원금은 자동 소각돼 반납됩니다 — 현금화도 이월도 없습니다",
+  "한 바퀴가 끝났습니다 — 자격은 증명됐지만, 누가 지원받았는지는 체인에 남지 않았습니다",
+];
+// 녹화 모드 "다음" 버튼이 따라가는 표준 순서 (12단계). step: 자막 번호, spot: 결과가 나타나는 카드
+const FLOW = [
+  { key: "match", label: "지원 찾기", step: 0, spot: "#wallet" },
+  { key: "issue", label: "증명 발급", step: 1, spot: "#org-issuer" },
+  { key: "enroll", label: "제시·지급", step: 2, spot: "#org-operator" },
+  { key: "pay", label: "결제 (8,000원)", step: 3, spot: "#org-pos" },
+  { key: "pay-outside", label: "화이트리스트 밖 결제 시도", step: 3, spot: "#org-pos" },
+  { key: "revoke", label: "증명 폐기", step: 4, spot: "#org-issuer" },
+  { key: "reverify", label: "재검증", step: 5, spot: "#org-operator" },
+  { key: "pay-revoked", label: "폐기 후 결제 시도", step: 5, spot: "#org-pos" },
+  { key: "scan", label: "30일 결제 분석", step: 6, spot: "#org-monitor" },
+  { key: "suspend", label: "1순위 가맹점 온체인 정지", step: 6, spot: "#org-monitor" },
+  { key: "pay-suspended", label: "정지 가맹점 결제 시도", step: 6, spot: "#org-pos" },
+  { key: "end", label: "사업 종료·소각", step: 7, spot: "#org-operator" },
+];
+// 버튼을 직접 눌렀을 때 자막·스포트라이트를 고르는 표 (run()의 key 앞부분 기준)
+const MANUAL = {
+  match: [0, "#wallet"], issue: [1, "#org-issuer"], enroll: [2, "#org-operator"], pay: [3, "#org-pos"],
+  revoke: [4, "#org-issuer"], reverify: [5, "#org-operator"], scan: [6, "#org-monitor"], suspend: [6, "#org-monitor"],
+  restore: [6, "#org-monitor"], end: [7, "#org-operator"], reset: [0, "#wallet"],
+};
 
 const S = {
   state: null,
@@ -25,6 +59,11 @@ const S = {
   seenTx: new Set(),
   issuedNote: false,
   revealed: 0,
+  lastAction: null,
+  fromFlow: false,  // 마지막 동작이 녹화 모드 "다음"으로 실행됐는가
+  present: false,   // 녹화 모드
+  restoreShop: null,
+  flow: 0,          // 녹화 모드 "다음"이 다음에 실행할 FLOW 인덱스 (FLOW.length + 1 = 마무리 자막)
 };
 
 // ── helpers ────────────────────────────────────────────
@@ -59,7 +98,8 @@ async function api(path, body) {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw (data.error || { message: data.detail ? "입력값을 확인해 주세요." : `요청 실패 (${res.status})` });
+  if (!res.ok) throw (data.error || (res.status === 404 ? { code: "NOT_FOUND", message: `서버에 없는 기능입니다 (${path})` }
+    : { message: data.detail ? "입력값을 확인해 주세요." : `요청 실패 (${res.status})` }));
   return data;
 }
 
@@ -75,6 +115,9 @@ function toast(msg, fail = false) {
 async function run(key, fn) {
   if (S.busy) return;
   S.busy = key;
+  S.lastAction = key;
+  S.fromFlow = !!run._viaFlow;
+  run._viaFlow = false;
   render();
   try {
     await fn();
@@ -111,10 +154,16 @@ function stepStatus() {
     !!c && c.revoked,
     !!lv && lv.ok === false && lv.error?.code === "REVOKED",
     !!st && Object.keys(st.merchants.suspended || {}).length > 0,
+    !!st?.program?.ended,
   ];
   const current = done.findIndex((d) => !d);
   return { done, current };
 }
+const ended = () => !!S.state?.program?.ended;
+const defaultShop = () => {
+  const f = S.state?.merchants.featured || [];
+  return (f.find((m) => !m.demo && !m.simulated) || f[0] || {}).shop_id || null;
+};
 
 // ── actions ────────────────────────────────────────────
 
@@ -173,13 +222,93 @@ const act = {
     await api("/api/monitor/restore", { shop_id: shop });
     toast(`${name} 정지를 해제했습니다.`);
   }),
+  end: () => run("end", async () => {
+    let r;
+    try {
+      r = await api("/api/program/end", {});
+    } catch (e) {
+      if (e.code === "NOT_LOCAL") throw { message: "테스트넷에서는 사업 종료 시각을 앞당길 수 없습니다. 로컬 EVM에서 시연해 주세요." };
+      if (e.code === "NOT_FOUND") throw { message: "서버에 사업 종료 기능이 아직 없습니다 (POST /api/program/end)." };
+      throw e;
+    }
+    toast(`사업이 끝나 남은 지원금 ${won(r.burned || 0)}이 자동 소각(반납)됐습니다.`);
+  }),
   reset: () => run("reset", async () => {
     await api("/api/demo/reset", {});
-    Object.assign(S, { match: null, verification: null, lastPay: null, issuedNote: false, revealed: 0 });
+    Object.assign(S, { match: null, verification: null, lastPay: null, issuedNote: false, revealed: 0, payShop: null, amount: 8000, flow: 0, fromFlow: false, restoreShop: null });
     S.seenTx = new Set();
     toast("새 체인에 처음부터 다시 배포했습니다.");
   }),
 };
+
+// ── 녹화 모드: 표준 순서 자동 진행 ─────────────────────
+
+async function waitIdle() {
+  for (let i = 0; i < 300 && S.busy; i++) await new Promise((r) => setTimeout(r, 100));
+}
+
+async function payAs(shop, amount) {
+  S.payShop = shop;
+  S.amount = amount;
+  render();
+  await act.pay();
+}
+
+async function flowNext() {
+  if (S.busy || S.flow > FLOW.length) return;
+  if (S.flow === FLOW.length) { S.flow += 1; render(); return; }   // "완료" — 마무리 자막
+  if (S.restoreShop) { S.payShop = S.restoreShop; S.amount = 8000; S.restoreShop = null; }   // 화이트리스트 밖 시도 뒤 원래 가맹점으로
+  const item = FLOW[S.flow];
+  S.flow += 1;
+  run._viaFlow = true;
+  render();
+  switch (item.key) {
+    case "match": await act.match(); break;
+    case "issue": await act.issue(); break;
+    case "enroll": await act.enroll(); break;
+    case "pay": await payAs(defaultShop(), 8000); break;
+    case "pay-outside":   // 단말에 거절 결과를 보여 준 채 두고, 다음 단계로 넘어갈 때 원래 가맹점으로 되돌린다
+      S.restoreShop = S.payShop || defaultShop();
+      await payAs("DEMO-OUTSIDE", 3000);
+      break;
+    case "revoke": await act.revoke(); break;
+    case "reverify": await act.reverify(); break;
+    case "pay-revoked": await payAs(S.payShop || defaultShop(), 8000); break;
+    case "scan": await act.scan(); break;
+    case "suspend": {
+      const rec = (S.state?.monitor?.report?.flagged || []).find((r) => r.level === "정지 권고" && !S.state.merchants.suspended[r.shop_id]);
+      if (!rec) { run._viaFlow = false; toast("정지 권고 가맹점이 없습니다. 먼저 30일 결제 분석을 실행해 주세요.", true); break; }
+      await act.suspend(rec.shop_id, rec.name);   // 정지 후 S.payShop이 그 가맹점으로 바뀐다
+      break;
+    }
+    case "pay-suspended": await payAs(S.payShop || defaultShop(), 8000); break;
+    case "end": await act.end(); break;
+  }
+}
+
+function setPresent(on) {
+  S.present = !!on;
+  document.body.classList.toggle("present", S.present);
+  try { localStorage.setItem("present", S.present ? "1" : "0"); } catch (e) { /* 사생활 모드 등 */ }
+  const b = document.getElementById("present");
+  if (b) { b.setAttribute("aria-pressed", S.present ? "true" : "false"); b.textContent = S.present ? "녹화 모드 끄기" : "녹화 모드"; }
+  render();
+}
+
+function initPresent() {
+  let on = false;
+  try { on = localStorage.getItem("present") === "1"; } catch (e) { /* 무시 */ }
+  const q = new URLSearchParams(location.search).get("present");
+  if (q !== null) on = q === "1" || q === "true";
+  setPresent(on);
+}
+
+document.addEventListener("keydown", (e) => {
+  if (!S.present || e.altKey || e.ctrlKey || e.metaKey) return;
+  const t = e.target;
+  if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+  if (e.key === "ArrowRight" || e.key === " " || e.key === "Spacebar") { e.preventDefault(); flowNext(); }
+});
 
 // ── render: steps ──────────────────────────────────────
 
@@ -199,11 +328,18 @@ function renderWallet() {
   const c = cred();
   const wrap = document.getElementById("wallet");
   const parts = [];
+  const over = ended();
 
-  parts.push(h("div", { class: "balance" },
+  parts.push(h("div", { class: "status-line", "aria-hidden": "true" },
+    h("span", { class: "mono" }, new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })),
+    h("span", {}, "대구 증명지갑"),
+    h("span", { class: "mono" }, "▮▮▮")));
+  parts.push(h("div", { class: `balance${over ? " over" : ""}` },
     h("div", { class: "top" }, h("span", { class: "lbl" }, "목적성 지원금 잔액"), h("span", { class: "wallet-addr" }, short(st.wallet.address, 6, 4))),
     h("div", { class: "amt" }, won(st.wallet.balance)),
-    h("div", { class: "sub" }, `${st.merchants.gungu} 급식카드 가맹점 ${st.merchants.whitelist_count.toLocaleString()}곳에서만 · 1회 ${won(st.program.max_per_payment)} 한도`)));
+    over
+      ? h("div", { class: "sub ended" }, `사업 종료 · 잔액 반납됨${st.program.expired_total ? ` (${won(st.program.expired_total)} 소각)` : ""}`)
+      : h("div", { class: "sub" }, `${st.merchants.gungu} 급식카드 가맹점 ${st.merchants.whitelist_count.toLocaleString()}곳에서만 · 1회 ${won(st.program.max_per_payment)} 한도`)));
 
   parts.push(c && S.match ? matchSummary() : matchPanel());
   if (c) parts.push(credentialCard(c));
@@ -301,8 +437,10 @@ function payPanel() {
         h("input", { id: "amt", type: "number", min: "100", step: "100", value: S.amount, oninput: (e) => (S.amount = e.target.value) })),
       h("div", { class: "field" }, h("span", { class: "lbl" }, " "), btn("결제하기", "pay", act.pay, "primary wide"))),
     h("p", { class: "hint" }, "코인도 가스비도 필요 없습니다. 지갑은 결제 의사에 서명만 하고, 집행기관이 대신 제출합니다."),
-    st.wallet.receipts.length ? h("div", {}, st.wallet.receipts.slice(0, 5).map((r) =>
-      h("div", { class: "receipt" }, h("span", {}, r.merchant), h("span", { class: "amt" }, `−${won(r.amount)}`)))) : null);
+    st.wallet.receipts.length ? h("div", { class: "receipts" }, st.wallet.receipts.slice(0, 5).map((r) =>
+      h("div", { class: "receipt" },
+        h("span", {}, r.merchant, r.approval_no ? h("span", { class: "appr mono" }, `승인 ${r.approval_no}`) : null),
+        h("span", { class: "amt" }, `−${won(r.amount)}`)))) : null);
 }
 
 // ── render: orgs ───────────────────────────────────────
@@ -337,7 +475,7 @@ function renderOperator() {
   const c = cred();
   const { current } = stepStatus();
   const el = document.getElementById("org-operator");
-  el.classList.toggle("active", current === 2 || current === 5);
+  el.classList.toggle("active", current === 2 || current === 5 || current === 7);
 
   const steps = v ? v.steps : [];
   const checks = steps.length ? h("ol", { class: "checks" }, steps.map((s, i) => {
@@ -365,8 +503,11 @@ function renderOperator() {
         view.hidden_count != null ? h("div", { class: "kv" }, h("span", {}, "숨겨진 항목"), h("span", { class: "v" }, `최대 ${view.hidden_count}개`)) : null,
         h("span", { class: "faint", style: "font-size:12px" }, "이름·소득·아이 정보는 해시로만 존재해 볼 수 없습니다. 가짜 해시가 섞여 항목 수도 정확히 알 수 없습니다."))) : null,
     view?.over_disclosed?.length && S.revealed >= steps.length ? h("div", { class: "alert warn" }, `필요 이상으로 받은 항목: ${view.over_disclosed.join(", ")} — 요건 확인에 쓰지 않으며 저장하지 않습니다.`) : null,
+    ended() ? h("div", { class: "alert ok" },
+      `사업 기간 종료 — 미사용 잔액 ${won(st.program.expired_total || 0)}을 컨트랙트가 소각(반납)했습니다. 이후 지급·결제는 ProgramEnded로 거부됩니다.`) : null,
     h("div", { class: "org-actions" },
-      btn("같은 증명으로 다시 검증", "reverify", act.reverify, current === 5 ? "primary" : "ghost", !c || st.operator.enrollments === 0)));
+      btn("같은 증명으로 다시 검증", "reverify", act.reverify, current === 5 ? "primary" : "ghost", !c || st.operator.enrollments === 0),
+      btn("사업 기간 종료 → 미사용 잔액 소각", "end", act.end, "danger", st.operator.enrollments === 0 || ended())));
 
   if (v && S.revealed < steps.length) {
     clearTimeout(renderOperator._t);
@@ -482,12 +623,15 @@ function renderChain() {
         t.explorer ? h("a", { href: t.explorer, target: "_blank", rel: "noopener" }, short(t.hash, 10, 6)) : h("span", {}, short(t.hash, 10, 6)),
         h("span", {}, `블록 ${t.block}`), h("span", {}, `가스 ${t.gas_used.toLocaleString()}`), h("span", {}, time(t.at))));
   });
-  fill(wrap, 
-    h("div", { class: "chain-sum" },
+  const burned = Number(S.state.program.expired_total || 0);
+  fill(wrap,
+    h("div", { class: `chain-sum${burned > 0 ? " three" : ""}` },
       h("div", {}, h("div", { class: "num" }, ch.tx_count), h("div", { class: "lbl" }, "트랜잭션")),
-      h("div", { class: "zero" }, h("div", { class: "num" }, "0"), h("div", { class: "lbl" }, "개인정보 기록"))),
+      h("div", { class: "zero" }, h("div", { class: "num" }, "0"), h("div", { class: "lbl" }, "개인정보 기록")),
+      burned > 0 ? h("div", { class: "burn" }, h("div", { class: "num" }, won(burned)), h("div", { class: "lbl" }, "소각(반납)")) : null),
+    S.issuedNote && S.lastAction === "issue" ? h("p", { class: "chain-note" }, "방금 발급했지만 체인 기록 없음 — 트랜잭션 수가 그대로입니다.") : null,
     h("div", { class: "box", style: "margin-bottom:12px;background:var(--surface)" },
-      h("span", { class: "lbl" }, `${ch.network === "local" ? "로컬 EVM" : ch.network} · chain ${ch.chain_id}`),
+      h("span", { class: "lbl" }, `${netName(ch.network)} · chain ${ch.chain_id}`),
       h("div", { class: "kv" }, h("span", {}, "신뢰 목록·폐기 레지스트리"), h("span", { class: "v hash" }, short(ch.registry))),
       h("div", { class: "kv" }, h("span", {}, "목적성 지원금 토큰"), h("span", { class: "v hash" }, short(ch.voucher)))),
     h("div", { class: "txs" }, items));
@@ -502,10 +646,45 @@ function renderSources() {
     h("span", {}, `금액(${won(st.program.monthly_amount)}/월, 1회 ${won(st.program.max_per_payment)})은 시연용 설정값`));
 }
 
+const netName = (n) => (n === "local" ? "로컬 EVM" : n === "amoy" ? "Polygon Amoy 테스트넷" : n);
+
+// 녹화 모드: 방금 실행한 동작의 결과가 나타난 카드에 스포트라이트, 하단에 그 단계의 자막
+const SPOTS = ["#wallet", "#org-issuer", "#org-operator", "#org-pos", "#org-monitor", "#chain"];
+function presentFocus() {
+  if (S.flow > FLOW.length) return { step: CAPTIONS.length - 1, spot: "#chain", label: "끝" };   // 12단계를 모두 마친 뒤
+  let step = 0, spot = "#wallet";
+  if (S.fromFlow && S.flow > 0) ({ step, spot } = FLOW[S.flow - 1]);
+  else if (S.lastAction) [step, spot] = MANUAL[S.lastAction.split("-")[0]] || [0, "#wallet"];
+  return { step, spot, label: `${step + 1}/${STEP_DEFS.length}` };
+}
+function renderPresent() {
+  const focus = presentFocus();
+  for (const sel of SPOTS) document.querySelector(sel)?.classList.toggle("spot", S.present && sel === focus.spot);
+  if (S.present && !S.busy && renderPresent._last !== focus.spot) {   // 단이 각각 스크롤되므로 결과 카드를 보이는 곳으로
+    renderPresent._last = focus.spot;
+    document.querySelector(focus.spot)?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }
+  const bar = document.getElementById("caption");
+  if (!bar) return;
+  bar.hidden = !S.present;
+  if (!S.present) return;
+  const item = FLOW[S.flow];
+  const finished = S.flow > FLOW.length;
+  fill(bar,
+    h("span", { class: "cap-step mono" }, focus.label),
+    h("span", { class: "cap-text" }, CAPTIONS[focus.step]),
+    h("span", { class: "cap-prog mono" }, `${Math.min(S.flow, FLOW.length)} / ${FLOW.length}`),
+    h("button", { type: "button", class: "primary", id: "flow-next", onclick: flowNext, disabled: !!S.busy || finished,
+      title: item ? `다음: ${item.label} (→ 또는 Space)` : finished ? "모든 단계를 마쳤습니다" : "마무리 자막 보기" },
+      S.busy ? [h("span", { class: "spin" }), " 처리 중"] : item ? `다음 → ${item.label}` : finished ? "끝" : "완료"));
+}
+
 function render() {
   if (!S.state) return;
   const net = document.getElementById("net");
-  net.textContent = `${S.state.chain.network === "local" ? "로컬 EVM" : S.state.chain.network} · 블록 ${S.state.chain.block}`;
+  const ch = S.state.chain;
+  net.textContent = `${netName(ch.network)} · 블록 ${ch.block}`;
+  net.classList.toggle("chain", ch.network !== "local");
   renderSteps();
   renderWallet();
   renderIssuer();
@@ -514,6 +693,7 @@ function render() {
   renderMonitor();
   renderChain();
   renderSources();
+  renderPresent();
 }
 
 async function refresh() {
@@ -526,4 +706,7 @@ async function refresh() {
 }
 
 document.getElementById("reset").addEventListener("click", act.reset);
+document.getElementById("present")?.addEventListener("click", () => setPresent(!S.present));
+initPresent();
 refresh();
+setInterval(() => { const t = document.querySelector(".status-line .mono"); if (t) t.textContent = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }); }, 30000);

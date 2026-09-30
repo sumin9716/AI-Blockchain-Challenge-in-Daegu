@@ -1,3 +1,7 @@
+pytest==8.4.2
 -r requirements.txt
 # 표준 구현체 교차 검증 (tests/test_sdjwt_interop.py)
 sd-jwt==0.10.4
+# 화면 캡처(scripts/capture_demo.py, 헤드리스 크롬 CDP)와 제안요약서 PDF 빌드(scripts/build_proposal.py)
+websockets>=13,<16
+pypdf>=6,<7

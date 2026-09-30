@@ -78,6 +78,23 @@ def test_full_scenario_over_http(client):
     blocked = client.post("/api/wallet/pay", json={"shop_id": shop["shop_id"], "amount": 1000}).json()
     assert blocked["error"]["code"] == "CredentialRevoked"
 
+    # 8. 사업 종료 → 남은 잔액은 자동 소각(반납), 이후 결제는 사업 종료가 사유
+    before = client.get("/api/state").json()
+    assert before["program"]["ended"] is False and before["program"]["expired_total"] == 0
+    remaining = before["wallet"]["balance"]
+    assert remaining == r["grant"]["amount"] - 8000
+    ended = client.post("/api/program/end").json()
+    assert ended["ended"] is True and ended["burned"] == remaining and ended["balance"] == 0
+    assert any(e["event"] == "Expired" and e["args"]["amount"] == remaining for e in ended["tx"]["events"])
+    st = client.get("/api/state").json()
+    assert st["program"]["ended"] is True and st["program"]["expired_total"] == remaining
+    assert st["wallet"]["balance"] == 0
+    assert st["timeline"][-1]["step"] == "end" and st["chain"]["log"][0]["label"].startswith("사업 기간 종료")
+    late = client.post("/api/wallet/pay", json={"shop_id": shop["shop_id"], "amount": 1000}).json()
+    assert late["ok"] is False and late["error"]["code"] == "ProgramEnded"
+    assert late["pos"]["ok"] is False and "기간이 끝났" in late["pos"]["reason"]  # 단말에도 사유가 남는다
+    assert client.post("/api/program/end").json()["burned"] == 0  # 다시 눌러도 안전(멱등)
+
 
 def test_over_and_under_disclosure(client):
     client.post("/api/demo/reset")
@@ -186,3 +203,15 @@ def test_unexpected_errors_reach_the_screen_as_readable_messages(client, monkeyp
 
     bad = client.post("/api/wallet/pay", json={"shop_id": "x", "amount": -5})
     assert bad.status_code == 422 and "amount" in bad.json()["error"]["message"]
+
+
+def test_program_end_is_local_only(client, monkeypatch):
+    import dataclasses
+
+    import app.main as main
+
+    client.post("/api/demo/reset")
+    monkeypatch.setattr(main.world, "settings", dataclasses.replace(main.world.settings, chain_mode="rpc"))  # 체인은 그대로, 모드만 테스트넷처럼
+    r = client.post("/api/program/end")
+    assert r.status_code == 400 and r.json()["error"]["code"] == "NOT_LOCAL"
+    assert "burnExpired" in r.json()["error"]["message"]

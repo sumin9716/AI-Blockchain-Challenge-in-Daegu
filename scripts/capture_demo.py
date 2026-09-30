@@ -1,8 +1,9 @@
-"""시연 6단계를 헤드리스 크롬으로 자동 진행하며 화면을 캡처하고, 단계별 결과를 JSON으로 남긴다.
+"""시연 8단계를 헤드리스 크롬으로 자동 진행하며 화면을 캡처하고, 단계별 결과를 JSON으로 남긴다.
+마지막에 녹화 모드(?present=1)로 다시 열어 자막·다음 버튼이 보이는 화면도 한 장 남긴다.
 
 제안요약서 스크린샷과 시연 영상 준비용이다. 서버가 켜져 있어야 한다(.venv/bin/python -m app).
   .venv/bin/python scripts/capture_demo.py [출력폴더]      기본: docs/screens
-크롬 경로가 다르면 CHROME 환경변수로 지정한다.
+크롬 경로가 다르면 CHROME 환경변수로, 추가 플래그는 CHROME_FLAGS로 지정한다.
 """
 from __future__ import annotations
 
@@ -101,9 +102,12 @@ def main() -> None:
 
     profile = tempfile.mkdtemp(prefix="daegu-capture-")
     port = 9333
+    extra = os.environ.get("CHROME_FLAGS", "").split()
+    if sys.platform.startswith("linux") and hasattr(os, "geteuid") and os.geteuid() == 0 and "--no-sandbox" not in extra:
+        extra.append("--no-sandbox")  # 컨테이너의 root 세션에서는 샌드박스 없이만 뜬다
     chrome = subprocess.Popen(
         [find_chrome(), "--headless=new", f"--remote-debugging-port={port}", f"--user-data-dir={profile}",
-         "--hide-scrollbars", "--no-first-run", "--no-default-browser-check", "--window-size=1440,900", "about:blank"],
+         "--hide-scrollbars", "--no-first-run", "--no-default-browser-check", "--window-size=1440,900", *extra, "about:blank"],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
     results: dict = {"base_url": BASE, "started_at": int(time.time()), "steps": []}
@@ -152,6 +156,27 @@ def main() -> None:
         step("7_scan", "지난 30일 결제 분석", [("07_scan_monitor.png", "#org-monitor", 10)])
         step("7b_suspend", "확인했음 → 온체인 정지", [("07b_suspend_monitor.png", "#org-monitor", 10)])
         step("7c_pay_suspended", "결제하기", [("07c_pay_suspended_pos.png", "#org-pos", 10), ("07_full.png", None, 0)])
+        step("8_end", "사업 기간 종료 → 미사용 잔액 소각", [("08_end.png", None, 0), ("08_end_wallet.png", "#wallet", 12)])
+        if not (results["steps"][-1]["snapshot"]["state"].get("program") or {}).get("ended"):
+            print("  주의: 서버에 사업 종료 기능이 없어 8단계는 실행되지 않았습니다 (POST /api/program/end).")
+
+        # 두 번째 패스 — 녹화 모드(?present=1): 자막·다음 버튼·스포트라이트가 보이는 첫 화면
+        httpx.post(f"{BASE}/api/demo/reset", timeout=60).raise_for_status()
+        p.send("Page.navigate", {"url": BASE + "/?present=1"})
+        p.js("""(async () => { for (let i = 0; i < 300; i++) { if (window.S && S.state && S.present) break; await new Promise(r => setTimeout(r, 100)); }
+                 await document.fonts.ready; await new Promise(r => setTimeout(r, 400)); return true; })()""", timeout=60)
+        t0 = time.time()
+        for _ in range(3):  # 다음 → 지원 찾기 · 증명 발급 · 제시·지급
+            p.js("""(async () => { await flowNext();
+                     for (let i = 0; i < 200 && S.busy; i++) await new Promise(r => setTimeout(r, 100));
+                     if (S.verification) { for (let i = 0; i < 60 && S.revealed < S.verification.steps.length; i++) await new Promise(r => setTimeout(r, 100)); }
+                     return true; })()""", timeout=90)
+        p.js("(() => { document.getElementById('toast').hidden = true; window.scrollTo(0, 0); return true; })()")
+        time.sleep(0.5)
+        p.shot(out / "09_present_mode.png")
+        results["steps"].append({"key": "9_present_mode", "button": "다음 → ×3 (?present=1)", "ms": int((time.time() - t0) * 1000),
+                                 "snapshot": p.js("JSON.parse(JSON.stringify({flow: S.flow, present: S.present, state: S.state}))")})
+        print(f"9_present_mode: 녹화 모드 3단계 진행 — {int((time.time() - t0) * 1000)}ms")
     finally:
         chrome.terminate()
         try:

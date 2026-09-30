@@ -121,6 +121,12 @@ def revoke():
     return world.revoke()
 
 
+@app.post("/api/program/end")
+def program_end():
+    """사업 기간 종료 시연(로컬 EVM 전용): 체인 시각을 종료일 뒤로 옮기고 미사용 잔액을 소각(반납)한다."""
+    return world.end_program()
+
+
 class RotateBody(BaseModel):
     compromised: bool = False
 
