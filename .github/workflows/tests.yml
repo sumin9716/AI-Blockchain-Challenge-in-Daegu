@@ -18,8 +18,6 @@ jobs:
           - os: ubuntu-latest        # README 가 검증했다고 적은 3.14 도 한 줄 돌린다
             python: "3.14"
     runs-on: ${{ matrix.os }}
-    # 윈도우 실기기 검증은 아직 없어(README) 윈도우 실패는 경고로만 본다
-    continue-on-error: ${{ matrix.os == 'windows-latest' }}
     timeout-minutes: 30
     env:
       MATCHING_ENGINE: rule          # CI에서는 Claude 키 없이 규칙 기반으로만 돈다
