@@ -46,6 +46,8 @@ NETWORKS = {
 }
 DAEGUCHAIN_ENV = ("DAEGUCHAIN_RPC_URL", "DAEGUCHAIN_CHAIN_ID", "DAEGUCHAIN_EXPLORER_URL")
 DEPLOY_COMMAND = ".venv/bin/python scripts/deploy_amoy.py --network {network}"
+# Amoy 우선순위 수수료(gwei). 노드 하한(≈25) 바로 위에 고정한다 — 노드 제안값은 빈 블록에서도 30→95 gwei 로 널뛴다.
+AMOY_PRIORITY_GWEI = 30
 
 
 def network_profile(name: str, env: Optional[Mapping] = None) -> dict:
@@ -320,14 +322,14 @@ class Chain:
     def _fee_fields(self) -> dict:
         """수수료 필드. EIP-1559 블록(baseFeePerGas 있음)이면 type-2, 아니면(허가형 체인·옛 노드) legacy gasPrice.
 
-        Polygon 은 우선순위 수수료 하한(약 25 gwei)이 있어 기본 추정값이면 거부될 수 있으므로 amoy 에서만 30 gwei 를 바닥으로 둔다.
+        Polygon 은 우선순위 수수료 하한(약 25 gwei)이 있어 기본 추정값이면 거부될 수 있으므로 amoy 에서는 30 gwei 로 고정한다.
+        노드의 eth_maxPriorityFeePerGas 는 블록이 비어 있어도 30→95 gwei 로 널뛰어(실측: 같은 시연 안에서 3배) 그대로 쓰면
+        가맹점 등록 한 번에 0.5 POL 이 나간다. 빈 블록에서는 30 gwei 로도 다음 블록에 바로 담긴다.
         """
         base = self.w3.eth.get_block("latest").get("baseFeePerGas")
         if base is None:
             return {"gasPrice": self.w3.eth.gas_price}
-        priority = self.w3.eth.max_priority_fee
-        if self.network == "amoy":
-            priority = max(priority, Web3.to_wei(30, "gwei"))
+        priority = Web3.to_wei(AMOY_PRIORITY_GWEI, "gwei") if self.network == "amoy" else self.w3.eth.max_priority_fee
         return {"maxPriorityFeePerGas": priority, "maxFeePerGas": base * 2 + priority}
 
     def _decode_error(self, exc) -> ChainError:
