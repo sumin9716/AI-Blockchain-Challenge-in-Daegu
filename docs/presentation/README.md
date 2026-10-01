@@ -17,7 +17,7 @@ node docs/presentation/build_deck.js
 - `tools/deck/node_modules/pptxgenjs` 를 씁니다(별도 설치 불필요).
 - 영상은 `docs/presentation/시연영상_초안.mp4` 가 있으면 6번 슬라이드에 넣고, 없으면 포스터(없으면 `docs/screens/09_present_mode.png`)에 "시연 영상 자리" 표시를 얹습니다. 다른 파일을 쓰려면 `VIDEO_PATH=경로/영상.mp4 node docs/presentation/build_deck.js`.
 - `docs/presentation/timeline.json` 이 있으면 영상 길이와 단계별 시작 시각을 읽어 6번 슬라이드 제목, 노트, `발표대본.md` 의 구간 표를 채웁니다. 영상을 다시 녹화했으면 다시 빌드하세요.
-- 숫자는 `docs/proposal/제안요약서_본문.txt`, `docs/fraud_eval.json`, `docs/deck/testnet_evidence.js` 에서 가져옵니다. 9번 슬라이드 표는 로컬 EVM 기록입니다 — Polygon Amoy 에 배포한 뒤 `scripts/testnet_evidence.py` 로 `testnet_evidence.js` 를 다시 만들고 빌드하면 표가 바뀌지만, 배지 문구("로컬 EVM 기록 — 테스트넷 배포 전")는 `build_deck.js` 에서 직접 고쳐야 합니다.
+- 숫자는 `docs/proposal/제안요약서_본문.txt`, `docs/fraud_eval.json`, `docs/deck/testnet_evidence.js` 에서 가져옵니다. 9번 슬라이드 표는 2026-10-01 Polygon Amoy 테스트넷 실배포·시연 기록(15건)입니다 — 기록을 다시 만들려면 `CHAIN_MODE=rpc` 로 시연한 뒤 `scripts/testnet_evidence.py` 를 실행하고 빌드합니다. 배지의 날짜는 `build_deck.js` 에서 고칩니다.
 - `SHOW_HIDDEN=1` 을 주면 숨김 보조 슬라이드도 보이게 만들어 QA 렌더에 씁니다.
 
 ## PDF 만들기

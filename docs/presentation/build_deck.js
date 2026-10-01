@@ -103,7 +103,7 @@ const TOTAL_SEC = TIMING.reduce((a, t) => a + t.sec, 0);
 if (TOTAL_SEC !== 600) throw new Error(`타이밍 합계가 600초가 아닙니다: ${TOTAL_SEC}`);
 const secOf = (n) => TIMING.find((t) => t.n === n).sec;
 
-// 시연 영상 구간 — 녹화 모드 12단계 + 시작·마무리. 단계별로 말할 것.
+// 시연 영상 구간 — 녹화 모드 12단계(로컬 EVM) 또는 11단계(테스트넷) + 시작·마무리. 단계별로 말할 것.
 // docs/presentation/timeline.json (record_demo.py 가 씀) 이 있으면 각 단계의 시작 시각을 거기서 가져온다.
 const STEP_SAY = [
   ['시작 화면', '한 화면에 시민 지갑, 기관 세 곳, 그리고 체인에 실제로 남은 기록이 나란히 있습니다.'],
@@ -142,6 +142,14 @@ function loadTimeline() {
 }
 const TIMELINE = loadTimeline();
 const VIDEO_DURATION = (TIMELINE && TIMELINE.duration) || null;
+// 테스트넷 녹화는 11단계다(체인 시각을 옮길 수 없어 '사업 종료·소각' 이 없다) — 타임라인에 없는 단계는 큐에서 뺀다
+if (TIMELINE && TIMELINE.steps && !TIMELINE.steps.some((s) => /종료/.test(s.label || ''))) {
+  const i = STEP_SAY.findIndex(([k]) => /종료/.test(k));
+  if (i >= 0) STEP_SAY.splice(i, 1);
+}
+const N_STEPS = STEP_SAY.length - 2;   // 시작·마무리 제외
+const ON_TESTNET = EV.summary.network === 'amoy';
+if (ON_TESTNET) STEP_SAY[0][1] += ' 이 녹화는 Polygon Amoy 테스트넷에서 돌린 것이라, 오른쪽 기록의 해시는 Polygonscan 에서 바로 확인됩니다.';
 
 // [시작, 끝, 단계, 말할 것]
 const VIDEO_CUES = (() => {
@@ -161,13 +169,13 @@ const NARRATION = {
   3: '해결은 한 바퀴입니다. 공모주제의 세 갈래, 신원·데이터 주권·토큰화를 기능 셋으로 나열하지 않고 같은 지갑 안에서 도는 한 사이클로 묶었습니다. 구청이 서명한 증명을 시민이 직접 보유하고, 심사 때는 필요한 항목만 골라 공개하며, 통과한 지원금은 지정 가맹점에서만 쓰이는 목적성 토큰으로 받습니다. 지급·사용 이력과 폐기 상태가 다음 심사의 근거가 되어 루프가 닫힙니다.',
   4: '구조입니다. 원본 데이터와 개인정보는 전부 오프체인, 구청·지갑·집행기관에 있습니다. 체인에는 해시·서명·상태만 넘어갑니다. 발급은 체인에 아무것도 쓰지 않습니다. 지급은 가명 주소와 금액, 가명 번호, 키 지문. 결제는 가맹점과 금액, 영수증 해시. 폐기는 상태 인덱스 하나입니다. 이름·소득·아이 정보는 0바이트입니다. 그래서 블록체인의 불변성과 개인정보보호법의 파기 의무가 충돌하지 않습니다.',
   5: '집행기관이 증명을 받으면 여섯 단계를 차례로 확인하고, 실패한 단계에서 멈춥니다. 온체인은 두 곳, 발급기관 신뢰 목록과 폐기 여부입니다. 나머지 넷은 서명·항목·보유자·요건 확인입니다. 중요한 것은 오프체인 검증을 건너뛰어도 컨트랙트가 같은 것을 다시 확인한다는 점입니다. 폐기된 증명은 CredentialRevoked, 유출된 키는 UntrustedIssuerKey, 같은 가구의 두 번째 지급은 AlreadyGranted, 목록 밖 가맹점은 MerchantNotAllowed, 사업 종료 후엔 ProgramEnded 로 거부되고, 남은 잔액은 burnExpired 로 반납됩니다.',
-  6: '(영상 재생) 영상은 내레이션 없는 초안이므로 아래 구간 안내에 맞춰 직접 말합니다. 재생 전 한 문장: "지금부터 한 번의 시연에서 일어나는 열두 단계를 보시겠습니다. 볼 것은 네 가지 — 발급은 체인에 0건, 집행기관이 받는 4항목, 단말에는 금액·승인번호만, 그리고 폐기·정지·종료를 컨트랙트가 거부하는 장면입니다."',
+  6: `(영상 재생) 영상은 내레이션 없는 초안이므로 아래 구간 안내에 맞춰 직접 말합니다. 재생 전 한 문장: "지금부터 ${ON_TESTNET ? 'Polygon Amoy 테스트넷에서 실제로 돌린 ' : ''}한 번의 시연, ${N_STEPS === 11 ? '열한' : '열두'} 단계를 보시겠습니다. 볼 것은 네 가지 — 발급은 체인에 0건, 집행기관이 받는 4항목, 단말에는 금액·승인번호만, 그리고 폐기·정지${N_STEPS === 12 ? '·종료' : ''}를 컨트랙트가 거부하는 장면입니다."`,
   7: 'AI의 첫 번째 역할은 복지 매칭입니다. 보호자가 상황을 자연어로 적으면 Claude 가 구조화 출력으로 받을 수 있는 서비스와 이유, 그리고 서비스마다 공개해야 할 최소한의 사실을 정합니다. 후보 목록 밖의 결과는 버리고, 요구할 수 있는 항목은 고정 목록으로 제한합니다. 키가 없으면 규칙 기반으로 계속 진행하고 화면에 그 사실을 표시합니다.',
   8: '두 번째는 부정사용 탐지입니다. 원칙 네 가지. 개인정보를 더 모으지 않고, 대상은 수급자가 아니라 가맹점이며, AI는 권고만 하고 정지는 담당자가 누릅니다. 실존 가맹점에 의심 딱지를 붙이지 않도록 시연은 가상 가맹점 120곳으로 합니다. 합성 데이터 30개월 평가에서 부정 가맹점을 손님 많은 곳으로 위장하고 부정 거래를 줄이면, 100%에서 120곳 전부, 50%에서 103곳, 30%에서 89곳, 10%에서 28곳을 정지 권고했고 오탐은 3,193건 중 0이었습니다. 직접 심은 패턴이라 실제 성능은 아닙니다.',
-  9: '한 번의 시연에서 체인에 남은 것입니다. 트랜잭션 13건, 개인정보 검사 13건 모두 통과. 이벤트 인자가 주소·해시·정수·불리언뿐인지 행마다 자동으로 검사합니다. 표에 "발급" 행이 없다는 점을 봐 주십시오. 이 표는 로컬 EVM 기록이며, 테스트넷 배포는 아직 하지 않았습니다.',
-  10: '무엇이 실제이고 무엇이 모의인지 정직하게 적었습니다. 컨트랙트, SD-JWT, 가맹점 실데이터, 가스비 대납 결제, 사업 종료 소각, AI 모델은 실제로 동작합니다. 구청의 발급 판단, 지갑 키 보관, 복지서비스 목록, 금액은 시연용입니다. 마이데이터 연동과 테스트넷 실배포는 아직 하지 않았습니다.',
+  9: `한 번의 시연에서 체인에 남은 것입니다. Polygon Amoy 테스트넷 기록으로, 트랜잭션 ${EV.summary.tx_count}건, 개인정보 검사 ${EV.summary.privacy_passed}건 모두 통과. 이벤트 인자가 주소·해시·정수·불리언뿐인지 행마다 자동으로 검사합니다. 표에 "발급" 행이 없다는 점을 봐 주십시오. 모든 해시는 Polygonscan 에서 직접 확인하실 수 있습니다.`,
+  10: '무엇이 실제이고 무엇이 모의인지 정직하게 적었습니다. 컨트랙트, SD-JWT, 가맹점 실데이터, 가스비 대납 결제, 사업 종료 소각, AI 모델은 실제로 동작하고, 컨트랙트는 Polygon Amoy 테스트넷에 실제로 배포돼 있습니다. 구청의 발급 판단, 지갑 키 보관, 복지서비스 목록, 금액은 시연용입니다. 마이데이터 연동은 허가 영역이라 범위에서 뺐습니다.',
   11: '기대효과입니다. 집행기관에 공개되는 항목은 10개 중 4개, 발급 때 체인 기록은 0건, 정상 가맹점 오탐은 3,193건 중 0, 담당자가 검토할 정상 가맹점은 월 1.7곳입니다. 증명 종류와 가맹점 목록만 바꾸면 다른 사업과 지자체로 복제되고, 같은 증명으로 서민금융 심사 서류를 대체하며, 대구체인 D마일과 연동하면 수급자가 시민 전체 속에 가려집니다.',
-  12: '본선 로드맵입니다. DIP 대구로 거래 데이터로 정상 결제 분포를 검증하고, 화이트리스트를 머클 루트로 바꿔 등록 가스를 줄이고, 주소 교체와 일괄 정산으로 공개 체인 연결성을 완화하고, Polygon Amoy 테스트넷에 배포하고, 복지로 실데이터를 적용하고, 봉사 증명을 더합니다.',
+  12: '본선 로드맵입니다. DIP 대구로 거래 데이터로 정상 결제 분포를 검증하고, 화이트리스트를 머클 루트로 바꿔 등록 가스를 줄이고, 주소 교체와 일괄 정산으로 공개 체인 연결성을 완화하고, Polygon Amoy 에 올린 것을 대구체인으로 옮기고, 복지로 실데이터를 적용하고, 봉사 증명을 더합니다.',
   13: '자격은 증명되지만, 누가 지원받는지는 드러나지 않습니다. 덜 보여주고, 더 받는다. Python 만 있으면 명령 세 줄로 직접 실행해 보실 수 있습니다. 감사합니다.',
 };
 
@@ -390,7 +398,7 @@ let videoStatus = 'poster';
   const s = pres.addSlide();
   s.background = { color: C.bg };
   text(s, '05  시연', { x: 0.55, y: 0.3, w: 3, h: 0.25, fontSize: 11, bold: true, color: C.accent, charSpacing: 1 });
-  text(s, `시연 영상 — 한 번의 시연에서 일어나는 12단계${VIDEO_DURATION ? ` (${mmss(VIDEO_DURATION)})` : ''}`, { x: 2.0, y: 0.26, w: 10.75, h: 0.34, fontSize: 15, bold: true, color: C.ink, align: 'right' });
+  text(s, `시연 영상 — ${ON_TESTNET ? 'Polygon Amoy 테스트넷 ' : '한 번의 시연 '}${N_STEPS}단계${VIDEO_DURATION ? ` (${mmss(VIDEO_DURATION)})` : ''}`, { x: 6.0, y: 0.26, w: 6.75, h: 0.34, fontSize: 15, bold: true, color: C.ink, align: 'right' });
   const vw = 10.3, vh = vw * 9 / 16, vx = (13.333 - vw) / 2, vy = 0.62;
   const hasVideo = fs.existsSync(VIDEO_PATH);
   const hasPoster = fs.existsSync(POSTER_PATH);
@@ -417,7 +425,7 @@ let videoStatus = 'poster';
   card(s, 0.55, sy, 12.2, 0.4);
   text(s, [
     { text: '볼 것 4가지   ', options: { bold: true, color: C.accent } },
-    { text: '① 발급은 체인에 0건   ② 집행기관이 받는 4항목   ③ 단말에는 금액 · 승인번호만   ④ 폐기 · 정지 · 종료를 컨트랙트가 거부', options: { color: C.ink } },
+    { text: `① 발급은 체인에 0건   ② 집행기관이 받는 4항목   ③ 단말에는 금액 · 승인번호만   ④ 폐기 · 정지${N_STEPS === 12 ? ' · 종료' : ''}를 컨트랙트가 거부`, options: { color: C.ink } },
   ], { x: 0.8, y: sy, w: 11.8, h: 0.4, fontSize: 12.5, valign: 'middle' });
   footer(s, 6);
   notes(s, 6, videoNotes());
@@ -544,7 +552,7 @@ function slideLabel(s, vx, vy, vw, vh) {
   const s = pres.addSlide();
   s.background = { color: C.bg };
   header(s, '08  기록', '한 번의 시연에서 체인에 남은 것');
-  chip(s, 9.2, 0.7, 3.55, 0.4, '로컬 EVM 기록 — 테스트넷 배포 전', C.soft, C.accent, { fontSize: 11.5 });
+  chip(s, 9.2, 0.7, 3.55, 0.4, 'Polygon Amoy 테스트넷 기록 · 2026-10-01', C.okSoft, C.ok, { fontSize: 11.5 });
   const sum = EV.summary;
   const kpis = [
     [`${sum.tx_count}건`, '트랜잭션 (배포 2건 포함)'],
@@ -559,7 +567,8 @@ function slideLabel(s, vx, vy, vw, vh) {
     text(s, big, { x: x + 0.2, y: ky + 0.1, w: kw - 0.4, h: 0.5, fontSize: 24, bold: true, color: i === 2 ? C.accent : C.blue });
     text(s, lab, { x: x + 0.2, y: ky + 0.6, w: kw - 0.4, h: 0.42, fontSize: 10, color: C.muted, lineSpacingMultiple: 1.1 });
   });
-  const pick = [0, 2, 3, 6, 7, 8, 9, 11, 12];
+  // 15건 중 대표 9건: 배포 · 발급기관 등록 · 화이트리스트 · 지급 · 결제 · 폐기 · 모의 가맹점 등록 2건 · 정지
+  const pick = [0, 2, 3, 6, 7, 8, 9, 12, 13];
   const hdr = (t, o) => ({ text: t, options: Object.assign({ bold: true, color: C.muted, fontSize: 10.5, fontFace: KO, fill: { color: C.paper }, valign: 'middle' }, o || {}) });
   const rows = [[hdr('#'), hdr('기록'), hdr('이벤트'), hdr('가스', { align: 'right' }), hdr('트랜잭션 해시')]];
   pick.forEach((i, k) => {
@@ -577,9 +586,9 @@ function slideLabel(s, vx, vy, vw, vh) {
     x: 0.55, y: 2.7, w: 12.2, colW: [0.45, 5.2, 2.75, 1.2, 2.6],
     rowH: 0.36, border: { type: 'solid', color: C.line, pt: 0.5 }, margin: [0.03, 0.08, 0.03, 0.08], autoPage: false,
   });
-  text(s, `네트워크 local · chain id ${sum.chain_id} · CredentialRegistry ${sum.registry} · PurposeVoucher ${sum.voucher} · 출처 docs/deck/testnet_evidence.js (capture_demo.py 결과). 13건 중 대표 9건.`, { x: 0.55, y: 6.4, w: 12.2, h: 0.5, fontSize: 9.5, color: C.muted, fontFace: KO, lineSpacingMultiple: 1.15 });
+  text(s, `Polygon Amoy 테스트넷 · chain id ${sum.chain_id} · CredentialRegistry ${sum.registry} · PurposeVoucher ${sum.voucher} · 체인에서 직접 읽음(docs/deck/testnet_evidence.js), 해시는 amoy.polygonscan.com 에서 검증. ${sum.tx_count}건 중 대표 9건.`, { x: 0.55, y: 6.4, w: 12.2, h: 0.5, fontSize: 9.5, color: C.muted, fontFace: KO, lineSpacingMultiple: 1.15 });
   footer(s, 9);
-  notes(s, 9, `[${secOf(9)}초] ${NARRATION[9]}\n\n(운영 메모) Polygon Amoy 배포 후 scripts/deploy_amoy.py → CHAIN_MODE=rpc 로 시연 → scripts/testnet_evidence.py 로 docs/deck/testnet_evidence.js 를 다시 만들고 이 표를 교체합니다. 배지 "로컬 EVM 기록 — 테스트넷 배포 전"도 함께 바꿉니다.`);
+  notes(s, 9, `[${secOf(9)}초] ${NARRATION[9]}\n\n(운영 메모) 질문이 오면 docs/deck/testnet_evidence.md 의 Polygonscan 링크를 연다. 기록을 다시 만들려면 CHAIN_MODE=rpc 시연 뒤 scripts/testnet_evidence.py.`);
 }
 
 // ===== 10 정직한 범위
@@ -589,7 +598,7 @@ function slideLabel(s, vx, vy, vw, vh) {
   header(s, '09  범위', '무엇이 실제이고 무엇이 모의인가');
   const cols = [
     { h: '실제', color: C.ok, soft: C.okSoft, items: [
-      ['스마트컨트랙트 2종', '로컬 EVM 실제 트랜잭션 · Amoy 실배포는 아직'],
+      ['스마트컨트랙트 2종', `Polygon Amoy 테스트넷 실배포 · 시연 ${EV.summary.tx_count}건`],
       ['SD-JWT 선택적 공개', '표준 공저자 구현체와 양방향 교차 검증'],
       ['가맹점 화이트리스트 실데이터', '공공데이터 4,659곳 · 서구 259곳 온체인'],
       ['가스비 대납 결제', 'EIP-712 서명, 집행기관 제출'],
@@ -607,7 +616,7 @@ function slideLabel(s, vx, vy, vw, vh) {
     { h: '미구현', color: C.muted, soft: 'E1E5E8', items: [
       ['마이데이터 연동', '본인신용정보관리업 허가 영역이라 범위 제외'],
       ['공개 체인 연결성 완화', '가명 주소–결제 이벤트 연결은 체인 분석으로 가능'],
-      ['테스트넷 실배포', '스크립트 · 기록 표만 준비'],
+      ['대구체인 실연동', '프로필 · 배포 스크립트만 준비 — RPC · chain id 확보 대기'],
     ] },
   ];
   const cw = 3.93, gap = 0.2, y0 = 1.55, ch = 5.3;
@@ -659,7 +668,7 @@ function slideLabel(s, vx, vy, vw, vh) {
     text(s, h, { x: x + 0.82, y: y + 0.27, w: ew - 1.05, h: 0.4, fontSize: 14, bold: true });
     text(s, b, { x: x + 0.25, y: y + 0.8, w: ew - 0.5, h: 0.95, fontSize: 11.5, color: C.ink, lineSpacingMultiple: 1.2 });
   });
-  text(s, '집행기관: 실제 결제 1건 처리 가스 약 11만, 지급 약 20만 (로컬 EVM 기록 기준). 시민: 서류 없이 지갑의 증명으로 신청, 결제 때 지원 대상임이 드러나지 않음.', { x: 0.55, y: 6.4, w: 12.2, h: 0.45, fontSize: 10.5, color: C.muted, lineSpacingMultiple: 1.15 });
+  text(s, '집행기관: 실제 결제 1건 처리 가스 약 14만, 지급 약 22만 (Polygon Amoy 테스트넷 실측). 시민: 서류 없이 지갑의 증명으로 신청, 결제 때 지원 대상임이 드러나지 않음.', { x: 0.55, y: 6.4, w: 12.2, h: 0.45, fontSize: 10.5, color: C.muted, lineSpacingMultiple: 1.15 });
   footer(s, 11);
   notes(s, 11);
 }
@@ -673,7 +682,7 @@ function slideLabel(s, vx, vy, vw, vh) {
     ['정상 결제 분포 검증', 'DIP 빅데이터활용센터 대구로 거래 데이터(아동급식 대상 여부 포함)로'],
     ['머클 루트 화이트리스트', '가맹점 등록 가스(현재 전체의 85%) 절감'],
     ['공개 체인 연결성 완화', '지급 주기별 주소 교체 · 일괄 정산'],
-    ['Polygon Amoy 배포', '스크립트 · 기록 표 준비됨 — 이 덱 9번 슬라이드의 표를 테스트넷 기록으로 교체'],
+    ['대구체인 전환', 'Polygon Amoy 테스트넷 배포 · 시연은 완료(2026-10-01) — 대구시 플랫폼 RPC 확보 시 같은 스크립트로 이전'],
     ['복지로 API 실데이터', '샘플 복지서비스 목록을 대구 실제 서비스로'],
     ['봉사 증명 · 잔액 분리', '자원봉사센터를 발급기관으로 추가, 사업별 잔액 분리'],
   ];
@@ -687,7 +696,7 @@ function slideLabel(s, vx, vy, vw, vh) {
     card(s, tx, lineY + 1.4, tw, 1.75);
     text(s, b, { x: tx + 0.15, y: lineY + 1.55, w: tw - 0.3, h: 1.5, fontSize: 11, color: C.ink, lineSpacingMultiple: 1.25 });
   });
-  text(s, '지금까지 검증한 것: 로컬 EVM 실제 트랜잭션 · 자동 테스트 124개 · 표준 SD-JWT 구현체와 상호운용 · 공공데이터 가맹점 4,659곳 반영', { x: 0.55, y: 6.4, w: 12.2, h: 0.3, fontSize: 10.5, color: C.muted });
+  text(s, `지금까지 검증한 것: Polygon Amoy 테스트넷 실배포 · 시연 트랜잭션 ${EV.summary.tx_count}건 · 자동 테스트 126개 · 표준 SD-JWT 구현체와 상호운용 · 공공데이터 가맹점 4,659곳 반영`, { x: 0.55, y: 6.4, w: 12.2, h: 0.3, fontSize: 10.5, color: C.muted });
   footer(s, 12);
   notes(s, 12);
 }
@@ -760,10 +769,10 @@ function buildScript() {
   L.push('## 발표 전 체크리스트');
   L.push('');
   L.push('- [ ] 영상 재생 테스트: 발표용 PC 에서 6번 슬라이드의 영상이 재생되는지(H.264 · 무음 초안이라 소리 설정은 무관). 안 되면 숨김 슬라이드 6-보조 또는 로컬 서버로 대체.');
-  L.push('- [ ] 로컬 서버 백업: `.venv/bin/python -m app` 을 미리 띄우고 `http://127.0.0.1:8700/?present=1` 을 브라우저 탭에 열어 둔다(녹화 모드, → 키로 12단계 진행).');
+  L.push('- [ ] 로컬 서버 백업: `.venv/bin/python -m app` 을 미리 띄우고 `http://127.0.0.1:8700/?present=1` 을 브라우저 탭에 열어 둔다(녹화 모드, → 키로 진행 — 로컬 EVM 12단계, `CHAIN_MODE=rpc` 테스트넷 11단계).');
   L.push('- [ ] 발표 화면 비율: 16:9 (13.33 × 7.5 in). 4:3 프로젝터면 PDF 로 대체하고 영상은 별도 창에서 재생.');
   L.push('- [ ] 글꼴: Malgun Gothic 이 없는 PC 면 PDF 사용.');
-  L.push('- [ ] 9번 슬라이드 표는 로컬 EVM 기록 — "테스트넷 배포 전" 을 말로도 분명히 한다.');
+  L.push('- [ ] 9번 슬라이드 표는 Polygon Amoy 테스트넷 기록 — 질문이 오면 docs/deck/testnet_evidence.md 의 Polygonscan 링크를 바로 연다.');
   L.push('');
   return L.join('\n');
 }
