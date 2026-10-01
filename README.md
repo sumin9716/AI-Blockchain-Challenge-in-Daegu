@@ -90,7 +90,7 @@ py -3 -m venv .venv
 
 키 없이 가맹점 파일데이터를 다시 받으려면 `fetch_public_data.py mealcard-file`.
 
-**Polygon Amoy 테스트넷에 기록** — 테스트넷 전용 새 지갑에 파우셋에서 테스트 POL을 **1.2 POL 이상** 받고(배포 ≈ 15.3M gas — 로컬 EVM 실측값. Amoy 노드가 제안하는 우선순위 수수료 50 gwei 기준 ≈ 0.77 POL, 시연 한 바퀴에 ≈ 0.35 POL 이 더 듭니다), `.env` 에 `OPERATOR_PRIVATE_KEY` 를 넣은 뒤:
+**Polygon Amoy 테스트넷에 기록** — 테스트넷 전용 새 지갑에 파우셋에서 테스트 POL을 **1.2 POL 이상** 받고(배포 ≈ 16.4M gas — Amoy 실측값. 우선순위 수수료는 30 gwei 로 고정하므로 ≈ 0.49 POL, 시연 한 바퀴에 ≈ 0.2 POL 이 더 듭니다. 노드가 제안하는 수수료는 빈 블록에서도 30→95 gwei 로 널뛰어 그대로 쓰면 두 배 넘게 나갑니다), `.env` 에 `OPERATOR_PRIVATE_KEY` 를 넣은 뒤:
 
 ```bash
 .venv/bin/python scripts/deploy_amoy.py     # 배포 + 서구청 등록 + 가맹점 259곳 등록

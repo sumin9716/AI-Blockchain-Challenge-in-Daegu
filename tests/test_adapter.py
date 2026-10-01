@@ -239,6 +239,36 @@ def test_fee_fields_fall_back_to_legacy_gas_price_without_eip1559():
     assert chain._fee_fields() == {"gasPrice": 7}
 
 
+def test_fee_fields_pin_amoy_priority_fee_despite_node_suggestion():
+    """Amoy 에서는 노드가 95 gwei 를 제안해도 30 gwei 로 고정한다 — 실측에서 제안값이 널뛰어 등록 한 번에 0.5 POL 이 나갔다."""
+    import time as _t
+
+    from web3 import Web3
+
+    from app.chain import AMOY_PRIORITY_GWEI, Chain
+
+    chain = Chain.local(program_name="p", max_per_payment=9000, valid_until=int(_t.time()) + 3600)
+
+    class FakeEth:
+        gas_price = Web3.to_wei(95, "gwei")
+        max_priority_fee = Web3.to_wei(95, "gwei")
+
+        @staticmethod
+        def get_block(_):
+            return {"baseFeePerGas": 63}
+
+    class FakeW3:
+        eth = FakeEth()
+
+    chain.w3 = FakeW3()
+    chain.network = "amoy"
+    fields = chain._fee_fields()
+    assert fields["maxPriorityFeePerGas"] == Web3.to_wei(AMOY_PRIORITY_GWEI, "gwei")
+    assert fields["maxFeePerGas"] == 63 * 2 + Web3.to_wei(AMOY_PRIORITY_GWEI, "gwei")
+    chain.network = "local"   # 다른 네트워크는 노드 제안값을 그대로 쓴다
+    assert chain._fee_fields()["maxPriorityFeePerGas"] == Web3.to_wei(95, "gwei")
+
+
 def test_http_web3_carries_poa_middleware():
     """Polygon(Amoy·PoS)은 PoA 라 extraData 가 32바이트를 넘는다 — 미들웨어 없이는 get_block 이 죽는다(실제 Amoy 노드에서 확인)."""
     from web3.middleware import ExtraDataToPOAMiddleware
