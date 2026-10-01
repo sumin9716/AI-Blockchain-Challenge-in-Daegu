@@ -1,106 +1,106 @@
 window.TESTNET_EVIDENCE = {
  "summary": {
-  "network": "local",
-  "chain_id": 131277322940537,
-  "registry": "0xF2E246BB76DF876Cef8b38ae84130F4F55De395b",
-  "voucher": "0x82c839Fa4a41E158f613EC8A1A84Be3c816D370F",
-  "explorer": null,
-  "from_block": 1,
-  "to_block": 15,
-  "tx_count": 13,
-  "total_gas": 21556888,
-  "first_timestamp": 1790758019,
-  "last_timestamp": 1790758045,
-  "privacy_passed": 13,
+  "network": "amoy",
+  "chain_id": 80002,
+  "registry": "0xC2a1c1Cb0875Bd75F7A9118CDe7e63B393A66344",
+  "voucher": "0x9dc9568c72F8295cD8D09710FF4d7470ad4aD1d2",
+  "explorer": "https://amoy.polygonscan.com",
+  "from_block": 49004087,
+  "to_block": 49006511,
+  "tx_count": 15,
+  "total_gas": 24858477,
+  "first_timestamp": 1790826512,
+  "last_timestamp": 1790828911,
+  "privacy_passed": 15,
   "event_counts": {
    "IssuerRegistered": 1,
-   "MerchantUpdated": 380,
+   "MerchantUpdated": 480,
+   "Transfer": 4,
    "Granted": 1,
-   "Transfer": 3,
    "Paid": 1,
    "CredentialRevoked": 1,
-   "Expired": 1
+   "Rebound": 2
   },
   "gas_by_kind": [
    {
     "kind": "컨트랙트 배포",
     "count": 2,
-    "gas": 2598562
+    "gas": 2601934
    },
    {
     "kind": "발급기관 등록",
     "count": 1,
-    "gas": 138361
+    "gas": 152641
    },
    {
     "kind": "가맹점 화이트리스트 반영",
-    "count": 5,
-    "gas": 18390225
+    "count": 6,
+    "gas": 21266782
    },
    {
     "kind": "지원금 지급",
     "count": 1,
-    "gas": 195094
+    "gas": 221134
    },
    {
     "kind": "결제",
     "count": 1,
-    "gas": 107568
+    "gas": 142848
    },
    {
     "kind": "증명 폐기",
     "count": 1,
-    "gas": 50398
+    "gas": 60478
+   },
+   {
+    "kind": "재발급 증명에 잔액 연결",
+    "count": 2,
+    "gas": 380660
    },
    {
     "kind": "가맹점 이용 정지",
     "count": 1,
-    "gas": 27800
-   },
-   {
-    "kind": "사업 종료 소각",
-    "count": 1,
-    "gas": 48880
+    "gas": 32000
    }
   ],
-  "source": "results",
-  "generated_at": 1790758087
+  "source": "chain",
+  "generated_at": 1790828938
  },
  "rows": [
   {
-   "hash": "0x7db0adde1190eee1f00ba7816a327405169ac99243864ca0648612e8ab822455",
-   "block": 1,
-   "tx_index": 12,
-   "timestamp": 1790758019,
+   "hash": "0x3420a9cb23726bfdbf488544a4739c62183816348d798dd7694d8155580bf990",
+   "block": 49004087,
+   "tx_index": 2,
+   "timestamp": 1790826512,
    "gas_used": 800789,
    "status": 1,
    "events": [],
    "counts": {},
    "privacy_check": true,
-   "explorer": null,
+   "explorer": "https://amoy.polygonscan.com/tx/0x3420a9cb23726bfdbf488544a4739c62183816348d798dd7694d8155580bf990",
    "kind": "컨트랙트 배포",
    "label": "CredentialRegistry 배포"
   },
   {
-   "hash": "0x74a968f2b82fbf4cd1bcda0e699c6f568606ad06538013ad4816c119b1e31afe",
-   "block": 2,
-   "tx_index": 11,
-   "timestamp": 1790758019,
-   "gas_used": 1797773,
+   "hash": "0x39da73f0c0c759d4e1b18d017b901d15525f4975f9a06d08dc6437aa3ec16acc",
+   "block": 49004089,
+   "tx_index": 0,
+   "timestamp": 1790826514,
+   "gas_used": 1801145,
    "status": 1,
    "events": [],
    "counts": {},
    "privacy_check": true,
-   "explorer": null,
+   "explorer": "https://amoy.polygonscan.com/tx/0x39da73f0c0c759d4e1b18d017b901d15525f4975f9a06d08dc6437aa3ec16acc",
    "kind": "컨트랙트 배포",
    "label": "PurposeVoucher 배포"
   },
   {
-   "hash": "0xc4d89701b6c3e55a72434990b227b62476757b31f530fa90b807aa6352c6405b",
-   "block": 3,
-   "tx_index": 10,
-   "timestamp": 1790758019,
-   "gas_used": 138361,
+   "hash": "0x70e6fa9e7d257a9671aa93ddb3ee1dbd10476db5a6ae24b3bdcf75f23ba4a091",
+   "block": 49004091,
+   "tx_index": 1,
+   "timestamp": 1790826516,
+   "gas_used": 152641,
    "status": 1,
    "events": [
     "IssuerRegistered"
@@ -109,16 +109,16 @@ window.TESTNET_EVIDENCE = {
     "IssuerRegistered": 1
    },
    "privacy_check": true,
-   "explorer": null,
+   "explorer": "https://amoy.polygonscan.com/tx/0x70e6fa9e7d257a9671aa93ddb3ee1dbd10476db5a6ae24b3bdcf75f23ba4a091",
    "kind": "발급기관 등록",
-   "label": "서구청을 발급기관 신뢰 목록에 등록"
+   "label": "발급기관 등록"
   },
   {
-   "hash": "0xa70719b4a36f565214602e210fb7ca0d76c4e3e997f1568dfba7e106bc992a2e",
-   "block": 4,
-   "tx_index": 9,
-   "timestamp": 1790758020,
-   "gas_used": 4844877,
+   "hash": "0xfce35bfa1477d1d6f2f401c47e99526d097085e2d96a14732d38f5741636c9b2",
+   "block": 49004093,
+   "tx_index": 2,
+   "timestamp": 1790826518,
+   "gas_used": 5264877,
    "status": 1,
    "events": [
     "MerchantUpdated",
@@ -226,16 +226,16 @@ window.TESTNET_EVIDENCE = {
     "MerchantUpdated": 100
    },
    "privacy_check": true,
-   "explorer": null,
+   "explorer": "https://amoy.polygonscan.com/tx/0xfce35bfa1477d1d6f2f401c47e99526d097085e2d96a14732d38f5741636c9b2",
    "kind": "가맹점 화이트리스트 반영",
-   "label": "공공데이터 가맹점 화이트리스트 반영 (1–100)"
+   "label": "가맹점 화이트리스트 반영 (100곳)"
   },
   {
-   "hash": "0x15e27dba3892dfcd08ce1116d07426e42d8e6cd4ec27a5daa107008360648093",
-   "block": 5,
-   "tx_index": 8,
-   "timestamp": 1790758021,
-   "gas_used": 4844829,
+   "hash": "0xbe0034205c51ad57ddfd6fb918cdf214ba014f4c8830f01cc71fc68211603d22",
+   "block": 49004095,
+   "tx_index": 0,
+   "timestamp": 1790826520,
+   "gas_used": 5264829,
    "status": 1,
    "events": [
     "MerchantUpdated",
@@ -343,16 +343,16 @@ window.TESTNET_EVIDENCE = {
     "MerchantUpdated": 100
    },
    "privacy_check": true,
-   "explorer": null,
+   "explorer": "https://amoy.polygonscan.com/tx/0xbe0034205c51ad57ddfd6fb918cdf214ba014f4c8830f01cc71fc68211603d22",
    "kind": "가맹점 화이트리스트 반영",
-   "label": "공공데이터 가맹점 화이트리스트 반영 (101–200)"
+   "label": "가맹점 화이트리스트 반영 (100곳)"
   },
   {
-   "hash": "0xdbfbbbbcc8b970588f3163ddc427362785a037a35882a7b3207056e70bee661f",
-   "block": 6,
-   "tx_index": 7,
-   "timestamp": 1790758022,
-   "gas_used": 2868100,
+   "hash": "0xa382cecf8a920ea3809caeb61f450e98066eab05109b46ba1eb168db599ffe97",
+   "block": 49004097,
+   "tx_index": 1,
+   "timestamp": 1790826522,
+   "gas_used": 3115900,
    "status": 1,
    "events": [
     "MerchantUpdated",
@@ -419,56 +419,56 @@ window.TESTNET_EVIDENCE = {
     "MerchantUpdated": 59
    },
    "privacy_check": true,
-   "explorer": null,
+   "explorer": "https://amoy.polygonscan.com/tx/0xa382cecf8a920ea3809caeb61f450e98066eab05109b46ba1eb168db599ffe97",
    "kind": "가맹점 화이트리스트 반영",
-   "label": "공공데이터 가맹점 화이트리스트 반영 (201–259)"
+   "label": "가맹점 화이트리스트 반영 (59곳)"
   },
   {
-   "hash": "0x514c1b860357a3cf8434b823734fdb0716f58c80f5e8ce1551d4def6d67f7121",
-   "block": 7,
-   "tx_index": 6,
-   "timestamp": 1790758029,
-   "gas_used": 195094,
+   "hash": "0x01234a15ed116afce9e6cb95c3521208da51b83a6a49bfc69f69daa9fa8487f8",
+   "block": 49004245,
+   "tx_index": 1,
+   "timestamp": 1790826670,
+   "gas_used": 221134,
    "status": 1,
    "events": [
-    "Granted",
-    "Transfer"
+    "Transfer",
+    "Granted"
    ],
    "counts": {
-    "Granted": 1,
-    "Transfer": 1
+    "Transfer": 1,
+    "Granted": 1
    },
    "privacy_check": true,
-   "explorer": null,
+   "explorer": "https://amoy.polygonscan.com/tx/0x01234a15ed116afce9e6cb95c3521208da51b83a6a49bfc69f69daa9fa8487f8",
    "kind": "지원금 지급",
-   "label": "집행기관이 목적성 지원금 지급"
+   "label": "지원금 지급"
   },
   {
-   "hash": "0x08038205a828df998aa2d9565af6bd39df76768ac8c7de38794f34a039a6c096",
-   "block": 8,
-   "tx_index": 5,
-   "timestamp": 1790758032,
-   "gas_used": 107568,
+   "hash": "0xc00e05cee72a84ef42ef5c2c2f75d621c8b7279f69d495ecf666acdb3228c13c",
+   "block": 49004251,
+   "tx_index": 0,
+   "timestamp": 1790826676,
+   "gas_used": 142848,
    "status": 1,
    "events": [
-    "Paid",
-    "Transfer"
+    "Transfer",
+    "Paid"
    ],
    "counts": {
-    "Paid": 1,
-    "Transfer": 1
+    "Transfer": 1,
+    "Paid": 1
    },
    "privacy_check": true,
-   "explorer": null,
+   "explorer": "https://amoy.polygonscan.com/tx/0xc00e05cee72a84ef42ef5c2c2f75d621c8b7279f69d495ecf666acdb3228c13c",
    "kind": "결제",
-   "label": "결제 8,000원 — 소문난부자돼지국밥"
+   "label": "결제 8,000원"
   },
   {
-   "hash": "0x893f6ad90c28d64c99de880ea326ec7292f55abf252ae27f42779fbdbfcb56c6",
-   "block": 9,
-   "tx_index": 4,
-   "timestamp": 1790758034,
-   "gas_used": 50398,
+   "hash": "0x0892d4b4ad28b821609464dc1bfbdf2e3b2e46d556376b3208e7898b5ea5e068",
+   "block": 49004256,
+   "tx_index": 0,
+   "timestamp": 1790826681,
+   "gas_used": 60478,
    "status": 1,
    "events": [
     "CredentialRevoked"
@@ -477,16 +477,16 @@ window.TESTNET_EVIDENCE = {
     "CredentialRevoked": 1
    },
    "privacy_check": true,
-   "explorer": null,
+   "explorer": "https://amoy.polygonscan.com/tx/0x0892d4b4ad28b821609464dc1bfbdf2e3b2e46d556376b3208e7898b5ea5e068",
    "kind": "증명 폐기",
-   "label": "서구청이 자격 증명을 폐기"
+   "label": "증명 폐기"
   },
   {
-   "hash": "0x9b78c2f6059860290833a9413e7feec3d46ff7facb658716fa65c8943f93c58f",
-   "block": 10,
-   "tx_index": 3,
-   "timestamp": 1790758040,
-   "gas_used": 4844757,
+   "hash": "0xbc8cfabcafa64e10637df1dba360d60ebe47fad43acbae057f29638475b76e3a",
+   "block": 49004510,
+   "tx_index": 0,
+   "timestamp": 1790826935,
+   "gas_used": 5264757,
    "status": 1,
    "events": [
     "MerchantUpdated",
@@ -594,16 +594,153 @@ window.TESTNET_EVIDENCE = {
     "MerchantUpdated": 100
    },
    "privacy_check": true,
-   "explorer": null,
+   "explorer": "https://amoy.polygonscan.com/tx/0xbc8cfabcafa64e10637df1dba360d60ebe47fad43acbae057f29638475b76e3a",
    "kind": "가맹점 화이트리스트 반영",
-   "label": "모의 가맹점 화이트리스트 등록 (1–100, 부정사용 탐지 시연용)"
+   "label": "가맹점 화이트리스트 반영 (100곳)"
   },
   {
-   "hash": "0x2f626f0d78dd1a90fdd31c49a92b3c74a79e4dbd9e78d9f0a8a647b563aec434",
-   "block": 11,
-   "tx_index": 2,
-   "timestamp": 1790758040,
-   "gas_used": 987662,
+   "hash": "0x46d72b880bdef1aff8b9073dd27e47a0bc7dff4d381525fe7b36c1b3ece35efb",
+   "block": 49006254,
+   "tx_index": 0,
+   "timestamp": 1790828679,
+   "gas_used": 190330,
+   "status": 1,
+   "events": [
+    "Transfer",
+    "Rebound"
+   ],
+   "counts": {
+    "Transfer": 1,
+    "Rebound": 1
+   },
+   "privacy_check": true,
+   "explorer": "https://amoy.polygonscan.com/tx/0x46d72b880bdef1aff8b9073dd27e47a0bc7dff4d381525fe7b36c1b3ece35efb",
+   "kind": "재발급 증명에 잔액 연결",
+   "label": "재발급 증명에 잔액 연결"
+  },
+  {
+   "hash": "0x7dea0d70a9b31dd534dd81fa5aeed19f5033c6cbfc1b9d4da3a7da215b0042dd",
+   "block": 49006260,
+   "tx_index": 0,
+   "timestamp": 1790828685,
+   "gas_used": 1284757,
+   "status": 1,
+   "events": [
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated",
+    "MerchantUpdated"
+   ],
+   "counts": {
+    "MerchantUpdated": 100
+   },
+   "privacy_check": true,
+   "explorer": "https://amoy.polygonscan.com/tx/0x7dea0d70a9b31dd534dd81fa5aeed19f5033c6cbfc1b9d4da3a7da215b0042dd",
+   "kind": "가맹점 화이트리스트 반영",
+   "label": "가맹점 화이트리스트 반영 (100곳)"
+  },
+  {
+   "hash": "0x6fc726fbbb362ac6a61dcd402f477bf83c9f9893f017ee376a4d8b327bdfe39a",
+   "block": 49006262,
+   "tx_index": 0,
+   "timestamp": 1790828687,
+   "gas_used": 1071662,
    "status": 1,
    "events": [
     "MerchantUpdated",
@@ -631,16 +768,16 @@ window.TESTNET_EVIDENCE = {
     "MerchantUpdated": 20
    },
    "privacy_check": true,
-   "explorer": null,
+   "explorer": "https://amoy.polygonscan.com/tx/0x6fc726fbbb362ac6a61dcd402f477bf83c9f9893f017ee376a4d8b327bdfe39a",
    "kind": "가맹점 화이트리스트 반영",
-   "label": "모의 가맹점 화이트리스트 등록 (101–120, 부정사용 탐지 시연용)"
+   "label": "가맹점 화이트리스트 반영 (20곳)"
   },
   {
-   "hash": "0x9cf73b816f2a38a7f19be9906cc432259c4f664847048361cfd9a255acb92886",
-   "block": 12,
-   "tx_index": 1,
-   "timestamp": 1790758043,
-   "gas_used": 27800,
+   "hash": "0x08e42ee665f196c98a314d2ee4fa86f821bcb32f96ab9366a72678648472573f",
+   "block": 49006385,
+   "tx_index": 2,
+   "timestamp": 1790828810,
+   "gas_used": 32000,
    "status": 1,
    "events": [
     "MerchantUpdated"
@@ -649,29 +786,29 @@ window.TESTNET_EVIDENCE = {
     "MerchantUpdated": 1
    },
    "privacy_check": true,
-   "explorer": null,
+   "explorer": "https://amoy.polygonscan.com/tx/0x08e42ee665f196c98a314d2ee4fa86f821bcb32f96ab9366a72678648472573f",
    "kind": "가맹점 이용 정지",
-   "label": "가맹점 이용 정지 — [모의] 편의점 C009"
+   "label": "가맹점 이용 정지"
   },
   {
-   "hash": "0x74bc2c7baa38726274fc2c641bbccfe02ed1458e40bac16d466bcc7ffc02db26",
-   "block": 15,
+   "hash": "0xe4178ec0bb00ae821eec6099f6252ae033cf24db3971cfb447e01872d4127a45",
+   "block": 49006486,
    "tx_index": 0,
-   "timestamp": 1790758045,
-   "gas_used": 48880,
+   "timestamp": 1790828911,
+   "gas_used": 190330,
    "status": 1,
    "events": [
-    "Expired",
-    "Transfer"
+    "Transfer",
+    "Rebound"
    ],
    "counts": {
-    "Expired": 1,
-    "Transfer": 1
+    "Transfer": 1,
+    "Rebound": 1
    },
    "privacy_check": true,
-   "explorer": null,
-   "kind": "사업 종료 소각",
-   "label": "사업 기간 종료 — 미사용 잔액 자동 소각 (반납)"
+   "explorer": "https://amoy.polygonscan.com/tx/0xe4178ec0bb00ae821eec6099f6252ae033cf24db3971cfb447e01872d4127a45",
+   "kind": "재발급 증명에 잔액 연결",
+   "label": "재발급 증명에 잔액 연결"
   }
  ]
 };

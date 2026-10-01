@@ -101,7 +101,7 @@
 
 ## 온체인 기록 증거
 
-`app/evidence.py` 가 두 컨트랙트의 이벤트를 블록 범위(2,000블록, 범위 거부 시 절반씩 축소)로 읽어 트랜잭션 단위로 묶고, 영수증(status · gasUsed)과 블록 시각을 붙여 표를 만듭니다. 행마다 ABI 기준으로 이벤트 인자가 주소·bytes·정수·불리언뿐인지 검사하며(`privacy_check`), 문자열은 발급기관 등록의 기관명만 허용합니다. `scripts/testnet_evidence.py` 가 이 표를 `docs/deck/testnet_evidence.js`(발표 덱 10번 슬라이드)와 `.md` 로 씁니다. 로컬 EVM 과 Polygon Amoy 에서 같은 구조를 내며, 저장소에 든 파일은 마지막 캡처의 로컬 EVM 기록(13건, 사업 종료 소각 포함)입니다.
+`app/evidence.py` 가 두 컨트랙트의 이벤트를 블록 범위(2,000블록, 범위 거부 시 절반씩 축소)로 읽어 트랜잭션 단위로 묶고, 영수증(status · gasUsed)과 블록 시각을 붙여 표를 만듭니다. 행마다 ABI 기준으로 이벤트 인자가 주소·bytes·정수·불리언뿐인지 검사하며(`privacy_check`), 문자열은 발급기관 등록의 기관명만 허용합니다. `scripts/testnet_evidence.py` 가 이 표를 `docs/deck/testnet_evidence.js`(발표 덱 10번 슬라이드)와 `.md` 로 씁니다. 로컬 EVM 과 Polygon Amoy 에서 같은 구조를 내며, 저장소에 든 파일은 2026-10-01 Polygon Amoy 실배포·시연 기록(15건 — 배포 2·발급기관 등록·화이트리스트 3·지급·결제·폐기·모의 가맹점 등록 3·정지·재바인딩 2; 사업 종료 소각은 체인 시각을 옮겨야 해서 로컬 EVM 전용)입니다.
 
 ## AI의 역할
 

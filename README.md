@@ -59,7 +59,7 @@ py -3 -m venv .venv
 
 | 구성 | 상태 | 설명 |
 |---|---|---|
-| 스마트컨트랙트 2종 | **실제** | `CredentialRegistry`(발급기관 신뢰 목록·폐기 비트맵), `PurposeVoucher`(목적성 토큰). 로컬 EVM에서 실제 트랜잭션으로 실행됩니다. Polygon Amoy 배포 스크립트와 기록 표 스크립트가 있으나, 테스트넷 실배포는 아직 하지 않았습니다. |
+| 스마트컨트랙트 2종 | **실제 · Polygon Amoy 테스트넷 실배포** | `CredentialRegistry`(발급기관 신뢰 목록·폐기 비트맵), `PurposeVoucher`(목적성 토큰). 로컬 EVM에서 실제 트랜잭션으로 실행되며, 2026-10-01 Polygon Amoy 테스트넷(chain id 80002)에 배포해 시연 한 바퀴를 기록했습니다 — `CredentialRegistry` [`0xC2a1…6344`](https://amoy.polygonscan.com/address/0xC2a1c1Cb0875Bd75F7A9118CDe7e63B393A66344), `PurposeVoucher` [`0x9dc9…D1d2`](https://amoy.polygonscan.com/address/0x9dc9568c72F8295cD8D09710FF4d7470ad4aD1d2), 트랜잭션 15건·총 가스 24.9M ([docs/deck/testnet_evidence.md](docs/deck/testnet_evidence.md)). |
 | SD-JWT 선택적 공개 | **실제** | IETF SD-JWT 형식을 직접 구현했습니다. ES256 서명, disclosure 해시, 가짜 해시, 보유자 키 바인딩(KB-JWT), 재사용 방지 nonce. 표준 공저자의 구현체(`sd-jwt` 0.10.4)와 **양방향 교차 검증**을 통과합니다. |
 | 가맹점 화이트리스트 | **실데이터** | 공공데이터포털 「대구광역시_아동급식카드가맹점정보」 4,659곳. 대표자명·전화번호·사업자번호는 받자마자 버립니다. |
 | 가스비 대납 결제 | **실제** | 수급자는 EIP-712 결제 의사에 서명만 하고, 집행기관이 제출합니다. 시민은 코인도 가스비도 모릅니다. |
@@ -117,7 +117,7 @@ py -3 -m venv .venv
 .venv/bin/python scripts/testnet_evidence.py --to-block N    # 나중에 만들 때는 시연이 끝난 블록까지만
 ```
 
-`docs/deck/index.html` 10번 슬라이드가 실제 트랜잭션 해시·블록·가스·Polygonscan 링크로 바뀝니다. 배포 전에는 `--from-results docs/screens/results.json`(마지막 캡처의 로컬 EVM 기록) 또는 `--local` 로 미리 볼 수 있으며, 슬라이드에 "로컬 EVM 기록"으로 표시됩니다. 저장소의 파일은 그 로컬 기록입니다.
+`docs/deck/index.html` 10번 슬라이드가 실제 트랜잭션 해시·블록·가스·Polygonscan 링크로 바뀝니다. 배포 전에는 `--from-results docs/screens/results.json`(마지막 캡처의 로컬 EVM 기록) 또는 `--local` 로 미리 볼 수 있으며, 슬라이드에 "로컬 EVM 기록"으로 표시됩니다. 저장소의 파일은 2026-10-01 Polygon Amoy 실배포·시연 기록(트랜잭션 15건)이고, `docs/screens/` 도 같은 테스트넷 시연에서 캡처했습니다(8단계 소각 화면 두 장만 로컬 EVM).
 
 **화면 캡처** — 서버를 켠 채로 `TZ=Asia/Seoul CHROME=<크롬 경로> .venv/bin/python scripts/capture_demo.py` 를 실행하면 8단계를 자동 진행하며 `docs/screens/` 에 캡처하고, 마지막에 녹화 모드 화면도 한 장 남깁니다. 화면의 시계·결제 시각이 한국 시간으로 찍히도록 서버도 같은 `TZ` 로 켭니다. Chrome/Chromium 이 필요하고(`CHROME` 이 없으면 흔한 설치 경로를 찾음, 리눅스 root 세션에서는 `--no-sandbox` 를 알아서 붙임), 캡처와 제안요약서 PDF 빌드(`scripts/build_proposal.py`)는 `requirements-dev.txt` 의 `websockets`·`pypdf` 가 필요합니다.
 

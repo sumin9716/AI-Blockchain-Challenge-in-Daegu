@@ -362,7 +362,8 @@ function renderWallet() {
 
   parts.push(c && S.match ? matchSummary() : matchPanel());
   if (c) parts.push(credentialCard(c));
-  if (st.operator.enrollments > 0 || st.wallet.receipts.length) parts.push(payPanel());
+  // 지급 이력은 서버 메모리에만 있어 테스트넷에서 서버를 다시 켜면 0이 된다 — 체인에 잔액이 남아 있으면 결제 패널을 보여 준다
+  if (st.operator.enrollments > 0 || st.wallet.receipts.length || Number(st.wallet.ledger_balance || st.wallet.balance || 0) > 0) parts.push(payPanel());
 
   fill(wrap, ...parts);
 }
