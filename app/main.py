@@ -1,6 +1,6 @@
 """대구 증명지갑 — 시연 서버.
 
-  .venv/bin/python -m app            → http://127.0.0.1:8700
+  .venv/bin/python -m app            → http://127.0.0.1:8700   (기존 통합 시연 화면은 /demo)
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from typing import List
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -74,8 +74,34 @@ class PayBody(BaseModel):
 
 
 @app.get("/")
-def index():
+def entrance(request: Request):
+    # 녹화 모드 쿼리(?present=…)는 기존 통합 화면으로 보낸다 — 발표 대본·덱에 적힌 옛 주소(/?present=1)가 계속 맞게.
+    # 입구 화면(app/web/index.html)이 생기기 전까지는 쿼리가 없어도 /demo 로 보낸다(구현 순서 단계 0).
+    if "present" in request.query_params or not (WEB / "index.html").is_file():
+        query = request.url.query
+        return RedirectResponse("/demo" + ("?" + query if query else ""), status_code=307)
     return FileResponse(WEB / "index.html")
+
+
+@app.get("/demo")
+def demo():
+    """기존 통합 시연 화면(8단계 · 녹화 모드). 화면·동작은 그대로이고 파일만 app/web/demo/ 로 옮겼다."""
+    return FileResponse(WEB / "demo" / "index.html")
+
+
+@app.get("/app")
+def citizen_app():
+    return FileResponse(WEB / "app" / "index.html")
+
+
+@app.get("/admin")
+def admin_console():
+    return FileResponse(WEB / "admin" / "index.html")
+
+
+@app.get("/pos")
+def pos_terminal():
+    return FileResponse(WEB / "pos" / "index.html")
 
 
 @app.get("/api/state")

@@ -1,5 +1,5 @@
-"""시연 8단계를 헤드리스 크롬으로 자동 진행하며 화면을 캡처하고, 단계별 결과를 JSON으로 남긴다.
-마지막에 녹화 모드(?present=1)로 다시 열어 자막·다음 버튼이 보이는 화면도 한 장 남긴다.
+"""기존 통합 시연 화면(/demo)의 8단계를 헤드리스 크롬으로 자동 진행하며 화면을 캡처하고, 단계별 결과를 JSON으로 남긴다.
+마지막에 녹화 모드(/demo?present=1)로 다시 열어 자막·다음 버튼이 보이는 화면도 한 장 남긴다.
 
 제안요약서 스크린샷과 시연 영상 준비용이다. 서버가 켜져 있어야 한다(.venv/bin/python -m app).
   TZ=Asia/Seoul .venv/bin/python scripts/capture_demo.py [출력폴더]      기본: docs/screens
@@ -132,7 +132,7 @@ def main() -> None:
         p.send("Page.enable")
         p.send("Runtime.enable")
         p.send("Emulation.setDeviceMetricsOverride", {"width": 1440, "height": 900, "deviceScaleFactor": 2, "mobile": False})
-        p.send("Page.navigate", {"url": BASE + "/"})
+        p.send("Page.navigate", {"url": BASE + "/demo"})
         p.js("""(async () => { for (let i = 0; i < 300; i++) { if (typeof S !== 'undefined' && S.state) break; await new Promise(r => setTimeout(r, 100)); }
                  await document.fonts.ready; await new Promise(r => setTimeout(r, 600)); return true; })()""", timeout=60)
         p.shot(out / "00_start.png")
@@ -172,9 +172,9 @@ def main() -> None:
             results["steps"].append({"key": "8_end", "button": None, "skipped": True,
                                      "reason": f"{chain['network']}: 테스트넷에서는 체인 시각 이동 불가 — 종료일 이후 burnExpired"})
 
-        # 두 번째 패스 — 녹화 모드(?present=1): 자막·다음 버튼·스포트라이트가 보이는 첫 화면
+        # 두 번째 패스 — 녹화 모드(/demo?present=1): 자막·다음 버튼·스포트라이트가 보이는 첫 화면
         httpx.post(f"{BASE}/api/demo/reset", timeout=60).raise_for_status()
-        p.send("Page.navigate", {"url": BASE + "/?present=1"})
+        p.send("Page.navigate", {"url": BASE + "/demo?present=1"})
         p.js("""(async () => { for (let i = 0; i < 300; i++) { if (typeof S !== 'undefined' && S.state && S.present) break; await new Promise(r => setTimeout(r, 100)); }
                  await document.fonts.ready; await new Promise(r => setTimeout(r, 400)); return true; })()""", timeout=60)
         t0 = time.time()
