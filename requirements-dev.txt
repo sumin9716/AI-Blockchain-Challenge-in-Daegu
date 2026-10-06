@@ -5,3 +5,6 @@ sd-jwt==0.10.4
 # 화면 캡처(scripts/capture_demo.py, 헤드리스 크롬 CDP)와 제안요약서 PDF 빌드(scripts/build_proposal.py)
 websockets>=13,<16
 pypdf>=6,<7
+# 브라우저 E2E(tests/e2e — 지갑 코어·세 화면). 브라우저는 따로 설치한다: python -m playwright install chromium
+# 브라우저나 이 모듈이 없으면 tests/e2e 는 건너뛴다. Python 3.9 에는 이 판의 설치 파일이 없어 3.10 이상에서만 설치한다.
+playwright==1.63.0 ; python_version >= "3.10"

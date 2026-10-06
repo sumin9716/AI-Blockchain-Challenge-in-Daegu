@@ -15,19 +15,19 @@ from pydantic import BaseModel, Field
 
 from .. import matching
 from ..adapters import describe_adapters
+from ..services import oversight
 from ..world import CLAIM_LABELS, DemoError
 from .deps import get_world
-from .stubs import DEMO_STAFF, service
 
 router = APIRouter()
+DEMO_STAFF = "통합 시연 화면 · 인증 없음"   # 관리 조치 기록의 담당자 칸(4.4 AuditAction)
 
 
 def _record(world, name: str, target=None, note=None, tx: Optional[dict] = None) -> None:
     """`demo.<경로 이름>` 조치 기록. 실패한 조치(예외)는 상태를 바꾸지 않았으므로 남기지 않는다."""
     with world.lock:
-        service("oversight", "record_action")(world, "demo", DEMO_STAFF, f"demo.{name}",
-                                              None if target is None else str(target), note,
-                                              (tx or {}).get("hash") if isinstance(tx, dict) else tx)
+        oversight.record_action(world, "demo", DEMO_STAFF, f"demo.{name}", None if target is None else str(target), note,
+                                (tx or {}).get("hash") if isinstance(tx, dict) else tx)
 
 
 class EnrollBody(BaseModel):

@@ -19,9 +19,8 @@ from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from pydantic import BaseModel, Field
 
-from ..services import sessions
+from ..services import enrollment, issuance, oversight, payments, sessions
 from . import deps
-from .stubs import call, service
 
 router = APIRouter(prefix="/api/admin")
 
@@ -92,11 +91,8 @@ def me(request: Request):
     world = deps.get_world(request)
     sess = deps.admin(request)
     out = sessions.admin_view(world, sess)
-    todo = service("oversight", "todo")(world, sess["role"])
-    if isinstance(todo, dict):
-        todo = todo.get("todo", todo.get("items", []))
     out.update({"program": {"name": world.settings.program_name, "ended": world.now() > world.valid_until},
-                "world_id": world.store.world_id, "todo": todo})
+                "world_id": world.store.world_id, "todo": oversight.todo(world, sess["role"])})
     return out
 
 
@@ -145,56 +141,55 @@ def _identity(check: Optional[IdentityCheck]) -> Optional[dict]:
 
 @router.get("/issuer/requests", dependencies=ISSUER)
 def issuer_requests(request: Request, status: Optional[str] = Query(None, max_length=20)):
-    return service("issuance", "list_requests")(deps.get_world(request), status)
+    return issuance.list_requests(deps.get_world(request), status)
 
 
 @router.get("/issuer/requests/{request_id}", dependencies=ISSUER)
 def issuer_request_detail(request: Request, request_id: str = Path(max_length=40)):
-    return service("issuance", "request_detail")(deps.get_world(request), request_id)
+    return issuance.request_detail(deps.get_world(request), request_id)
 
 
 @router.post("/issuer/requests/{request_id}/approve", dependencies=ISSUER)
 def issuer_approve(request: Request, body: ApproveBody, request_id: str = Path(max_length=40)):
-    return service("issuance", "approve")(deps.get_world(request), request_id, _staff(request),
-                                          identity_check=_identity(body.identity_check), override_note=body.override_note)
+    return issuance.approve(deps.get_world(request), request_id, _staff(request),
+                            identity_check=_identity(body.identity_check), override_note=body.override_note)
 
 
 @router.post("/issuer/requests/{request_id}/stop-previous", dependencies=ISSUER)
 def issuer_stop_previous(request: Request, body: StopPreviousBody, request_id: str = Path(max_length=40)):
-    fn = service("issuance", "stop_previous")
-    return call(fn, deps.get_world(request), request_id, _staff(request), _identity(body.identity_check),
-                public_reason=body.public_reason)
+    return issuance.stop_previous(deps.get_world(request), request_id, _staff(request), _identity(body.identity_check),
+                                  public_reason=body.public_reason)
 
 
 @router.post("/issuer/requests/{request_id}/reject", dependencies=ISSUER)
 def issuer_reject(request: Request, body: RejectBody, request_id: str = Path(max_length=40)):
-    return service("issuance", "reject")(deps.get_world(request), request_id, _staff(request), body.public_reason, body.internal_note)
+    return issuance.reject(deps.get_world(request), request_id, _staff(request), body.public_reason, body.internal_note)
 
 
 @router.get("/issuer/ledger", dependencies=ISSUER)
 def issuer_ledger(request: Request, status: Optional[str] = Query(None, max_length=20), q: str = Query("", max_length=40)):
-    return service("issuance", "ledger")(deps.get_world(request), status, q)
+    return issuance.ledger(deps.get_world(request), status, q)
 
 
 @router.post("/issuer/ledger/{idx}/revoke", dependencies=ISSUER)
 def issuer_revoke(request: Request, body: RevokeBody, idx: int = Path(ge=0, lt=2**256)):
-    return service("issuance", "revoke")(deps.get_world(request), idx, _staff(request), body.category, body.public_reason,
-                                         body.internal_note, body.unlisted)
+    return issuance.revoke(deps.get_world(request), idx, _staff(request), body.category, body.public_reason,
+                           body.internal_note, body.unlisted)
 
 
 @router.get("/issuer/keys", dependencies=ISSUER)
 def issuer_keys(request: Request):
-    return service("issuance", "keys")(deps.get_world(request))
+    return issuance.keys(deps.get_world(request))
 
 
 @router.post("/issuer/keys/rotate", dependencies=ISSUER)
 def issuer_rotate(request: Request, body: RotateBody):
-    return service("issuance", "rotate")(deps.get_world(request), _staff(request), body.compromised, body.note)
+    return issuance.rotate(deps.get_world(request), _staff(request), body.compromised, body.note)
 
 
 @router.post("/issuer/keys/{thumbprint}/retire", dependencies=ISSUER)
 def issuer_retire(request: Request, body: NoteBody, thumbprint: str = _thumbprint()):
-    return service("issuance", "retire")(deps.get_world(request), _staff(request), thumbprint, body.note)
+    return issuance.retire(deps.get_world(request), _staff(request), thumbprint, body.note)
 
 
 # iM뱅크 (operator) ---------------------------------------------------
@@ -218,102 +213,108 @@ class SettleBody(BaseModel):
 
 @router.get("/operator/applications", dependencies=OPERATOR)
 def operator_applications(request: Request, result: Optional[str] = Query(None, max_length=20)):
-    return service("enrollment", "applications")(deps.get_world(request), result)
+    return enrollment.applications(deps.get_world(request), result)
 
 
 @router.get("/operator/grants", dependencies=OPERATOR)
 def operator_grants(request: Request):
-    return service("enrollment", "grants")(deps.get_world(request))
+    return enrollment.grants(deps.get_world(request))
 
 
 @router.get("/operator/merchants", dependencies=OPERATOR)
 def operator_merchants(request: Request, q: str = Query("", max_length=50), status: Optional[str] = Query(None, max_length=20),
                        limit: int = Query(50, ge=1, le=500)):
-    return service("oversight", "merchants")(deps.get_world(request), q, status, limit)
+    return oversight.merchants(deps.get_world(request), q, status, limit)
 
 
 @router.post("/operator/fraud/scan", dependencies=OPERATOR)
 def operator_scan(request: Request):
-    return service("oversight", "scan")(deps.get_world(request), _staff(request))
+    return oversight.scan(deps.get_world(request), _staff(request))
 
 
 @router.get("/operator/fraud/queue", dependencies=OPERATOR)
 def operator_queue(request: Request):
-    return service("oversight", "queue")(deps.get_world(request))
+    return oversight.queue(deps.get_world(request))
 
 
 @router.get("/operator/merchants/{shop_id}/payments", dependencies=OPERATOR)
 def operator_merchant_payments(request: Request, shop_id: str = _shop_id(), days: int = Query(30, ge=1, le=90)):
     # 이 조회를 (관리자 세션, 가맹점)마다 기록한다 — 정지의 전제(결정 기록 D19). viewer 는 이 로그인의 세션 토큰
-    return service("oversight", "merchant_payments")(deps.get_world(request), shop_id, days, deps.admin(request)["token"])
+    return oversight.merchant_payments(deps.get_world(request), shop_id, days, deps.admin(request)["token"])
 
 
 @router.post("/operator/merchants/{shop_id}/suspend", dependencies=OPERATOR)
 def operator_suspend(request: Request, body: SuspendBody, shop_id: str = _shop_id()):
-    return service("oversight", "suspend")(deps.get_world(request), shop_id, _staff(request), deps.admin(request)["token"],
-                                           body.model_dump())
+    return oversight.suspend(deps.get_world(request), shop_id, _staff(request), deps.admin(request)["token"],
+                             body.model_dump())
 
 
 @router.post("/operator/merchants/{shop_id}/appeal-received", dependencies=OPERATOR)
 def operator_appeal_received(request: Request, body: NoteBody, shop_id: str = _shop_id()):
-    return service("oversight", "appeal_received")(deps.get_world(request), shop_id, _staff(request), body.model_dump())
+    return oversight.appeal_received(deps.get_world(request), shop_id, _staff(request), body.model_dump())
 
 
 @router.post("/operator/merchants/{shop_id}/uphold", dependencies=OPERATOR)
 def operator_uphold(request: Request, body: NoteBody, shop_id: str = _shop_id()):
-    return service("oversight", "uphold")(deps.get_world(request), shop_id, _staff(request), body.model_dump())
+    return oversight.uphold(deps.get_world(request), shop_id, _staff(request), body.model_dump())
 
 
 @router.post("/operator/merchants/{shop_id}/restore", dependencies=OPERATOR)
 def operator_restore(request: Request, body: NoteBody, shop_id: str = _shop_id()):
-    return service("oversight", "restore")(deps.get_world(request), shop_id, _staff(request), body.model_dump())
+    return oversight.restore(deps.get_world(request), shop_id, _staff(request), body.model_dump())
 
 
 @router.post("/operator/merchants/{shop_id}/dismiss", dependencies=OPERATOR)
 def operator_dismiss(request: Request, body: NoteBody, shop_id: str = _shop_id()):
-    return service("oversight", "dismiss")(deps.get_world(request), shop_id, _staff(request), body.model_dump())
+    return oversight.dismiss(deps.get_world(request), shop_id, _staff(request), body.model_dump())
+
+
+@router.get("/operator/merchants/{shop_id}/decisions", dependencies=OPERATOR)
+def operator_merchant_decisions(request: Request, shop_id: str = _shop_id()):
+    # 검토 상세의 "결정 이력" 탭 — 해제해도 정지 근거(이유·확인 항목·열람 시각)가 지워지지 않는다(A7)
+    return oversight.decisions(deps.get_world(request), shop_id)
 
 
 @router.get("/operator/settlements", dependencies=OPERATOR)
 def operator_settlements(request: Request):
-    return service("payments", "settlements_view")(deps.get_world(request))
+    return payments.settlements_view(deps.get_world(request))
 
 
 @router.post("/operator/settlements", dependencies=OPERATOR)
 def operator_settle(request: Request, body: SettleBody):
-    return service("payments", "settle_batch")(deps.get_world(request), [i.model_dump() for i in body.items], _staff(request))
+    return payments.settle_batch(deps.get_world(request), [i.model_dump() for i in body.items], _staff(request))
 
 
 @router.get("/operator/program", dependencies=OPERATOR)
 def operator_program(request: Request):
-    return service("oversight", "program")(deps.get_world(request))
+    return oversight.program(deps.get_world(request))
 
 
 @router.post("/operator/program/advance-to-end", dependencies=OPERATOR)
 def operator_advance(request: Request):
-    return service("oversight", "advance")(deps.get_world(request), _staff(request))
+    return oversight.advance(deps.get_world(request), _staff(request))
 
 
 @router.post("/operator/program/burn", dependencies=OPERATOR)
 def operator_burn(request: Request):
-    return service("oversight", "burn")(deps.get_world(request), _staff(request))
+    return oversight.burn(deps.get_world(request), _staff(request))
 
 
 # 대구시 (city) --------------------------------------------------------
 
 @router.get("/city/issuers", dependencies=CITY)
 def city_issuers(request: Request):
-    return service("oversight", "issuers")(deps.get_world(request))
+    return oversight.issuers(deps.get_world(request))
 
 
 @router.post("/city/issuers/{kid}/suspend", dependencies=CITY)
 def city_issuer_suspend(request: Request, body: NoteBody, kid: str = _kid()):
-    return service("oversight", "set_issuer_active")(deps.get_world(request), kid, False, _staff(request), body.note)
+    return oversight.set_issuer_active(deps.get_world(request), kid, False, _staff(request), body.note)
 
 
 @router.post("/city/issuers/{kid}/resume", dependencies=CITY)
 def city_issuer_resume(request: Request, body: NoteBody, kid: str = _kid()):
-    return service("oversight", "set_issuer_active")(deps.get_world(request), kid, True, _staff(request), body.note)
+    return oversight.set_issuer_active(deps.get_world(request), kid, True, _staff(request), body.note)
 
 
 # 공용 — 예산 (operator · city · auditor) ------------------------------------
@@ -321,14 +322,14 @@ def city_issuer_resume(request: Request, body: NoteBody, kid: str = _kid()):
 
 @router.get("/budget", dependencies=BUDGET)
 def budget(request: Request):
-    return service("oversight", "budget")(deps.get_world(request))
+    return oversight.budget(deps.get_world(request))
 
 
 # 감사 (auditor) — 읽기 전용 ----------------------------------------------
 
 @router.get("/audit/exceptions", dependencies=AUDITOR)
 def audit_exceptions(request: Request):
-    return service("oversight", "audit_exceptions")(deps.get_world(request))
+    return oversight.audit_exceptions(deps.get_world(request))
 
 
 @router.get("/audit/grants", dependencies=AUDITOR)
@@ -337,12 +338,12 @@ def audit_grants(request: Request, kind: Optional[Literal["Granted", "Rebound"]]
                  to_block: Optional[int] = _block()):
     filters = {"kind": kind, "address": deps.checksum_address(address, "address") if address else None,
                "from_block": from_block, "to_block": to_block}
-    return service("oversight", "audit_grants")(deps.get_world(request), filters)
+    return oversight.audit_grants(deps.get_world(request), filters)
 
 
 @router.get("/audit/grants/{tx}", dependencies=AUDITOR)
 def audit_grant_detail(request: Request, tx: str = Path(pattern=r"^0x[0-9a-fA-F]{64}$")):
-    return service("oversight", "audit_grant_detail")(deps.get_world(request), tx)
+    return oversight.audit_grant_detail(deps.get_world(request), tx)
 
 
 @router.get("/audit/events", dependencies=AUDITOR)
@@ -350,10 +351,10 @@ def audit_events(request: Request, event: Optional[str] = Query(None, max_length
                  from_block: Optional[int] = _block(), to_block: Optional[int] = _block()):
     filters = {"event": event, "address": deps.checksum_address(address, "address") if address else None,
                "from_block": from_block, "to_block": to_block}
-    return service("oversight", "audit_events")(deps.get_world(request), filters)
+    return oversight.audit_events(deps.get_world(request), filters)
 
 
 @router.get("/audit/actions", dependencies=AUDITOR)
 def audit_actions(request: Request, role: Optional[Literal["issuer", "operator", "city", "demo"]] = None,
                   action: Optional[str] = Query(None, max_length=60)):
-    return service("oversight", "audit_actions")(deps.get_world(request), {"role": role, "action": action})
+    return oversight.audit_actions(deps.get_world(request), {"role": role, "action": action})

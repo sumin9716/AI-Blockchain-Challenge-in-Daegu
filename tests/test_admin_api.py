@@ -185,6 +185,9 @@ def test_fraud_review_cases_and_appeals_are_recorded(fresh):
     assert [d["action"] for d in decisions] == ["suspend", "appeal_received", "restore"]
     assert decisions[0]["checked"] == ["payments", "limit_share"] and decisions[0]["reasons"]   # 해제해도 정지 근거가 남는다
     assert decisions[0]["viewed_payments_at"] and decisions[0]["public_reason"] == "결제 기록 확인 중"
+    history = op.get(f"/operator/merchants/{sid}/decisions").json()   # 검토 상세의 "결정 이력" 탭
+    assert history["case"] == {"case_no": case_no, "status": "restored"} and history["items"] == decisions
+    assert op.get("/operator/merchants/없는-가게/decisions").json()["error"]["code"] == "NO_MERCHANT"
     merchants = op.get("/operator/merchants", q=sid).json()["items"]
     assert merchants[0]["case"] == {"case_no": case_no, "status": "restored"} and merchants[0]["source"] == "모의"
 

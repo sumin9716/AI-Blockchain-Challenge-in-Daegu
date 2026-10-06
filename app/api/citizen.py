@@ -16,9 +16,8 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from pydantic import BaseModel, Field
 
 from .. import matching
-from ..services import sessions
+from ..services import enrollment, issuance, payments, residents, sessions
 from . import deps
-from .stubs import service
 
 router = APIRouter(prefix="/api/citizen")
 OFFICE = [Depends(deps.citizen_session)]
@@ -29,7 +28,7 @@ OFFICE = [Depends(deps.citizen_session)]
 
 @router.get("/program")
 def program(request: Request):
-    return service("enrollment", "program_view")(deps.get_world(request))
+    return enrollment.program_view(deps.get_world(request))
 
 
 @router.post("/match")
@@ -37,31 +36,25 @@ def match(body: matching.Situation):
     return matching.match(body)
 
 
-RESIDENTS_NOTICE = "시연용 모의 본인확인입니다. 실제 서비스에서는 휴대폰 본인확인이나 모바일 신분증으로 확인합니다."
-
-
 @router.get("/residents")
-def residents():
-    out = service("residents", "list_demo")()
-    if isinstance(out, list):   # 주민 목록만 돌려주는 구현이면 5.3 의 모양으로 감싼다
-        out = {"demo": True, "notice": RESIDENTS_NOTICE, "items": out}
-    return out
+def demo_residents():
+    return residents.list_demo()
 
 
 @router.get("/merchants")
 def merchants(request: Request, q: str = Query("", max_length=50), type: Optional[str] = Query(None, max_length=30),
               limit: int = Query(20, ge=1, le=100)):
-    return service("payments", "search_merchants")(deps.get_world(request), q, type, limit)
+    return payments.search_merchants(deps.get_world(request), q, type, limit, scope="citizen")
 
 
 @router.get("/credential-status")
 def credential_status(request: Request, kid: str = Query(..., min_length=1, max_length=120), idx: int = Query(..., ge=0, lt=2**256)):
-    return service("issuance", "credential_status")(deps.get_world(request), kid, idx)
+    return issuance.credential_status(deps.get_world(request), kid, idx)
 
 
 @router.get("/wallet/{address}")
 def wallet(request: Request, address: str):
-    return service("enrollment", "wallet_view")(deps.get_world(request), deps.checksum_address(address))
+    return enrollment.wallet_view(deps.get_world(request), deps.checksum_address(address))
 
 
 # 구청 창구 — 모의 본인확인 세션 --------------------------------------------
@@ -74,7 +67,7 @@ class OfficeSessionBody(BaseModel):
 @router.post("/office/session")
 def office_login(request: Request, response: Response, body: OfficeSessionBody):
     world = deps.get_world(request)
-    resident = service("residents", "get")(body.resident_id)
+    resident = residents.get(body.resident_id)   # 없으면 404 UNKNOWN_RESIDENT
     out = sessions.create_citizen(world, body.resident_id, resident=resident)
     old = request.cookies.get(deps.COOKIES["citizen"][0])
     if old:
@@ -92,7 +85,7 @@ def office_logout(request: Request, response: Response):
 
 @router.get("/office/me", dependencies=OFFICE)
 def office_me(request: Request):
-    return service("issuance", "office_me")(deps.get_world(request), deps.citizen(request)["resident_id"])
+    return issuance.office_me(deps.get_world(request), deps.citizen(request)["resident_id"])
 
 
 class OfficeChallengeBody(BaseModel):
@@ -102,8 +95,10 @@ class OfficeChallengeBody(BaseModel):
 
 @router.post("/office/challenge", dependencies=OFFICE)
 def office_challenge(request: Request, body: OfficeChallengeBody):
-    return service("issuance", "office_challenge")(deps.get_world(request), deps.citizen(request)["resident_id"],
-                                                  body.purpose, body.request_id)
+    sess = deps.citizen(request)
+    # 대기 번호 5개 한도는 이 창구 세션 단위로 센다 — 같은 데모 주민을 고른 다른 세션이 한도를 채워 막지 못하게(4.5)
+    return issuance.office_challenge(deps.get_world(request), sess["resident_id"], body.purpose, body.request_id,
+                                     session=sess["token"])
 
 
 class CredentialRequestBody(BaseModel):
@@ -116,12 +111,12 @@ class CredentialRequestBody(BaseModel):
 
 @router.post("/office/credential-requests", status_code=201, dependencies=OFFICE)
 def credential_request(request: Request, body: CredentialRequestBody):
-    return service("issuance", "create_request")(deps.get_world(request), deps.citizen(request)["resident_id"], body.model_dump())
+    return issuance.create_request(deps.get_world(request), deps.citizen(request)["resident_id"], body.model_dump())
 
 
 @router.get("/office/credential-requests/{request_id}", dependencies=OFFICE)
 def credential_request_status(request: Request, request_id: str = Path(max_length=40)):
-    return service("issuance", "request_status")(deps.get_world(request), deps.citizen(request)["resident_id"], request_id)
+    return issuance.request_status(deps.get_world(request), deps.citizen(request)["resident_id"], request_id)
 
 
 class PickupBody(BaseModel):
@@ -130,7 +125,7 @@ class PickupBody(BaseModel):
 
 @router.post("/office/credential-requests/{request_id}/pickup", dependencies=OFFICE)
 def pickup(request: Request, body: PickupBody, request_id: str = Path(max_length=40)):
-    return service("issuance", "pickup")(deps.get_world(request), deps.citizen(request)["resident_id"], request_id, body.proof_jwt)
+    return issuance.pickup(deps.get_world(request), deps.citizen(request)["resident_id"], request_id, body.proof_jwt)
 
 
 class AckBody(BaseModel):
@@ -139,7 +134,7 @@ class AckBody(BaseModel):
 
 @router.post("/office/credential-requests/{request_id}/ack", dependencies=OFFICE)
 def ack(request: Request, body: AckBody, request_id: str = Path(max_length=40)):
-    return service("issuance", "ack")(deps.get_world(request), deps.citizen(request)["resident_id"], request_id, body.ack_token)
+    return issuance.ack(deps.get_world(request), deps.citizen(request)["resident_id"], request_id, body.ack_token)
 
 
 # iM뱅크 창구 — 지원 신청(세션 없음) ------------------------------------------
@@ -153,7 +148,7 @@ class ChallengeBody(BaseModel):
 @router.post("/applications/challenge")
 def application_challenge(request: Request, body: ChallengeBody):
     address = deps.checksum_address(body.wallet_address, "wallet_address")
-    return service("enrollment", "new_challenge")(deps.get_world(request), body.program_id, address, deps.client_key(request))
+    return enrollment.new_challenge(deps.get_world(request), body.program_id, address, deps.client_key(request))
 
 
 class ApplicationBody(BaseModel):
@@ -166,11 +161,10 @@ class ApplicationBody(BaseModel):
 @router.post("/applications")
 def application(request: Request, body: ApplicationBody):
     # 주소·번호·서명의 일치 판단(ADDRESS_MISMATCH · BAD_ADDRESS_PROOF)과 요청 번호 소비 규칙은 서비스의 몫이다(5.3) — 여기서는 모양만 본다
-    return service("enrollment", "apply")(deps.get_world(request), body.model_dump())
+    return enrollment.apply(deps.get_world(request), body.model_dump())
 
 
 # 결제(세션 없음) ---------------------------------------------------------
-
 
 
 def _code():
@@ -180,8 +174,7 @@ def _code():
 
 @router.get("/pay/{code}")
 def pay_lookup(request: Request, code: str = _code(), address: str = Query(..., max_length=42)):
-    return service("payments", "lookup")(deps.get_world(request), code, deps.checksum_address(address, "address"),
-                                         deps.client_key(request))
+    return payments.lookup(deps.get_world(request), code, deps.checksum_address(address, "address"), deps.client_key(request))
 
 
 class ApproveBody(BaseModel):
@@ -192,8 +185,8 @@ class ApproveBody(BaseModel):
 
 @router.post("/pay/{code}/approve")
 def pay_approve(request: Request, body: ApproveBody, code: str = _code()):
-    return service("payments", "approve")(deps.get_world(request), code, deps.checksum_address(body.address, "address"),
-                                          body.nonce, body.signature)
+    return payments.approve(deps.get_world(request), code, deps.checksum_address(body.address, "address"), body.nonce,
+                            body.signature)
 
 
 class DeclineBody(BaseModel):
@@ -203,5 +196,4 @@ class DeclineBody(BaseModel):
 
 @router.post("/pay/{code}/decline")
 def pay_decline(request: Request, body: DeclineBody, code: str = _code()):
-    return service("payments", "decline")(deps.get_world(request), code, deps.checksum_address(body.address, "address"),
-                                          body.signature)
+    return payments.decline(deps.get_world(request), code, deps.checksum_address(body.address, "address"), body.signature)

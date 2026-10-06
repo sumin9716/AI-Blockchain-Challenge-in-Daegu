@@ -11,9 +11,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from pydantic import BaseModel, Field
 
-from ..services import codes, sessions
+from ..services import codes, payments, sessions
 from . import deps
-from .stubs import call, service
 
 router = APIRouter(prefix="/api/pos")
 POS = [Depends(deps.pos_session)]
@@ -22,7 +21,7 @@ POS = [Depends(deps.pos_session)]
 @router.get("/shops")
 def shops(request: Request, q: str = Query("", max_length=50), limit: int = Query(20, ge=1, le=100)):
     # 시민 '쓸 수 있는 곳'과 같은 검색 함수 — 단말은 허용 목록 전체(모의·실데이터 포함)와 출처를 본다
-    return call(service("payments", "search_merchants"), deps.get_world(request), q, None, limit, scope="pos")
+    return payments.search_merchants(deps.get_world(request), q, None, limit, scope="pos")
 
 
 class PosSessionBody(BaseModel):
@@ -50,7 +49,7 @@ def logout(request: Request, response: Response):
 
 @router.get("/me", dependencies=POS)
 def me(request: Request):
-    return service("payments", "pos_me")(deps.get_world(request), deps.pos(request)["shop_id"])
+    return payments.pos_me(deps.get_world(request), deps.pos(request)["shop_id"])
 
 
 class PaymentRequestBody(BaseModel):
@@ -59,17 +58,17 @@ class PaymentRequestBody(BaseModel):
 
 @router.post("/payment-requests", status_code=201, dependencies=POS)
 def create_payment_request(request: Request, body: PaymentRequestBody):
-    return service("payments", "create_request")(deps.get_world(request), deps.pos(request)["shop_id"], body.amount)
+    return payments.create_request(deps.get_world(request), deps.pos(request)["shop_id"], body.amount)
 
 
 @router.get("/payment-requests/{request_id}", dependencies=POS)
 def payment_request_status(request: Request, request_id: str = Path(max_length=40)):
-    return service("payments", "pos_status")(deps.get_world(request), deps.pos(request)["shop_id"], request_id)
+    return payments.pos_status(deps.get_world(request), deps.pos(request)["shop_id"], request_id)
 
 
 @router.post("/payment-requests/{request_id}/cancel", dependencies=POS)
 def cancel_payment_request(request: Request, request_id: str = Path(max_length=40)):
-    return service("payments", "cancel")(deps.get_world(request), deps.pos(request)["shop_id"], request_id)
+    return payments.cancel(deps.get_world(request), deps.pos(request)["shop_id"], request_id)
 
 
 @router.get("/sales", dependencies=POS)
@@ -79,9 +78,9 @@ def sales(request: Request, date: Optional[str] = Query(None, max_length=10)):
             Date.fromisoformat(date)
         except ValueError:
             raise codes.error("BAD_REQUEST", "입력값이 올바르지 않습니다: date (YYYY-MM-DD)", 422) from None
-    return service("payments", "sales")(deps.get_world(request), deps.pos(request)["shop_id"], date)
+    return payments.sales(deps.get_world(request), deps.pos(request)["shop_id"], date)
 
 
 @router.get("/settlements", dependencies=POS)
 def settlements(request: Request):
-    return service("payments", "pos_settlements")(deps.get_world(request), deps.pos(request)["shop_id"])
+    return payments.pos_settlements(deps.get_world(request), deps.pos(request)["shop_id"])

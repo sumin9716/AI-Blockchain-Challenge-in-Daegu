@@ -24,7 +24,7 @@ from . import clock, codes, residents
 
 PROOF_TYP = "openid4vci-proof+jwt"
 OFFICE_NONCE_TTL = 300
-OFFICE_NONCE_LIMIT = 5           # 주민(구청 창구 세션)당 대기 중 번호
+OFFICE_NONCE_LIMIT = 5           # 구청 창구 세션당 대기 중 번호
 DELIVERY_TTL = 24 * 3600         # 수령 확인이 없으면 서버 사본을 이만큼 뒤에 지운다
 KINDS = ("new", "reissue")
 REASONS = ("phone_lost", "phone_changed", "browser_reset", "expired", "key_rotated")
@@ -226,8 +226,14 @@ def office_me(world, resident_id: str) -> dict:
                 "active_credential": active, "revocations": revocations}
 
 
-def office_challenge(world, resident_id: str, purpose: str, request_id: Optional[str] = None) -> dict:
-    """POST /api/citizen/office/challenge — 키 소유 증명용 1회용 번호(300초, 주민당 대기 5개)."""
+def office_challenge(world, resident_id: str, purpose: str, request_id: Optional[str] = None,
+                     session: Optional[str] = None) -> dict:
+    """POST /api/citizen/office/challenge — 키 소유 증명용 1회용 번호(300초, 창구 세션당 대기 5개).
+
+    번호는 이 주민·이 용도(받기면 같은 신청)에 묶인다. 대기 한도는 `session`(구청 창구 세션 토큰 — 라우터가 넘긴다)
+    단위로 센다. 모의 본인확인이라 누구나 같은 데모 주민을 고를 수 있으므로, 주민 단위로 세면 남이 한도를 채워
+    진짜 신청자의 번호 받기를 막을 수 있다. `session` 없이 부르면(직접 호출) 주민 단위로 센다.
+    """
     with world.lock:
         st = _st(world)
         residents.get(resident_id)
@@ -238,11 +244,15 @@ def office_challenge(world, resident_id: str, purpose: str, request_id: Optional
         else:
             request_id = None
         now = clock.wall()
-        if sum(1 for r in st.office_nonces.values() if r["resident_id"] == resident_id) >= OFFICE_NONCE_LIMIT:
+        if session is not None:
+            waiting = sum(1 for r in st.office_nonces.values() if r.get("session") == session)
+        else:
+            waiting = sum(1 for r in st.office_nonces.values() if r["resident_id"] == resident_id and r.get("session") is None)
+        if waiting >= OFFICE_NONCE_LIMIT:
             raise codes.error("CHALLENGE_LIMIT")
         nonce = secrets.token_urlsafe(24)
         st.office_nonces[nonce] = {"resident_id": resident_id, "purpose": purpose, "request_id": request_id,
-                                   "expires_at": now + OFFICE_NONCE_TTL}
+                                   "session": session, "expires_at": now + OFFICE_NONCE_TTL}
         return {"nonce": nonce, "aud": world.issuer_iss, "server_time": now, "expires_at": now + OFFICE_NONCE_TTL}
 
 

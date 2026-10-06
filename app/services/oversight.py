@@ -395,10 +395,16 @@ def uphold(world, shop_id: str, staff: str, body: dict) -> dict:
         return {"shop_id": shop_id, "case": _case_view(c), "decision": _decision_view(d)}
 
 
-def decisions(world, shop_id: str) -> list:
-    """한 가맹점의 결정 이력(상세 화면의 '결정 이력' 탭)."""
+def decisions(world, shop_id: str) -> dict:
+    """GET …/merchants/{shop_id}/decisions — 한 가맹점의 결정 이력(상세 화면의 '결정 이력' 탭), 오래된 것부터.
+
+    해제해도 정지 근거(그때의 이유·확인 항목·결제 기록 열람 시각)가 지워지지 않는다(A7). 내부 메모(note)는 iM뱅크만 본다.
+    """
     with world.lock:
-        return [dict(d) for d in world.store.decisions if d["shop_id"] == shop_id]
+        _merchant(world, shop_id, 404)
+        items = [dict(d, reasons=list(d["reasons"]), checked=list(d["checked"]))
+                 for d in world.store.decisions if d["shop_id"] == shop_id]
+        return {"shop_id": shop_id, "case": _case_view(world.store.cases.get(shop_id)), "items": items}
 
 
 def merchants(world, q: Optional[str] = None, status: Optional[str] = None, limit: int = 50) -> dict:

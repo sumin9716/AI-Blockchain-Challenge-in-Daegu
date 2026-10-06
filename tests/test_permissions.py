@@ -293,3 +293,22 @@ def test_sessions_expire_on_the_wall_clock(world_client, monkeypatch):
     monkeypatch.setattr(clock, "wall", lambda: t0 + 8 * 3600 + 1)
     r = c.get("/api/admin/me")
     assert r.status_code == 401 and r.json()["error"]["code"] == "SESSION_EXPIRED"
+
+
+def test_office_challenge_limit_is_per_session(world_client, monkeypatch):
+    """구청 창구 번호의 대기 5개 한도는 창구 세션마다 센다 — 같은 데모 주민을 고른 남이 한도를 채워도 내 번호는 나온다(4.5)."""
+    t0 = clock.wall()
+    monkeypatch.setattr(clock, "wall", lambda: t0)
+    other = TestClient(app, client=("10.6.0.1", 50000))
+    me = TestClient(app, client=("10.6.0.2", 50000))
+    for c in (other, me):
+        assert c.post("/api/citizen/office/session", json={"resident_id": "R-103"}).status_code == 200
+    for _ in range(5):
+        assert other.post("/api/citizen/office/challenge", json={"purpose": "request"}).status_code == 200
+    full = other.post("/api/citizen/office/challenge", json={"purpose": "request"})
+    assert full.status_code == 429 and full.json()["error"]["code"] == "CHALLENGE_LIMIT"
+    r = me.post("/api/citizen/office/challenge", json={"purpose": "request"})
+    assert r.status_code == 200 and set(r.json()) == {"nonce", "aud", "server_time", "expires_at"}
+    assert r.json()["expires_at"] == t0 + 300
+    monkeypatch.setattr(clock, "wall", lambda: t0 + 301)          # 300초 뒤 대기 번호가 정리되면 다시 받는다
+    assert other.post("/api/citizen/office/challenge", json={"purpose": "request"}).status_code == 200
