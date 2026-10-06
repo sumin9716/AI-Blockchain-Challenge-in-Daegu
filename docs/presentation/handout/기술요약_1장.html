@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>대구 증명지갑 — 기술 요약 한 장</title>
+<style>
+  @page { size: A4; margin: 9mm 10mm 8mm; }
+  :root { --ink:#15202b; --muted:#56616b; --faint:#8b96a0; --line:#c9d1d7; --hair:#e2e7eb;
+          --accent:#a8321f; --accentsoft:#f7ece9; --chain:#2b4a6f; --chainsoft:#e9eff5; --ok:#2c6a4d; --oksoft:#e8f2ec; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #fff; }
+  body { font-family: "Noto Sans CJK KR", "Malgun Gothic", sans-serif; color: var(--ink); font-size: 8.35pt; line-height: 1.48;
+         word-break: keep-all; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  code { font-family: "Noto Sans Mono CJK KR", monospace; font-size: .92em; background: #eef1f4; padding: 0 .25em; border-radius: 2px; }
+  .top { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid var(--ink); padding-bottom: 1.6mm; }
+  .top h1 { font-family: "Noto Serif CJK KR", serif; font-size: 17pt; margin: 0; letter-spacing: -.01em; }
+  .top h1 span { color: var(--accent); }
+  .top .meta { text-align: right; font-size: 7.1pt; color: var(--muted); line-height: 1.4; }
+  .lede { margin: 1.8mm 0 2mm; font-size: 8.8pt; }
+  .lede b { color: var(--accent); }
+
+  /* 흐름 띠 */
+  .flow { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1.6mm; margin-bottom: 2mm; }
+  .st { border: 1px solid #9aa6b0; border-radius: 2px; padding: 1.1mm 1.4mm 1.2mm; position: relative; background: #fff; }
+  .st:not(:last-child)::after { content: "›"; position: absolute; right: -1.5mm; top: 30%; font-size: 9pt; color: var(--ink); }
+  .st b { display: block; font-size: 8.2pt; }
+  .st i { font-style: normal; font-family: "Noto Sans Mono CJK KR", monospace; font-size: 6.9pt; color: var(--chain); display: block; }
+  .st .on { display: block; margin-top: .6mm; font-size: 7.1pt; color: var(--muted); border-top: 1px dashed var(--line); padding-top: .5mm; }
+  .st .on.w { color: var(--chain); font-weight: 700; }
+  .st.untested { border-style: dashed; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2mm 3mm; }
+  .box { border-top: 1.6px solid var(--ink); padding-top: 1mm; }
+  .box h2 { font-size: 9.4pt; margin: 0 0 .8mm; display: flex; gap: 1.4mm; align-items: baseline; }
+  .box h2 .n { color: var(--accent); font-family: "Noto Serif CJK KR", serif; }
+  .box p { margin: 0 0 .9mm; }
+  ul { margin: 0 0 .8mm; padding-left: 3.2mm; }
+  li { margin: .15mm 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 7.5pt; line-height: 1.35; margin: .4mm 0 .9mm; }
+  th, td { border-bottom: 1px solid var(--hair); padding: .45mm 1mm; text-align: left; vertical-align: top; }
+  th { background: #eef1f3; font-weight: 700; border-top: 1px solid var(--line); }
+  td.c { color: var(--chain); font-weight: 700; white-space: nowrap; }
+  .tag { display: inline-block; font-size: 6.2pt; padding: 0 1.2mm; border-radius: 6px; background: var(--chainsoft); color: var(--chain); font-weight: 700; }
+  .tag.off { background: #f1f3f5; color: var(--muted); }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.2mm; margin: .6mm 0 .8mm; }
+  .kpi { background: #f6f8f9; border-radius: 2px; padding: .9mm 1.2mm; }
+  .kpi b { display: block; font-size: 11pt; line-height: 1.15; }
+  .kpi span { font-size: 7.1pt; color: var(--muted); line-height: 1.3; display: block; }
+  .syn { color: var(--accent); font-weight: 700; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6mm; }
+  .yes, .no { padding: .9mm 1.3mm; border-radius: 2px; font-size: 7.5pt; }
+  .yes { background: var(--chainsoft); } .no { background: #f4f5f6; }
+  .yes b, .no b { display: block; font-size: 7pt; margin-bottom: .3mm; }
+  .limits { margin-top: 2mm; border: 1px solid #d9b2a9; background: var(--accentsoft); border-radius: 2px; padding: 1.2mm 2mm 1mm; }
+  .limits h2 { font-size: 9.2pt; margin: 0 0 .6mm; color: var(--accent); }
+  .limits ol { margin: 0; padding-left: 4mm; columns: 2; column-gap: 7mm; }
+  .limits li { margin: .1mm 0 .5mm; break-inside: avoid; }
+  .foot { gap: 5mm; margin-top: 1.2mm; font-size: 7pt; color: var(--faint); display: flex; justify-content: space-between; }
+
+  .flowlabel { font-size: 7.4pt; color: var(--muted); margin: 0 0 1mm; display: flex; justify-content: space-between; }
+  .flowlabel b { color: var(--ink); }
+  .gloss { margin-top: 1.4mm; font-size: 7.3pt; color: #2b343c; background: #f6f8f9; border-radius: 2px; padding: 1mm 2mm; line-height: 1.45; }
+  .gloss b { color: var(--ink); }
+  .foot span:last-child { flex-shrink: 0; white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <h1>대구 증명지갑 <span>기술 요약 한 장</span></h1>
+  <div class="meta">2026 AI Blockchain Challenge in Daegu · 공모주제 5 블록체인 기반 신뢰 인프라<br>팀 김수민 · 기준: 저장소 main <code>e80e1a7</code> · Polygon Amoy 테스트넷 실배포(2026-10-01)</div>
+</div>
+
+<p class="lede">구청이 서명한 <b>자격 증명(SD-JWT)</b>을 시민이 지갑에 두고 필요한 항목만 보여 주면, 집행기관(은행)이 검증한 뒤 지원금을 <b>지정 가맹점에서만 쓰이는 목적성 토큰</b>으로 지급한다. 증명 원본과 이름·소득 같은 직접 식별정보는 체인 밖에, <b>발급기관 신뢰·폐기 상태·잔액 규칙</b>은 체인 안에 둔다. AI는 받을 수 있는 복지를 찾고, 부정 의심 가맹점의 정지를 <b>권고만</b> 한다.</p>
+
+<div class="flowlabel"><span><b>지원금 한 건의 흐름</b> — 칸 아래는 체인에 쓰는 것</span><span>점선 칸 = 테스트넷에서는 실행하지 않음</span></div>
+<div class="flow">
+  <div class="st"><b>발급</b><i>SD-JWT</i>서구청 → 시민 지갑<span class="on">첫 발급은 체인 기록 없음</span></div>
+  <div class="st"><b>제시·검증</b><i>6단계</i>시민 → 집행기관<span class="on">체인은 읽기만(신뢰·폐기)</span></div>
+  <div class="st"><b>지급</b><i>grant</i>집행기관<span class="on w">주소·가명 번호·칸 번호·지급액</span></div>
+  <div class="st"><b>결제</b><i>payWithSig</i>시민 서명·집행기관 제출<span class="on w">잔액 차감·가맹점 대기액</span></div>
+  <div class="st"><b>폐기·정지</b><i>revoke · setMerchant</i>구청 · 집행기관<span class="on w">폐기·정지 표시 → 이후 거부</span></div>
+  <div class="st untested"><b>정산</b><i>settle</i>집행기관(원화는 체인 밖)<span class="on w">대기액 0 (컨트랙트 테스트만)</span></div>
+  <div class="st untested"><b>종료 소각</b><i>burnExpired</i>누구나(종료 후)<span class="on w">남은 잔액 소각 (로컬 시험)</span></div>
+</div>
+
+<div class="grid">
+  <div>
+    <div class="box">
+      <h2><span class="n">1</span>자격 증명 — SD-JWT 선택적 공개</h2>
+      <ul>
+        <li>구청이 항목마다 무작위 값(salt)을 섞은 <b>해시(내용 지문) 목록</b>에 전자서명. 시민은 보여 줄 항목의 원문만 내고, 나머지는 해시로만 남아 서명이 유지됨</li>
+        <li>시연: 10개 항목 중 <b>4개</b>(대상 여부, 사는 시·도, 가명 번호, 아동 수)만 공개</li>
+        <li><b>보유자 확인 서명(KB-JWT)</b>: 시민 키로 일회용 번호(nonce)·사업 ID·제시물 해시에 서명 → 키 없는 제시·재제출 차단(지급 주소는 서명에 미포함). 외부 표준 구현체와 교차 검증 3건</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h2><span class="n">2</span>집행기관 검증 6단계 (실패한 단계에서 멈춤)</h2>
+      <table>
+        <tr><th>#</th><th>확인</th><th>어디서</th></tr>
+        <tr><td>1</td><td>발급기관 신뢰 — 서명키 지문이 신뢰 목록에 있나</td><td class="c">체인 읽기</td></tr>
+        <tr><td>2</td><td>발급자 서명·형식·만료</td><td>체인 밖</td></tr>
+        <tr><td>3</td><td>공개 항목이 서명된 해시 목록에 있나</td><td>체인 밖</td></tr>
+        <tr><td>4</td><td>보유자 확인 서명·nonce·사업 ID·시각 ±5분</td><td>체인 밖</td></tr>
+        <tr><td>5</td><td>폐기 여부 — 폐기 목록에서 이 증명 칸이 켜졌나</td><td class="c">체인 읽기</td></tr>
+        <tr><td>6</td><td>지원 요건(대상·대구·아동 수 1~3)</td><td>체인 밖</td></tr>
+      </table>
+    </div>
+    <div class="box">
+      <h2><span class="n">3</span>스마트컨트랙트 2개 (체인 위에서 규칙대로만 도는 프로그램)</h2>
+      <p><b>CredentialRegistry</b>(증명 등록부) — 발급기관 신뢰 목록(대구시 관리), 서명키 지문(키 교체·유출 폐기), 폐기 목록(증명마다 무작위 칸 번호, 켜면 폐기).</p>
+      <p><b>PurposeVoucher</b>(지원금 토큰) — 1토큰=1원, <b>보유자가 남에게 넘기는 기능 없음</b>, 허용 가맹점만 결제(서구 259곳 + 탐지 시연용 모의 120곳), 1회 9,000원, 종료일 뒤 결제 불가, 가명 번호로 가구·사업·월당 1회 지급, 결제액은 가맹점 정산 대기액으로, 종료 후 잔액은 누구나 소각.</p>
+    </div>
+    <div class="box">
+      <h2><span class="n">4</span>체인에 남는 것 / 남지 않는 것</h2>
+      <div class="two">
+        <div class="yes"><b>남는 것 (가명정보, 서로 이어 볼 수 있음)</b>가명 주소(지갑)·가명 번호·폐기 칸 번호·키 지문·지급액(아동 수 추정 가능)·결제 가맹점·금액·시각·폐기 여부</div>
+        <div class="no"><b>남지 않는 것</b>이름·소득·아이 이름 같은 직접 식별정보, 증명 원문, 첫 발급 거래</div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="box">
+      <h2><span class="n">5</span>서명 결제와 수수료(가스) 대납 — EIP-712</h2>
+      <ul>
+        <li>시민은 수수료용 코인 없이 "이 가맹점에 이 금액"에 서명만, 집행기관이 제출하며 체인 수수료(가스비) 부담</li>
+        <li>서명은 체인·컨트랙트 주소·결제 순번·기한에 묶임 → 재사용·다른 체인 사용·변조 차단</li>
+        <li>결제 때마다 컨트랙트가 <b>가맹점·한도·잔액·폐기·서명키 신뢰</b>를 직접 확인 → 구청 폐기·키 폐기·발급기관 정지가 집행기관 조치 없이 다음 결제를 막음(로컬 3계정 시험 기준, 앞의 둘은 재연결로 우회 가능 — 한계 1)</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h2><span class="n">6</span>AI — 복지 매칭 · 부정사용 탐지</h2>
+      <p><b>복지 매칭</b>: 복지 목록을 규칙으로 좁힌 뒤 생성형 AI(Claude)가 그 안에서만 고르고 공개할 최소 항목을 정함. API 키가 없으면 규칙 결과로 대체 — 시연 영상은 규칙 기반.</p>
+      <p><b>부정사용 탐지</b>(가맹점 단위, 권고만): 결제 기록 → 가맹점 특징 10개(아동 수를 알면 12개) → 같은 업종의 보통 가게보다 튀는 정도·규모 대비 초과 건수 → <b>정지 권고 = 튀는 이유 2개 이상(또는 압도적 1개) 그리고 이상치 모델(Isolation Forest) 점수 상위 10%</b> → 담당자가 누를 때만 체인에 정지 기록.</p>
+      <div class="kpis">
+        <div class="kpi"><b>120/120</b><span>심은 부정 120건(월 4곳×30회) 모두 정지 권고</span></div>
+        <div class="kpi"><b>0/3,193</b><span>정상 가맹점 판정 3,193번 중 잘못된 정지 권고</span></div>
+        <div class="kpi"><b>28/120</b><span>정상 손님을 섞고 부정 규모를 1/10로 줄였을 때</span></div>
+        <div class="kpi"><b>0→11/30</b><span>8천 원대로 쪼갠 30건, 아동 수 특징 추가 전→후</span></div>
+      </div>
+      <p class="syn">합성 데이터 기준(가상 가맹점 120곳 중 4곳에 부정을 심은 한 달 × 30회). 패턴과 특징을 같은 팀이 만든 순환 평가라 실제 성능이 아님.</p>
+    </div>
+    <div class="box">
+      <h2><span class="n">7</span>실증</h2>
+      <div class="kpis">
+        <div class="kpi"><b>15건</b><span>Amoy 기록: 배포·초기 설정 6, 시연 중 9(모의 가맹점 등록 3·재연결 2 포함)</span></div>
+        <div class="kpi"><b>142,848</b><span>결제 1건 gas(수수료 단위, 원화 환산 전) · 지급 221,134</span></div>
+        <div class="kpi"><b>2,486만</b><span>15건 총 gas(서구 가맹점 259곳 등록이 54.9%)</span></div>
+        <div class="kpi"><b>126개</b><span>자동 테스트 통과(컨트랙트 28)</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="limits">
+  <h2>알려진 한계 → 다음 단계(대책)</h2>
+  <ol>
+    <li><b>집행기관 단독 권한</b>: 지급·재연결(잔액을 새 증명·지갑에 옮김)·가맹점 등록을 은행 혼자 해, 구청 폐기 우회·잔액 이동·상한 없는 발행이 가능 → 구청 승인 서명 + 기관 공동 서명(멀티시그)</li>
+    <li><b>체인은 증명 중 일부만 재확인</b>(폐기·키·중복)하고, 그것도 은행이 넘긴 값 기준. 서명·요건·금액은 체인 밖 검증에 의존 → 지급 요청에 구청 승인 서명 첨부</li>
+    <li><b>테스트넷은 키 하나</b>로 세 기관(구청·대구시·은행) 역할 운영, 시연의 시민 지갑 키도 서버 메모리, 탐색기 소스 미공개·저장소 비공개 → 기관별 키로 재배포, 소스 공개</li>
+    <li><b>공개 체인의 연결 가능성</b>: 같은 가명 주소의 결제 이력, 칸 번호로 제시물·폐기·재연결도 주소에 이어짐 → 기간마다 새 주소, 허가된 기관만 읽는 대구체인 검토</li>
+    <li><b>AI 수치는 합성 데이터</b> → DIP '대구로'(지역 배달·결제앱) 실결제 데이터(미확보)로 재검증, 외부인이 심은 패턴으로 블라인드 평가</li>
+    <li><b>정산·소각은 테스트넷 기록 없음</b>(정산은 컨트랙트 테스트, 소각은 로컬 시험 체인), 원화 흐름은 설계 전</li>
+  </ol>
+</div>
+<div class="gloss"><b>용어</b> — 체인: 기관들이 함께 쓰고 지난 기록을 몰래 못 고치는 공동 장부 · 해시: 내용 지문 · gas: 체인 수수료 계산 단위 · 소각: 토큰을 없앰 · 멀티시그: 여러 기관 키가 함께 서명해야 실행 · 가명정보: 이름은 없지만 다른 정보와 합치면 사람을 알아볼 수 있는 정보</div>
+<div class="foot"><span>체인 확인: Polygonscan(Amoy)에서 PurposeVoucher <code>0x9dc9…D1d2</code> · CredentialRegistry <code>0xC2a1…6344</code> 조회 · 코드 근거는 비공개 저장소(요청 시 열람)</span><span>상세: 「멘토링 피드백 반영 보고서」</span></div>
+
+</body>
+</html>
