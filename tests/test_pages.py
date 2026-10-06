@@ -88,9 +88,12 @@ def test_demo_page_and_legacy_paths(client):
 
 def test_selftest_served_only_when_enabled(client, monkeypatch):
     """지갑 자체 점검 화면은 SERVE_SELFTEST=1 일 때만(같은 출처의 지갑 DB 를 건드리는 시험 화면)."""
-    assert not main.world.settings.serve_selftest
+    # 개발자 .env 의 SERVE_SELFTEST 와 관계없이 꺼진 상태에서 시작한다
+    monkeypatch.setattr(main.world, "settings", dataclasses.replace(main.world.settings, serve_selftest=False))
     r = client.get(guards.SELFTEST_PATH)
     assert r.status_code == 404 and r.json()["error"]["code"] == "NOT_FOUND"
+    for path in ("/static//shared/selftest.html", "/static/shared//selftest.html"):   # 정적 파일은 겹친 빗금도 같은 파일로 내준다
+        assert client.get(path).status_code == 404, path
     monkeypatch.setattr(main.world, "settings", dataclasses.replace(main.world.settings, serve_selftest=True))
     r = client.get(guards.SELFTEST_PATH)
     assert r.status_code == 200 and 'name="daegu-wallet-db" content="daegu-wallet-selftest"' in r.text

@@ -63,3 +63,22 @@ def test_claude_failure_falls_back_to_rules(monkeypatch):
     monkeypatch.setenv("MATCHING_ENGINE", "claude")
     r = matching.match(SITUATION)
     assert r["engine"] == "rule" and "실패" in r["note"]
+
+
+def test_rule_reason_names_only_what_the_citizen_picked():
+    """규칙 기반 이유는 시민이 고른 가구 상황과 사업 대상이 겹치는 것만 적는다 — 고르지 않은 다자녀·장애인을 내 가구 상황처럼 쓰지 않는다."""
+    s = Situation(gungu="서구", child_ages=[9], tags=["저소득", "한부모·조손"])
+    sv = {"servId": "X", "trgterIndvdlNmArray": "다자녀,한부모·조손", "lifeNmArray": "아동,청소년"}
+    reason = matching.rule_match([sv], situation=s).matches[0].reason
+    assert reason == "고른 가구 상황(한부모·조손)과 아이 나이(아동)가 이 사업의 대상과 맞습니다. 사업 대상: 아동, 청소년."
+    assert "다자녀" not in reason
+    other = matching.rule_match([{"servId": "Y", "trgterIndvdlNmArray": "장애인", "lifeNmArray": ""}], situation=s).matches[0]
+    assert other.reason == "적어 주신 설명과 사업 내용이 겹칩니다." and "장애인" not in other.reason
+
+
+def test_rule_mode_reason_comes_from_the_situation(monkeypatch):
+    monkeypatch.setenv("MATCHING_ENGINE", "rule")
+    r = matching.match(Situation(gungu="서구", child_ages=[9], tags=["저소득"]))
+    for m in r["matches"]:
+        picked = m["reason"].split("이 사업의")[0]
+        assert "다자녀" not in picked and "장애인" not in picked and "한부모" not in picked, m["reason"]

@@ -160,6 +160,11 @@ def test_suspend_requires_viewing_payments(fresh):
     assert body["decision"]["action"] == "suspend" and body["decision"]["staff"] == "iM뱅크 이담당"
     assert _active(sid) is False
     assert _err(_suspend(op, sid)) == "ALREADY_SUSPENDED"
+    # 내부 메모·담당자 이름은 인증 없는 /api/state 로 나가지 않는다(정지 기록은 그대로)
+    rec = fresh.get("/api/state").json()["merchants"]["suspended"][sid]
+    assert rec["tx"] and "note" not in rec and "staff" not in rec
+    state = fresh.get("/api/state").text
+    assert "iM뱅크 이담당" not in state and "한도 결제 몰림 확인" not in state
 
 
 def test_fraud_review_cases_and_appeals_are_recorded(fresh):
@@ -248,7 +253,10 @@ def test_settlement_batch(fresh):
     assert hist[0]["shop_id"] == m2 and hist[0]["staff"] == "iM뱅크 이담당" and hist[0]["batch_id"] == "BAT-0001"
 
     again = op.post("/operator/settlements", {"items": [{"shop_id": m2, "expected_amount": 9000}]}).json()
-    assert again["results"][0]["error"]["code"] == "NothingToSettle"
+    assert again["results"][0]["error"]["code"] == "NothingToSettle" and again["batch_id"] == "BAT-0002"
+    # 행이 모두 실패한 묶음도 번호를 쓴다 — 다음 묶음이 같은 번호를 다시 쓰지 않는다
+    third = op.post("/operator/settlements", {"items": [{"shop_id": m1, "expected_amount": 9000}]}).json()
+    assert third["batch_id"] == "BAT-0003" and third["results"][0]["ok"] is True
     assert op.post("/operator/settlements", {"items": []}).status_code == 422
 
 

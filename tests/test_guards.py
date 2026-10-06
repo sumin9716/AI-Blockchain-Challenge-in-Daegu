@@ -196,6 +196,59 @@ def test_demo_can_be_closed_and_selftest_is_hidden(client, monkeypatch):
     assert client.get("/app").status_code == 200 and client.get("/api/citizen/residents").status_code == 200
 
 
+def test_legacy_routes_refuse_proxied_requests(client, monkeypatch):
+    """같은 컴퓨터의 리버스 프록시가 넘긴 요청은 상대가 127.0.0.1 이어도 루프백이 아니다(전달 헤더 · PUBLIC_ORIGIN 의 Host)."""
+    local = TestClient(app, client=("127.0.0.1", 1))
+    for headers in ({"X-Forwarded-For": "127.0.0.1"}, {"X-Forwarded-For": "8.8.8.8"}, {"Forwarded": "for=127.0.0.1"},
+                    {"X-Real-IP": "127.0.0.1"}, {"X-Forwarded-Host": "127.0.0.1"}):
+        r = local.get("/api/state", headers=headers)
+        assert r.status_code == 403 and _code(r) == "DEMO_LOCAL_ONLY", headers
+        r = local.post("/api/issuer/rotate-key", json={"compromised": True}, headers=headers)
+        assert r.status_code == 403 and _code(r) == "DEMO_LOCAL_ONLY", headers
+    assert local.get("/api/state").status_code == 200
+
+    _settings(monkeypatch, public_origin="https://wallet.example")
+    r = local.post("/api/issuer/rotate-key", json={"compromised": True}, headers={"Host": "wallet.example"})
+    assert r.status_code == 403 and _code(r) == "DEMO_LOCAL_ONLY"
+    assert local.get("/api/state", headers={"Host": "127.0.0.1:8700"}).status_code == 200   # 노트북에서 직접 연 /demo 는 그대로
+    assert local.get("/api/citizen/residents", headers={"Host": "wallet.example"}).status_code == 200
+
+
+def test_paths_are_normalized_before_policy(client, monkeypatch):
+    """겹친 빗금 · 점 경로 · 대소문자로 닫아 둔 화면을 열지 못한다(정적 파일은 같은 파일로 내준다)."""
+    variants = ("/static//shared/selftest.html", "/static/shared//selftest.html", "//static/shared/selftest.html",
+                "/static/shared/./selftest.html", "/static/demo/../shared/selftest.html", "/static/shared/SELFTEST.html")
+    for path in variants:
+        assert guards.canonical(path) == guards.SELFTEST_PATH, path
+        scope = {"type": "http", "path": path, "method": "GET", "headers": [(b"host", b"127.0.0.1:8700")], "client": ("127.0.0.1", 1)}
+        assert guards.problem(scope, main.world.settings)[1] == "NOT_FOUND", path
+    r = client.get("/static//shared/selftest.html")
+    assert r.status_code == 404 and _code(r) == "NOT_FOUND"
+    assert guards.headers_for("/static//demo/app.js") == guards.headers_for("/static/demo/app.js")
+    assert guards.canonical("/") == "/" and guards.canonical("") == "/"
+
+    _settings(monkeypatch, demo_api_enabled=False)
+    for path in ("/static//demo/app.js", "/static/demo//app.js", "/static/./demo/app.js"):
+        scope = {"type": "http", "path": path, "method": "GET", "headers": [(b"host", b"127.0.0.1:8700")], "client": ("127.0.0.1", 1)}
+        assert guards.problem(scope, main.world.settings)[1] == "NOT_FOUND", path
+    assert client.get("/static//demo/app.js").status_code == 404
+
+
+def test_internal_error_hides_kind_outside_local(client, monkeypatch):
+    """이 컴퓨터에서만 연 시연은 오류 종류를 보이고, 폰·외부에 연 서버는 숨긴다(로그에만)."""
+    def boom():
+        raise RuntimeError("시연 중 사고")
+
+    monkeypatch.setattr(main.world, "state", boom)
+    quiet = TestClient(app, raise_server_exceptions=False)
+    assert "RuntimeError" in quiet.get("/api/state").json()["error"]["message"]
+    _settings(monkeypatch, host="0.0.0.0", public_host="192.168.0.5")
+    r = quiet.get("/api/state")
+    assert r.status_code == 500 and _code(r) == "INTERNAL" and "RuntimeError" not in r.json()["error"]["message"]
+    _settings(monkeypatch, host="127.0.0.1", public_host="", public_origin="https://wallet.example")   # 리버스 프록시 뒤
+    assert "RuntimeError" not in quiet.get("/api/state").json()["error"]["message"]
+
+
 # 시작 검사 --------------------------------------------------------------
 
 
@@ -204,7 +257,8 @@ def _start(monkeypatch, capsys, **env):
 
     base = {"HOST": "0.0.0.0", "PORT": "8799", "ADMIN_PASSWORD_ISSUER": "s1-secret", "ADMIN_PASSWORD_OPERATOR": "s2-secret",
             "ADMIN_PASSWORD_CITY": "s3-secret", "ADMIN_PASSWORD_AUDITOR": "s4-secret", "POS_PIN": "4821",
-            "PUBLIC_HOST": "192.168.0.5", "PUBLIC_ORIGIN": "", "SSL_CERTFILE": "", "SSL_KEYFILE": "", "DEMO_API_ENABLED": "1"}
+            "PUBLIC_HOST": "192.168.0.5", "PUBLIC_ORIGIN": "", "SSL_CERTFILE": "", "SSL_KEYFILE": "", "DEMO_API_ENABLED": "1",
+            "TRUSTED_PROXY": ""}
     for k, v in {**base, **env}.items():
         monkeypatch.setenv(k, v)
     calls = []
@@ -226,6 +280,7 @@ def test_public_host_startup_checks(monkeypatch, capsys, tmp_path):
 
     code, out, calls = _start(monkeypatch, capsys)
     assert code == 0 and len(calls) == 1 and calls[0][1]["host"] == "0.0.0.0" and calls[0][1]["port"] == 8799
+    assert calls[0][1]["proxy_headers"] is False   # 전달 헤더로 클라이언트 주소(루프백 판정 · 속도 제한 키)를 바꿀 수 없다
     assert "/demo" in out and "이 컴퓨터에서만" in out and "ssl_certfile" not in calls[0][1]
 
     cert, key = tmp_path / "cert.pem", tmp_path / "key.pem"
@@ -234,6 +289,9 @@ def test_public_host_startup_checks(monkeypatch, capsys, tmp_path):
     code, out, calls = _start(monkeypatch, capsys, PUBLIC_HOST="", PUBLIC_ORIGIN="https://wallet.example",
                               SSL_CERTFILE=str(cert), SSL_KEYFILE=str(key))
     assert code == 0 and calls[0][1]["ssl_certfile"] == str(cert) and calls[0][1]["ssl_keyfile"] == str(key)
+    assert "TRUSTED_PROXY" in out and "리버스 프록시를 거친 요청" in out
+    code, out, calls = _start(monkeypatch, capsys, PUBLIC_ORIGIN="https://wallet.example", TRUSTED_PROXY="127.0.0.1")
+    assert code == 0 and calls[0][1]["proxy_headers"] is True and calls[0][1]["forwarded_allow_ips"] == "127.0.0.1"
 
     # 이 컴퓨터에서만 열면 기본값으로도 켜진다(로컬 시연)
     code, out, calls = _start(monkeypatch, capsys, HOST="127.0.0.1", ADMIN_PASSWORD_ISSUER="", POS_PIN="", PUBLIC_HOST="")

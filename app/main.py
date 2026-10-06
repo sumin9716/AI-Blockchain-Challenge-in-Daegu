@@ -78,11 +78,14 @@ async def http_error(_: Request, exc: StarletteHTTPException):
 
 @app.exception_handler(Exception)
 async def unexpected_error(request: Request, exc: Exception):
-    # 시연 중 원인을 알 수 있게 화면에 종류를 보여 주고, 자세한 내용은 서버 로그에 남긴다.
+    # 이 컴퓨터에서만 연 시연(HOST 루프백, 리버스 프록시 없음)이면 원인을 알 수 있게 오류 종류를 보여 준다. 폰·외부에
+    # 연 서버는 종류를 숨긴다(내부 구현 정보). 자세한 내용은 어느 쪽이든 서버 로그에만 남긴다.
     # 이 처리기는 가장 바깥(미들웨어 밖)에서 돌아 guards 가 헤더를 붙이지 못하므로 여기서 같은 헤더를 붙인다.
     log.exception("처리하지 못한 오류: %s %s", request.method, request.url.path)
+    settings = guards.settings_of(request.scope)
+    kind = f" ({type(exc).__name__})" if settings.local_only and not settings.public_origin else ""
     return _error(500, "INTERNAL",
-                  f"서버에서 예상하지 못한 오류가 났습니다 ({type(exc).__name__}). 서버를 켠 터미널의 로그를 확인하거나 '처음부터 다시'를 눌러 주세요.",
+                  f"서버에서 예상하지 못한 오류가 났습니다{kind}. 서버를 켠 터미널의 로그를 확인하거나 '처음부터 다시'를 눌러 주세요.",
                   dict(guards.headers_for(request.url.path)))
 
 

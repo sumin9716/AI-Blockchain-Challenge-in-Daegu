@@ -95,3 +95,14 @@ def test_kb_leeway_only_affects_kb():
     with pytest.raises(VerificationError) as e:
         sdjwt.verify(pres, resolve_issuer_jwk=resolve2, aud=AUD, nonce="n1", kb_leeway=60)
     assert e.value.code == "EXPIRED"
+
+
+def test_non_ascii_presentation_is_malformed():
+    """SD-JWT 는 base64url · '~' · '.' 뿐이다 — 다른 글자가 섞이면 해시 단계의 인코딩 오류(500) 대신 MALFORMED."""
+    holder = ec.generate_private_key(ec.SECP256R1())
+    token, resolve = _issue(sdjwt.public_jwk(holder))
+    issuer_jwt, *disclosures = [p for p in token.split("~") if p]
+    for bad in (issuer_jwt + "~é~" + "~".join(disclosures) + "~kb", token + "ü.kb"):
+        with pytest.raises(VerificationError) as e:
+            sdjwt.verify(bad, resolve_issuer_jwk=resolve, aud=AUD, nonce="n1")
+        assert e.value.code == "MALFORMED"

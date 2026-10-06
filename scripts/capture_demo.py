@@ -107,7 +107,9 @@ def main() -> None:
         print("  참고: TZ=Asia/Seoul 로 실행하면 화면의 시각이 한국 시간으로 찍힙니다.")
 
     profile = tempfile.mkdtemp(prefix="daegu-capture-")
-    port = int(os.environ.get("CHROME_PORT") or 9333)   # E2E(tests/e2e/test_demo_and_reset.py)는 빈 포트를 골라 넘긴다
+    # CHROME_PORT=0 이면 크롬이 빈 포트를 스스로 고르고 프로필의 DevToolsActivePort 파일에 적는다
+    # (E2E — tests/e2e/test_demo_and_reset.py. 미리 고른 포트를 넘기면 고른 뒤 켜기 전 사이에 남이 잡을 수 있다)
+    port = int(os.environ.get("CHROME_PORT") or 9333)
     extra = os.environ.get("CHROME_FLAGS", "").split()
     if sys.platform.startswith("linux") and hasattr(os, "geteuid") and os.geteuid() == 0 and "--no-sandbox" not in extra:
         extra.append("--no-sandbox")  # 컨테이너의 root 세션에서는 샌드박스 없이만 뜬다
@@ -120,6 +122,11 @@ def main() -> None:
     try:
         for _ in range(100):
             try:
+                if port == 0:
+                    active = Path(profile) / "DevToolsActivePort"
+                    if not active.exists():
+                        raise FileNotFoundError(active)
+                    port = int(active.read_text(encoding="utf-8").splitlines()[0])
                 targets = httpx.get(f"http://127.0.0.1:{port}/json", timeout=2).json()
                 ws_url = next(t["webSocketDebuggerUrl"] for t in targets if t["type"] == "page")
                 break

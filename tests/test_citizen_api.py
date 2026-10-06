@@ -798,3 +798,57 @@ def test_restart_rebuilds_views_from_chain(fresh):
     assert audit.get("/audit/actions").json()["items"] == []
     ex = audit.get("/audit/exceptions").json()
     assert ex["before_restart"] == 2 and sum(ex["counts"].values()) == 0
+
+
+def test_non_ascii_presentation_is_rejected_not_500(fresh):
+    """제시물에 ASCII 밖 글자가 섞이면 500 이 아니라 MALFORMED 거절이다(해시 단계의 인코딩 오류)."""
+    issuer = Staff(app, "issuer")
+    a = Citizen(app)
+    a.login("R-101")
+    rid = a.request_credential().json()["request"]["request_id"]
+    assert issuer.post(f"/issuer/requests/{rid}/approve").status_code == 200
+    a.pickup_and_ack(rid)
+    ch = a.challenge().json()
+    pres = a.wallet.present(a.sd_jwt, NEED, ch["aud"], ch["nonce"], ch["server_time"])
+    head, *rest = pres.split("~")
+    bad = "~".join([head, "é", *rest])
+    r = a.http.post("/api/citizen/applications", json={
+        "nonce": ch["nonce"], "wallet_address": a.address, "address_signature": a.wallet.address_proof(ch["nonce"]),
+        "presentation": bad})
+    assert r.status_code == 200, r.text
+    assert r.json()["ok"] is False and r.json()["error"]["code"] == "MALFORMED"
+
+
+def test_approve_reports_and_records_every_revoked_credential(fresh):
+    """지급 증명 A → 같은 키로 다시 받은 B(신청 안 함) → 새 키로 재발급: A 는 이미 폐기, B 도 함께 폐기 — 둘 다 알리고 기록한다."""
+    issuer = Staff(app, "issuer")
+    a, _ = enroll(app, "R-101", issuer)
+    idx_a = a.wallet_view()["grant"]["status_idx"]
+    a.login("R-101")
+    rid1 = a.request_credential(kind="reissue", reason="key_rotated").json()["request"]["request_id"]
+    first = issuer.post(f"/issuer/requests/{rid1}/approve").json()
+    assert first["revoked_previous"]["status_idx"] == idx_a and "revoked_also" not in first
+    idx_b = a.pickup_and_ack(rid1)["status_idx"]
+
+    _, rid2 = _reissue(issuer, "R-101", reason="phone_changed", report_lost=False)
+    out = issuer.post(f"/issuer/requests/{rid2}/approve", IDENTITY).json()
+    assert out["revoked_previous"] == {"status_idx": idx_a, "already_revoked": True}
+    assert [x["status_idx"] for x in out["revoked_also"]] == [idx_b] and out["revoked_also"][0]["tx"]["hash"]
+    assert _w().chain.registry.functions.isRevoked(_w().issuer.issuer_id, idx_b).call() is True
+
+    audit = Staff(app, "auditor").get("/audit/actions").json()
+    assert any(x["action"] == "issuer.revoke" and x["tx"] == out["revoked_also"][0]["tx"]["hash"] for x in audit["items"])
+    assert not any(u["event"] == "CredentialRevoked" for u in audit["unrecorded"])   # 담당자 기록 없음에 잘못 뜨지 않는다
+
+
+def test_processed_new_request_has_no_reissue_box(fresh):
+    """처리된 신규 신청 상세에는 재발급 칸이 없다 — 방금 이 신청으로 발급한 증명을 "이전 증명"으로 보지 않는다."""
+    issuer = Staff(app, "issuer")
+    a = Citizen(app)
+    a.login("R-101")
+    rid = a.request_credential().json()["request"]["request_id"]
+    pending = issuer.get(f"/issuer/requests/{rid}").json()
+    assert pending["reissue"] is None
+    assert issuer.post(f"/issuer/requests/{rid}/approve").status_code == 200
+    done = issuer.get(f"/issuer/requests/{rid}").json()
+    assert done["request"]["status"] == "approved" and done["reissue"] is None and done["linked_previous"] is None

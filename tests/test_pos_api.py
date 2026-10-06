@@ -205,6 +205,61 @@ def test_payment_lookup_is_rate_limited(fresh, monkeypatch):
     assert honest.lookup(pr["code"]).status_code == 200
 
 
+def test_approve_and_decline_share_the_lookup_limit(fresh, monkeypatch):
+    """승인·취소도 결제 번호를 푼다 — 조회 한도를 건너뛰어 번호를 맞혀 보는 길(404 와 400·409 가 갈림)이 되지 않게(4.5)."""
+    a, _ = enroll(app, "R-101")
+    pr = Pos(app, restaurants(_w(), 1)[0]).new_code(5000)
+    t = int(time.time()) // 60 * 60 + 5
+    monkeypatch.setattr(clock, "wall", lambda: t)
+    misses = [c for c in (f"{n:06d}" for n in range(200000, 200040)) if c != pr["code"]]
+
+    approver = Citizen(app, client=("192.168.0.21", 50000))
+    body = {"address": approver.address, "nonce": 0, "signature": "0x" + "11" * 65}
+    for i, c in enumerate(misses[:20]):
+        r = approver.http.post(f"/api/citizen/pay/{c}/approve", json=body)
+        assert r.status_code == 404 and _err(r) == "PAYMENT_CODE_UNKNOWN", i
+    r = approver.http.post(f"/api/citizen/pay/{misses[20]}/approve", json=body)
+    assert r.status_code == 429 and _err(r) == "TOO_MANY_ATTEMPTS"
+    # 살아 있는 번호도 같은 클라이언트에는 잠시 막힌다 — 400(BAD_SIGNATURE)으로 "있는 번호"임을 알려 주지 않는다
+    assert approver.http.post(f"/api/citizen/pay/{pr['code']}/approve", json=body).status_code == 429
+    assert approver.lookup(pr["code"]).status_code == 429   # 조회와 같은 계수기
+
+    decliner = Citizen(app, client=("192.168.0.22", 50000))
+    dbody = {"address": decliner.address, "signature": "0x" + "22" * 65}
+    for i, c in enumerate(misses[:20]):
+        r = decliner.http.post(f"/api/citizen/pay/{c}/decline", json=dbody)
+        assert r.status_code == 404 and _err(r) == "PAYMENT_CODE_UNKNOWN", i
+    r = decliner.http.post(f"/api/citizen/pay/{pr['code']}/decline", json=dbody)
+    assert r.status_code == 429 and _err(r) == "TOO_MANY_ATTEMPTS"
+
+    honest = Citizen(app, wallet=a.wallet, client=("192.168.0.23", 50000))
+    assert honest.pay(pr["code"]).json()["ok"] is True   # 다른 클라이언트의 정상 결제는 그대로
+
+
+def test_signature_hex_forms_never_500(fresh):
+    """서명 접두어가 대문자(0X)여도 받고, 16진이 아닌 서명은 BAD_SIGNATURE — 500 이 나지 않는다."""
+    a, _ = enroll(app, "R-101")
+    pos = Pos(app, restaurants(_w(), 1)[0])
+    pr = pos.new_code(4000)
+    typed = a.lookup(pr["code"]).json()["typed_data"]
+    sig = a.wallet.sign_payment(typed)
+    for bad in ("0xzz" + sig[4:], "0x", "zz", "0X" + "zz" * 65):
+        r = _approve_raw(a, pr["code"], typed, bad)
+        assert r.status_code == 400 and _err(r) == "BAD_SIGNATURE", bad[:6]
+    r = _approve_raw(a, pr["code"], typed, "0X" + sig[2:])
+    assert r.status_code == 200 and r.json()["ok"] is True, r.text
+
+
+def test_limit_reason_follows_setting(fresh, monkeypatch):
+    """단말의 1회 한도 사유는 설정값(PROGRAM_MAX_PER_PAYMENT)으로 만든다."""
+    from app.services import payments
+
+    monkeypatch.setattr(_w(), "settings", _w().settings.__class__(**{**_w().settings.__dict__, "max_per_payment": 7000}))
+    assert payments._pos_reason(_w(), "ExceedsPerPaymentLimit") == ("1회 한도 7,000원을 넘었습니다.", "failed")
+    assert payments._pos_reason(_w(), "InsufficientBalance")[1] == "waiting"
+    assert payments._pos_reason(_w(), "누구도모르는코드") == (CUSTOMER_NOTE, "waiting")
+
+
 def test_suspended_shop_cannot_request_and_inflight_request_fails(fresh):
     a, _ = enroll(app, "R-101")
     shop = restaurants(_w(), 1)[0]
@@ -295,3 +350,23 @@ def test_pos_me_carries_terminal_settings(fresh, monkeypatch):
     assert waiting["status"] == "waiting" and waiting["chain_now"] < waiting["expires_at"] <= waiting["chain_now"] + 180
     monkeypatch.setattr(w, "now", lambda: w.valid_until + 1)
     assert pos.http.get("/api/pos/me").json()["program_ended"] is True
+
+
+def test_local_chain_blocks_follow_the_wall_clock(fresh, monkeypatch):
+    """로컬 EVM: 쉬다 보낸 거래가 몇 분 전 시각으로 찍히지 않는다 — 보내기 전에 다음 블록 시각을 벽시계로 당긴다.
+
+    벽시계를 앞으로 돌린 것처럼 해(쉰 시간 120초), 그 뒤의 지급 블록 시각이 벽시계를 따르는지 본다. 거꾸로는 옮기지 않는다.
+    """
+    import types
+
+    import app.chain as chain_mod
+
+    tester = _w().chain.w3.provider.ethereum_tester
+    pending = int(tester.get_block_by_number("pending")["timestamp"])
+    monkeypatch.setattr(chain_mod, "time", types.SimpleNamespace(time=lambda: pending - 100))
+    _w().chain._sync_local_clock()   # 체인이 앞서 있으면(사업 종료 시연 등) 그대로 둔다
+    assert int(tester.get_block_by_number("pending")["timestamp"]) == pending
+    monkeypatch.setattr(chain_mod, "time", types.SimpleNamespace(time=lambda: pending + 120))
+    a, out = enroll(app, "R-101")
+    assert out["result"] == "granted"
+    assert _w().chain.w3.eth.get_block(out["tx"]["block"]).timestamp >= pending + 120

@@ -3,6 +3,7 @@
 새 경로를 만들고 검사를 빠뜨리면 test_unauthenticated_routes_are_listed 가 깨진다 — 의도적으로 인증 없는 경로는
 아래 UNAUTHENTICATED 목록과 정확히 같아야 한다.
 """
+import dataclasses
 import re
 
 import pytest
@@ -86,7 +87,14 @@ def _send(client, method: str, path: str):
 @pytest.fixture(scope="module")
 def world_client():
     with TestClient(app) as c:   # 서버 시작 절차(새 World) 한 번 — 아래 클라이언트들은 같은 World 를 쓴다
+        # 개발자의 .env·환경변수(ADMIN_PASSWORD_* · POS_PIN)와 관계없이 개발용 기본값으로 시험한다 — 아래 시험이
+        # 기본 비밀번호·PIN 과 dev_password · dev_pin 표시를 가정한다
+        w = app.state.world
+        saved = w.settings
+        w.settings = dataclasses.replace(saved, pos_pin=DEFAULT_POS_PIN,
+                                         **{f"admin_password_{r}": DEFAULT_ADMIN_PASSWORDS[r] for r in ADMIN_ROLES})
         yield c
+        w.settings = saved
 
 
 @pytest.fixture(scope="module")

@@ -284,8 +284,24 @@ class Chain:
 
     # ── 트랜잭션 ────────────────────────────────────────
 
+    def _sync_local_clock(self) -> None:
+        """로컬 EVM: 다음 블록 시각이 벽시계보다 늦으면 벽시계로 당긴다.
+
+        eth-tester 는 앞 블록을 캔 순간에 다음 블록 시각을 정해 두므로, 한동안 쉬다 보낸 거래가 몇 분 전 시각으로 찍힌다
+        (지급이 신청보다 먼저 일어난 것처럼 보인다). 앞으로만 옮기므로 사업 종료 시연으로 앞당긴 시각과는 그대로 공존한다.
+        """
+        if self.network != "local":
+            return
+        tester = getattr(self.w3.provider, "ethereum_tester", None)
+        if tester is None:
+            return
+        now = int(time.time())
+        if now > int(tester.get_block_by_number("pending")["timestamp"]):
+            tester.time_travel(now)
+
     def transact(self, label: str, fn, role: str) -> TxResult:
         sender = self.roles[role]
+        self._sync_local_clock()
         try:
             fn.call({"from": sender})  # 먼저 시뮬레이션해서 거부 사유를 받아낸다
         except _REVERT_ERRORS as exc:

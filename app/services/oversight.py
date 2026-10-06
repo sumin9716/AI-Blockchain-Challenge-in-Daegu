@@ -13,22 +13,23 @@ from __future__ import annotations
 import math
 import statistics
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from typing import Optional
 
 from .. import evidence
 from ..chain import to_bytes32
 from ..world import OUTSIDE_MERCHANT, MerchantDirectory
 from . import clock, codes
-
-KST = timezone(timedelta(hours=9))
+from .common import KST
+from .common import directory as _directory
+from .common import note_ok as _note_ok
+from .common import tx_view as _tx_view
 VIEW_WINDOW = 30 * 60           # 결제 기록 열람이 정지의 근거로 유효한 시간
 AGED_DAYS = 30
 CHECK_ITEMS = ("payments", "hours", "limit_share", "repeat_gap")
-METHOD = "규칙 점수(업종 안의 강건 z점수) + 이상치 순위(IsolationForest, 참고용)"
+METHOD = "규칙 점수 + 이상치 순위"   # 설계 O4 문구 — 계산 방식(업종 안의 강건 z점수 · IsolationForest)은 /demo 와 문서에서 설명한다
 EVALUATION_NOTE = "합성 데이터로만 평가 — 실제 성능 아님"
 UNRECORDED = "담당자 기록 없음(재시작 전 또는 서버 밖 조치)"
-DEMO_STAFF = "통합 시연 화면 · 인증 없음"
 EXCEPTION_LABELS = {
     "X1": "발급대장에 없는 근거 증명으로 지급·재연결",
     "X2": "지원 신청 기록이 없는 지급·재연결",
@@ -37,14 +38,6 @@ EXCEPTION_LABELS = {
     "X5": "발급대장의 지갑 키와 신청 서명 키가 다름",
 }
 SOURCE_KO = {"simulated": "모의", "onchain": "체인", "real": "실데이터"}
-
-
-def _tx_view(tx: Optional[dict]) -> Optional[dict]:
-    return None if not tx else {"hash": tx["hash"], "block": tx["block"], "explorer": tx.get("explorer")}
-
-
-def _note_ok(text) -> bool:
-    return isinstance(text, str) and len(text.strip()) >= 5
 
 
 def _short(address: Optional[str]) -> Optional[str]:
@@ -112,10 +105,6 @@ def _held_count(world) -> int:
 
 
 # 부정 의심 검토 ---------------------------------------------------
-
-
-def _directory(world) -> dict:
-    return {**world.merchants.whitelist, **world.merchants.extra}
 
 
 def _merchant(world, shop_id: str, status: int = 400) -> dict:
@@ -550,7 +539,7 @@ def budget(world) -> dict:
         figures = []
         budget_amount = int(s.program_budget or 0)
         if budget_amount > 0:
-            note = "컨트랙트에는 발행 상한이 없어 이 비교는 화면 계산입니다(B1)."
+            note = "컨트랙트에는 발행 상한이 없어 화면에서 계산한 비교입니다."
             if budget_amount == 30_000_000:
                 note = "시연 기본값 — 실제 예산 아님. " + note
             figures.append({"id": "budget_use", "label": "예산 대비 지급률", "granted": granted, "budget": budget_amount,

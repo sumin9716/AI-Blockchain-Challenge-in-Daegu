@@ -17,7 +17,6 @@ import json
 import os
 import subprocess
 import sys
-from pathlib import Path
 
 import pytest
 
@@ -27,7 +26,7 @@ from playwright.sync_api import expect  # noqa: E402
 
 from _steps import (SLOW, Shots, admin_login, citizen_consent_and_apply, citizen_home, citizen_request, confirm,  # noqa: E402
                     issuer_approve, issuer_open_request, result_line, tid)
-from conftest import REPO, chromium_executable, free_port  # noqa: E402
+from conftest import REPO, chromium_executable  # noqa: E402
 
 sys.path.insert(0, str(REPO / "docs" / "presentation"))
 import record_demo  # noqa: E402  (녹화 스크립트의 "다음" 단추·기다리기·단계별 머무는 시간 표를 그대로 쓴다)
@@ -48,7 +47,7 @@ def _demo_page(new_context, server):
 def test_capture_demo_runs_to_the_end(server, pw, tmp_path):
     """옮긴 /demo 를 scripts/capture_demo.py 가 처음부터 끝까지(8단계 + 녹화 모드) 그대로 돌린다."""
     # 샌드박스 없이 띄운다 — root 가 아닌 CI(ubuntu 24.04 의 사용자 네임스페이스 제한)에서도 크롬이 뜨게
-    env = dict(os.environ, DEMO_URL=server.url, CHROME=chromium_executable(pw), CHROME_PORT=str(free_port()),
+    env = dict(os.environ, DEMO_URL=server.url, CHROME=chromium_executable(pw), CHROME_PORT="0",
                CHROME_FLAGS="--no-sandbox", TZ="Asia/Seoul", PYTHONIOENCODING="utf-8")
     run = subprocess.run([sys.executable, str(REPO / "scripts" / "capture_demo.py"), str(tmp_path)], cwd=str(REPO), env=env,
                          capture_output=True, text=True, encoding="utf-8", timeout=600)

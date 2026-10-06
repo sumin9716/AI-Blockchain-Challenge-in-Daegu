@@ -112,11 +112,26 @@ def _rule_disclosures(sv: dict) -> list:
     return need
 
 
-def rule_match(candidates: list, top: int = 4) -> MatchResult:
+def _rule_reason(sv: dict, s: Optional[Situation]) -> str:
+    """시민이 고른 것과 사업 대상이 **겹치는 것만** 적는다 — 사업의 대상 조건을 시민의 가구 상황처럼 적지 않는다."""
+    tags = [t for t in (s.tags if s else []) if t in _split(sv.get("trgterIndvdlNmArray", ""))]
+    stages = sorted(_life_stages(s.child_ages) & _split(sv.get("lifeNmArray", ""))) if s else []
+    picked = []
+    if tags:
+        picked.append(f"고른 가구 상황({', '.join(tags)})")
+    if stages:
+        picked.append(f"아이 나이({', '.join(stages)})")
+    josa = "가" if stages else "이"   # "아이 나이(…)가" · "가구 상황(…)이"
+    head = f"{'과 '.join(picked)}{josa} 이 사업의 대상과 맞습니다." if picked else "적어 주신 설명과 사업 내용이 겹칩니다."
+    target = ", ".join(sorted(_split(sv.get("lifeNmArray", ""))))
+    return f"{head} 사업 대상: {target}." if target else head
+
+
+def rule_match(candidates: list, top: int = 4, situation: Optional[Situation] = None) -> MatchResult:
     matches = [
         ServiceMatch(
             serv_id=sv["servId"],
-            reason=f"가구 상황({sv.get('trgterIndvdlNmArray') or '-'})과 대상({sv.get('lifeNmArray') or '-'})이 겹칩니다.",
+            reason=_rule_reason(sv, situation),
             required_disclosures=_rule_disclosures(sv),
             confidence="확인 필요",
         )
@@ -213,7 +228,7 @@ def match(s: Situation) -> dict:
             log.warning("claude matching fallback: %s", exc)
 
     if result is None:
-        result = rule_match(candidates)
+        result = rule_match(candidates, situation=s)
 
     by_id = {sv["servId"]: sv for sv in candidates}
     return {

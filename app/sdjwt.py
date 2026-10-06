@@ -201,6 +201,9 @@ def verify(
     발급자 JWT 의 `exp` 판단에는 쓰지 않는다(그쪽은 늘 0초).
     """
     now = int(time.time()) if now is None else now
+    if not isinstance(presentation, str) or not presentation.isascii():
+        # SD-JWT 는 base64url · '~' · '.' 뿐이다. 다른 글자가 섞이면 해시(ASCII 인코딩) 단계에서 500 이 나지 않게 먼저 거른다
+        raise VerificationError("MALFORMED", "증명 형식이 잘못됐습니다.")
     parts = presentation.split("~")
     if len(parts) < 2 or not parts[-1]:
         raise VerificationError("KB_MISSING", "보유자 서명(Key Binding)이 없습니다. 탈취된 증명일 수 있습니다.")

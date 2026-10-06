@@ -77,6 +77,7 @@ class Settings:
     demo_api_enabled: bool = True             # False 면 /demo 와 기존 /api/* 17개를 404 로 닫는다
     public_host: str = ""                     # 폰에서 여는 주소의 호스트 — Host 허용 목록과 기대 Origin 에 들어간다
     public_origin: str = ""                   # 기대 Origin 을 직접 정할 때(리버스 프록시 뒤 등)
+    trusted_proxy: str = ""                   # 리버스 프록시 주소(쉼표로 여럿) — 이 상대가 보낸 X-Forwarded-For 만 믿는다
     program_budget: int = 30_000_000          # 사업 예산(원) — 시연 기본값. 0 이면 예산 숫자를 숨긴다
     ssl_certfile: str = ""
     ssl_keyfile: str = ""
@@ -138,6 +139,7 @@ def load_settings() -> Settings:
         demo_api_enabled=_flag(e("DEMO_API_ENABLED", ""), True),
         public_host=e("PUBLIC_HOST", "").strip(),
         public_origin=e("PUBLIC_ORIGIN", "").strip().rstrip("/"),
+        trusted_proxy=e("TRUSTED_PROXY", "").strip(),
         program_budget=int(e("PROGRAM_BUDGET", "30000000")),
         ssl_certfile=e("SSL_CERTFILE", "").strip(),
         ssl_keyfile=e("SSL_KEYFILE", "").strip(),

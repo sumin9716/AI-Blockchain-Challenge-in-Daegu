@@ -77,6 +77,9 @@
   const date = (t) => asDate(t).toLocaleDateString("ko-KR", { month: "long", day: "numeric", timeZone: TZ });
   /** → "2027년 1월 4일" */
   const fullDate = (t) => asDate(t).toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric", timeZone: TZ });
+  const yearOf = (d) => d.toLocaleDateString("en-US", { year: "numeric", timeZone: TZ });
+  /** 올해면 "10월 6일", 다른 해면 "2027년 1월 4일" — 해를 넘기는 기한(사업 종료일 등)을 지난 날짜로 읽지 않게 */
+  const dateYear = (t) => (yearOf(asDate(t)) === yearOf(new Date()) ? date(t) : fullDate(t));
   /** → "14:05" */
   const clock = (t) => asDate(t).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: TZ });
   /** → "14:05:12" */
@@ -454,7 +457,7 @@
 
   global.DaeguUI = Object.freeze({
     h, fill, append, $, $$,
-    won, num, short, date, fullDate, clock, time, dateTime, isoDate, groupDigits, messageFor,
+    won, num, short, date, fullDate, dateYear, clock, time, dateTime, isoDate, groupDigits, messageFor,
     api, url, ApiError, onApiError,
     toast, confirmDialog, router, busy, poll, pref,
   });

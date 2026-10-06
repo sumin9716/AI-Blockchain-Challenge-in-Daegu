@@ -68,6 +68,26 @@
   const main = () => document.getElementById("main");
   const shop = () => (S.me && S.me.shop) || {};
 
+  // 진행 중인 결제 요청은 이 탭의 sessionStorage 에도 둔다 — 태블릿을 새로고침해도 번호·결과를 다시 볼 수 있게
+  // (요청은 3분 동안 열려 있어, 잃어버리면 가게가 새 요청을 또 만든다). 저장이 막힌 브라우저에서도 화면은 그대로 돈다.
+  const PENDING_KEY = "pos.pending";
+  function setPending(v) {
+    S.pending = v || null;
+    try {
+      if (S.pending) sessionStorage.setItem(PENDING_KEY, JSON.stringify({ ...S.pending, shop_id: shop().shop_id || null }));
+      else sessionStorage.removeItem(PENDING_KEY);
+    } catch (_) { /* 저장 안 됨 — 메모리 값만 쓴다 */ }
+  }
+  function restorePending() {
+    if (S.pending) return;
+    try {
+      const v = JSON.parse(sessionStorage.getItem(PENDING_KEY) || "null");
+      if (v && v.request_id && v.shop_id && v.shop_id === shop().shop_id) {
+        S.pending = { request_id: String(v.request_id), code: String(v.code || ""), amount: Number(v.amount) || 0 };
+      }
+    } catch (_) { /* 읽을 수 없으면 없는 것으로 */ }
+  }
+
   function stopAll() {
     for (const s of S.stops.splice(0)) {
       try { s(); } catch (_) { /* 이미 멈춤 */ }
@@ -290,7 +310,7 @@
           await loadMe();
           S.notice = null;
           S.amount = "";
-          S.pending = null;
+          setPending(null);
           pin.value = "";
           R.go("#/sale");
         } catch (err) {
@@ -334,8 +354,8 @@
   async function doLogout() {
     try { await api.del("/api/pos/session"); } catch (_) { /* 이미 끝난 세션 */ }
     stopAll();
+    setPending(null);
     S.me = null;
-    S.pending = null;
     S.amount = "";
     S.notice = "로그아웃했습니다.";
     R.go("#/login");
@@ -457,7 +477,7 @@
       });
       if (!ctx.alive()) return;
       if (out) {
-        S.pending = { request_id: out.request_id, code: out.code, amount: out.amount };
+        setPending({ request_id: out.request_id, code: out.code, amount: out.amount });
         S.amount = "";
         R.go(`#/waiting/${encodeURIComponent(out.request_id)}`);
         return;
@@ -481,9 +501,9 @@
       const id = S.pending.request_id;
       try {
         const r = await api.get(url("/api/pos/payment-requests", id));
-        if (r.status !== "waiting" && S.pending && S.pending.request_id === id) S.pending = null;
+        if (r.status !== "waiting" && S.pending && S.pending.request_id === id) setPending(null);
       } catch (e) {
-        if (e.status === 404 && S.pending && S.pending.request_id === id) S.pending = null;
+        if (e.status === 404 && S.pending && S.pending.request_id === id) setPending(null);
       }
     }
     async function refresh() {
@@ -521,7 +541,7 @@
     function finish() {
       finished = true;
       stopAll();
-      if (S.pending && S.pending.request_id === id) S.pending = null;
+      if (S.pending && S.pending.request_id === id) setPending(null);
       loadMe().then(() => { if (ctx.alive()) renderChrome(ctx.path); }).catch(() => {});
     }
 
@@ -725,8 +745,8 @@
   U.onApiError((e) => {
     if (e.status !== 401 || !S.me || (e.code !== "SESSION_EXPIRED" && e.code !== "AUTH_REQUIRED")) return;
     stopAll();
+    setPending(null);
     S.me = null;
-    S.pending = null;
     S.notice = SESSION_GONE;
     setTimeout(() => R.go("#/login"), 0);
   });
@@ -751,6 +771,7 @@
   async function boot() {
     try {
       await loadMe();
+      restorePending();   // 새로고침 전에 만든 결제 요청 — 결제 화면이 아직 대기 중인지 확인해 [번호 다시 보기]를 보인다
     } catch (e) {
       S.me = null;
       if (e.status === 401) {

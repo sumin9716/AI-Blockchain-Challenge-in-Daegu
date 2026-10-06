@@ -10,20 +10,22 @@
 from __future__ import annotations
 
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from typing import Optional
 
 from eth_account import Account
 from eth_account.messages import encode_defunct
 from eth_utils import keccak
-from web3 import Web3
 
 from ..chain import ERROR_MESSAGES, payment_typed_data_json, recover_payment_signer
 from ..config import DEFAULT_POS_PIN
 from ..world import DemoError, MerchantDirectory
 from . import clock, codes, ratelimit
-
-KST = timezone(timedelta(hours=9))
+from .common import KST
+from .common import checksum as _checksum
+from .common import directory as _directory
+from .common import source_label
+from .common import tx_view as _tx_view
 PAYMENT_TTL = 180              # 결제 요청 유효시간(초, 체인 시계) — deadline = world.now() + 180
 CLOSED_KEEP = 3600             # 끝난 요청은 한 시간 뒤 정리
 CUSTOMER_NOTE = "고객 쪽에서 결제가 되지 않았습니다 — 고객 화면을 확인해 주세요."
@@ -64,26 +66,12 @@ def decline_message(code: str, request_id: str, address: str) -> str:
     return f"대구 증명지갑 결제 취소\n결제 번호: {code}\n요청: {request_id}\n지갑 주소: {address}"
 
 
-def _tx_view(tx: Optional[dict]) -> Optional[dict]:
-    return None if not tx else {"hash": tx["hash"], "block": tx["block"], "explorer": tx.get("explorer")}
-
-
-def _checksum(address) -> str:
-    if not isinstance(address, str) or not Web3.is_address(address):
-        raise codes.error("BAD_REQUEST", "지갑 주소 형식이 올바르지 않습니다.")
-    return Web3.to_checksum_address(address)
-
-
 def _shop(world, shop_id: str) -> dict:
     """허용 목록(서구 화이트리스트 + 시연 중 등록한 모의·실데이터 가맹점)의 가게. 없으면 404 UNKNOWN_SHOP."""
     m = world.merchants.whitelist.get(shop_id) or world.merchants.extra.get(shop_id)
     if m is None:
         raise codes.error("UNKNOWN_SHOP", "허용 목록에 없는 가맹점입니다.")
     return m
-
-
-def source_label(m: dict) -> str:
-    return "실데이터" if m.get("real") else "모의" if m.get("simulated") else "공공데이터"
 
 
 def shop_view(m: dict) -> dict:
@@ -384,10 +372,6 @@ def pos_settlements(world, shop_id: str) -> dict:
 # 은행 — 정산 ------------------------------------------------------
 
 
-def _directory(world) -> dict:
-    return {**world.merchants.whitelist, **world.merchants.extra}
-
-
 def settlements_view(world) -> dict:
     """GET /api/admin/operator/settlements — 정산 대기 가맹점(정지 가맹점은 보류)과 정산 내역."""
     with world.lock:
@@ -431,7 +415,8 @@ def settle_batch(world, items: list, staff: str) -> dict:
         if not isinstance(items, list) or not items:
             raise codes.error("BAD_REQUEST", "정산할 가맹점을 하나 이상 골라 주세요.")
         st = world.store
-        batch_id = f"BAT-{1 + len({s['batch_id'] for s in st.settlements}):04d}"
+        st.settle_batches += 1   # 성공 기록으로 세면 모두 실패한 묶음 다음 묶음이 같은 번호를 다시 쓴다
+        batch_id = f"BAT-{st.settle_batches:04d}"
         v = world.chain.voucher.functions
         results = []
         for it in items:

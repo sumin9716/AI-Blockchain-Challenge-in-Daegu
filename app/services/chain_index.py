@@ -214,10 +214,6 @@ class ChainIndex:
         return [{"block": e["block"], "at": e["at"], "tx": e["tx"], "issuer_id": e["args"]["issuerId"],
                  "status_idx": int(e["args"]["statusIndex"])} for e in self._get("CredentialRevoked")]
 
-    def issuer_changes(self) -> list:
-        return [{"block": e["block"], "at": e["at"], "tx": e["tx"], "issuer_id": e["args"]["issuerId"],
-                 "active": bool(e["args"]["active"])} for e in self._get("IssuerActiveChanged")]
-
     def issuer_registrations(self) -> list:
         return [{"block": e["block"], "at": e["at"], "tx": e["tx"], "issuer_id": e["args"]["issuerId"],
                  "controller": e["args"]["controller"], "name": e["args"]["name"]} for e in self._get("IssuerRegistered")]

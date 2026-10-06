@@ -342,8 +342,8 @@ NO_WALLET ──지갑 만들기──▶ READY ──본인확인·① 신청�
 
 | 앱 | 더한 선택자 |
 |---|---|
-| 시민 | `setup-next`(지갑을 만든 뒤 다음 — `wallet-ready` 는 완료 카드), `verify-start`·`verify-continue`, `demo-identity-notice`, `home`(속성 `data-state` = 3.2.1 상태, `data-overlay` = 덧씌운 상태), `journey-start`·`journey-progress`·`journey-recover`, `pay-start`, `reissue-key`(KEY_UNTRUSTED [증명 다시 받기]), `restart`(WORLD_RESET), `contact-info`, `reason-view`, `request-rejected`·`request-again`, `find-submit`·`find-result`·`find-apply`, `tab-home`·`tab-pay`·`tab-places`·`tab-history`, `history-tab-money`·`history-tab-log`·`log-item`, `info-sheet`·`sheet-close`, `result-home`·`result-pay`·`apply-progress`, `not-sent-list`, `pay-new`·`pay-retry`·`pay-error`·`pay-blocked`·`pay-timer`·`pay-question`, `credential-claims`·`credential-link`·`wallet-check-number`, `places-type-<업종>`·`places-more`, `office-logout`, `wipe-confirm-check`. 값 속성: `apply-result[data-result]`(granted·rebound·already_granted·rejected·held·error), `pay-result[data-result]`(approved·failed·declined), `credential-status[data-status]`, `blocked-reason[data-reason]`(3.2.1 덧씌운 상태 이름). 순서: 새 지갑 `start` → `wallet-create` → `setup-next` → `resident-R-101` → `request-credential`, 폰 분실 `recover-start` → `wallet-create` → `verify-start` → `resident-R-102` → `reissue-reason` → `reissue-submit` |
-| 관리자 | `action-rotate-compromised`([유출 대응 교체…] — `action-rotate` 는 [정기 교체…]), `action-revoke-unlisted`·`revoke-idx-input`([번호로 폐기…]), `request-detail`·`review-detail`·`grant-detail`, `tab-reasons`·`tab-decisions`, `events-<대조식 id>-<이벤트>`, `exception-kind-X1`…`X5`, `check-<대조식 id>`, `login-error`·`login-notice`, `forbidden`, `role-badge`·`staff-name`·`logout`·`refresh`. `revoke-category` 는 확인창의 `<select>` 이고 값은 `eligibility`/`technical`(글자는 세부 사유), 고르기 전에는 확인 단추가 꺼진다 |
+| 시민 | `setup-next`(지갑을 만든 뒤 다음 — `wallet-ready` 는 완료 카드), `verify-start`·`verify-continue`, `demo-identity-notice`, `home`(속성 `data-state` = 3.2.1 상태, `data-overlay` = 덧씌운 상태), `journey-start`·`journey-progress`·`journey-recover`, `pay-start`, `reissue-key`(KEY_UNTRUSTED [증명 다시 받기]), `restart`(WORLD_RESET), `contact-info`, `reason-view`, `request-rejected`·`request-again`, `find-submit`·`find-result`·`find-apply`, `tab-home`·`tab-pay`·`tab-places`·`tab-history`, `history-tab-money`·`history-tab-log`·`log-item`, `info-sheet`·`sheet-close`, `result-home`·`result-pay`·`apply-progress`, `not-sent-list`, `pay-new`·`pay-retry`·`pay-error`·`pay-blocked`·`pay-timer`·`pay-question`, `credential-claims`·`credential-link`·`wallet-check-number`, `places-type-<업종>`·`places-more`, `office-logout`, `wipe-confirm-check`. 값 속성: `apply-result[data-result]`(granted·rebound·already_granted·rejected·held·error), `pay-result[data-result]`(approved·failed·declined), `credential-status[data-status]`, `blocked-reason[data-reason]`(3.2.1 덧씌운 상태 이름). 순서: 새 지갑 `start` → `wallet-create` → `setup-next` → `resident-R-101` → `request-credential`, 폰 분실 `recover-start` → `wallet-create` → `verify-start` → `resident-R-102` → `reissue-reason` → `reissue-submit` · 검토 반영 때 더함: `pay-home`(결제 결과의 [홈으로] — 폐기·지갑 이동·서명 교체처럼 되돌릴 수 없는 실패면 주 단추, `pay-retry` 는 일시적인 사유에만), `balance-blocked`(막힌 상태의 잔액 카드 한 줄 — 사용 기한·한도·`places-link` 대신) |
+| 관리자 | `action-rotate-compromised`([유출 대응 교체…] — `action-rotate` 는 [정기 교체…]), `action-revoke-unlisted`·`revoke-idx-input`([번호로 폐기…]), `request-detail`·`review-detail`·`grant-detail`, `tab-reasons`·`tab-decisions`, `events-<대조식 id>-<이벤트>`, `exception-kind-X1`…`X5`, `check-<대조식 id>`, `login-error`·`login-notice`, `forbidden`, `role-badge`·`staff-name`·`logout`·`refresh`. `revoke-category` 는 확인창의 `<select>` 이고 값은 `eligibility`/`technical`(글자는 세부 사유), 고르기 전에는 확인 단추가 꺼진다 · 검토 반영 때 더함: `goto-identity`(재발급 상세에서 꺼진 승인 단추 옆 "본인 확인 칸으로 가기"), `todo-idle`·`idle-link-0`·`idle-link-1`(처리할 일이 모두 0 일 때의 안내와 바로가기), `start-review`(iM뱅크 첫 화면 — 분석 전이고 처리할 일이 있을 때 [부정 의심 검토에서 시작]) |
 | 입구·단말 | 입구 `entry-app`·`entry-admin`·`entry-pos`·`entry-demo` / 단말 `pos-picked`, `login-error`·`login-notice`, `pos-shop-name`, `nav-sale`·`nav-today`·`nav-today-count`, `pos-logout`, `amount-key-00`·`amount-key-back`·`amount-clear`, `quick-5000`·`quick-8000`·`quick-9000`, `limit-note`, `sale-error`, `ended-banner`, `pending-link`, `pay-amount`·`pay-timer`·`approval-no`, `today-refresh`·`sale-row`·`settled-total`, `appeal-received`. `pay-status[data-status]` 는 waiting·approved·expired·cancelled·declined·failed·unknown |
 
 ---
@@ -401,6 +401,7 @@ app/
     payments.py        결제 요청(단말) · 결제 번호 · 결제 의사 데이터 · 서명 확인 · 대납 제출 · 단말 공개 사유 · 매출 · 정산(일괄)
     oversight.py       부정 의심 검토(검토 상태·결제 기록·결정 기록) · 발급기관 정지/재개 · 예산 숫자 · 감사 예외·지급 건 추적 · 관리 조치 기록
     chain_index.py     체인 이벤트 증분 색인(배포 블록부터, 마지막 읽은 블록 기억) + grant/rebind 호출 인자 해석 — 재시작 뒤에도 맞아야 하는 화면의 근거
+    common.py          서비스 공용 도우미 — KST · tx_view(처리 기록 모양) · note_ok(사유 5자) · checksum(EIP-55) · directory(허용 가맹점) · source_label(검토 반영 때 여러 모듈의 같은 함수를 모았다)
   web/
     index.html         입구(새로 만듦) · entrance.css(입구 전용 — CSP 때문에 인라인 <style> 대신)
     demo/              index.html · app.js · style.css  (지금 app/web/ 의 세 파일을 git mv)
@@ -539,13 +540,13 @@ class Store:
 - **잠금**: 서비스 함수는 모두 `with world.lock:`(RLock, `app/world.py:262`). 결제 nonce·잔액 어긋남을 막는 지금 방식 그대로다(`tests/test_api.py:220-254`).
 - **시계는 둘이다.**
   - **벽시계** `services.clock.wall()` = `int(time.time())`: 두 challenge 응답의 `server_time`, KB-JWT·키 소유 증명의 `iat` 검사(PyJWT 의 `iat` 미래 검사와 `sdjwt.verify` 의 `now` 가 모두 벽시계다), 요청 번호·구청 창구 번호·세션·수령 대기 증명의 만료, 속도 제한.
-  - **체인 시계** `world.now()` = 로컬 EVM 이면 `max(벽시계, 최신 블록 시각)`: 결제 `deadline`, 결제 요청 만료, 사업 종료 판단(`ended`, `days_left`), 30일 미정산 계산. 로컬 EVM 은 블록마다 +1초라 거래가 몰리면 체인 시각이 벽시계보다 앞선다(6초에 120건이면 116초 앞섬 — 검토 실측). 사업 종료 시연으로 시각을 옮기면 훨씬 더 앞선다. 그래서 KB `iat` 를 체인 시계 기준으로 만들면 `BAD_KB` 가 간헐적으로 나고, 종료 시연 뒤에는 "지원 기간이 끝났습니다" 대신 "신청 확인 시간이 지났습니다"가 뜬다.
+  - **체인 시계** `world.now()` = 로컬 EVM 이면 `max(벽시계, 최신 블록 시각)`: 결제 `deadline`, 결제 요청 만료, 사업 종료 판단(`ended`, `days_left`), 30일 미정산 계산. 로컬 EVM 은 블록마다 +1초라 거래가 몰리면 체인 시각이 벽시계보다 앞선다(6초에 120건이면 116초 앞섬 — 검토 실측). 사업 종료 시연으로 시각을 옮기면 훨씬 더 앞선다. 반대로 eth-tester 는 앞 블록을 캔 순간에 다음 블록 시각을 정해 두어, 한동안 쉬다 보낸 거래는 몇 분 전 시각으로 찍힌다(지급이 신청보다 먼저인 것처럼 보인다) — 그래서 로컬 EVM 은 거래를 보내기 전에 다음 블록 시각이 벽시계보다 늦으면 벽시계로 당긴다(`Chain._sync_local_clock`, 앞으로만 옮겨 종료 시연과 공존). 그래서 KB `iat` 를 체인 시계 기준으로 만들면 `BAD_KB` 가 간헐적으로 나고, 종료 시연 뒤에는 "지원 기간이 끝났습니다" 대신 "신청 확인 시간이 지났습니다"가 뜬다.
 - **정리**: 각 서비스 진입 때 `store.sweep()` — 만료된 세션·요청 번호·결제 번호·수령 대기 증명을 지운다.
-- **속도 제한**(`services/ratelimit.py`, 고정 창, 클라이언트 = `request.client.host`):
+- **속도 제한**(`services/ratelimit.py`, 고정 창, 클라이언트 = `request.client.host` — 실제 TCP 상대. uvicorn 은 `TRUSTED_PROXY` 를 적었을 때만 그 프록시가 보낸 `X-Forwarded-For` 로 바꾼다, 4.6):
 
   | 대상 | 한도 | 넘으면 |
   |---|---|---|
-  | 결제 번호 조회 실패(`PAYMENT_CODE_UNKNOWN`) | 클라이언트별 1분 20회. 전체 실패가 1분 300회를 넘으면, 그 1분 동안 실패 기록이 있는 클라이언트는 모두 막는다(실패가 없는 클라이언트는 통과) | 429 `TOO_MANY_ATTEMPTS` |
+  | 결제 번호 조회 실패(`PAYMENT_CODE_UNKNOWN`) — 조회 `GET /pay/{code}` 와 승인·취소 `POST /pay/{code}/approve`·`/decline` 이 **같은 계수기**를 쓴다(셋 다 번호를 풀어 없는 번호 404 와 있는 번호 400·409 가 갈리므로, 승인·취소로 맞혀 보는 길이 조회 한도를 건너뛰지 못하게) | 클라이언트별 1분 20회. 전체 실패가 1분 300회를 넘으면, 그 1분 동안 실패 기록이 있는 클라이언트는 모두 막는다(실패가 없는 클라이언트는 통과) | 429 `TOO_MANY_ATTEMPTS` |
   | 지원 신청 요청 번호 만들기 | 클라이언트별 1분 30회, 대기 중 전체 1,000개 | 429 `TOO_MANY_ATTEMPTS` / 429 `CHALLENGE_LIMIT`(오래된 번호를 지우지 않는다 — 진행 중인 시민의 번호가 밀려나지 않게) |
   | 구청 창구 번호 | 구청 창구 세션당 대기 5개(같은 데모 주민을 고른 다른 세션과 따로 센다 — 모의 본인확인이라 누구나 같은 주민을 고를 수 있어, 주민 단위로 세면 남이 한도를 채워 진짜 신청자를 막는다) | 429 `CHALLENGE_LIMIT` |
   | 관리자 로그인 실패 | (클라이언트, 역할)별 60초에 5회 → 60초 잠금 | 429 `LOGIN_LOCKED` |
@@ -553,7 +554,7 @@ class Store:
 
   잠금 키에 클라이언트를 넣어, 남이 틀려서 그 역할 전체가 잠기는 일(역할 단위 잠금의 악용)을 막는다.
 
-  도우미(`services/ratelimit.py`, 상태는 `world.store.rate`·`login_failures`·`login_locks`): 결제 번호 조회는 조회 전에 `check_payment_lookup(store, client)`, 번호가 없을 때 `note_payment_lookup_failure(store, client)`. 지원 신청 요청 번호는 만들 때마다 `check_application_challenge(store, client)`(이 호출도 센다). 넘으면 `DemoError("TOO_MANY_ATTEMPTS", …, 429)`. 대기 1,000개 상한(`CHALLENGE_LIMIT`)은 요청 번호 저장소(`operator.new_nonce`)의 몫이다. 로그인 잠금은 `sessions` 안에서 `locked_for`·`note_failure(limit, window, lock)`·`clear_failures` 로 한다 — `limit` 번째 실패 순간부터 `lock` 초 잠그고, 잠긴 동안에는 맞는 비밀번호도 429 `LOGIN_LOCKED`(응답에 `Retry-After` 헤더와 `error.retry_after` 초).
+  도우미(`services/ratelimit.py`, 상태는 `world.store.rate`·`login_failures`·`login_locks`): 결제 번호 조회·승인·취소는 번호를 풀기 전에 `check_payment_lookup(store, client)`, 번호가 없을 때 `note_payment_lookup_failure(store, client)`(`payments._by_code` 한 곳). 지원 신청 요청 번호는 만들 때마다 `check_application_challenge(store, client)`(이 호출도 센다). 넘으면 `DemoError("TOO_MANY_ATTEMPTS", …, 429)`. 대기 1,000개 상한(`CHALLENGE_LIMIT`)은 요청 번호 저장소(`operator.new_nonce`)의 몫이다. 로그인 잠금은 `sessions` 안에서 `locked_for`·`note_failure(limit, window, lock)`·`clear_failures` 로 한다 — `limit` 번째 실패 순간부터 `lock` 초 잠그고, 잠긴 동안에는 맞는 비밀번호도 429 `LOGIN_LOCKED`(응답에 `Retry-After` 헤더와 `error.retry_after` 초).
 
 ### 4.6 설정값 (`app/config.py`, `.env.example`)
 
@@ -564,12 +565,13 @@ class Store:
 | `KB_LEEWAY_SECONDS` | `60` | KB-JWT·키 소유 증명의 `iat` 가 서버 벽시계보다 앞서도 받아 주는 폭(6.1) |
 | `DEMO_API_ENABLED` | `1` | `0` 이면 `/demo` 와 기존 `/api/*` 17개를 404 로 닫는다. `1` 이어도 기존 `/api/*` 는 루프백 클라이언트만 받는다(5.8) |
 | `PUBLIC_HOST` | 비움 | 폰에서 여는 주소의 호스트(예: `192.168.0.5` 또는 mkcert 로 만든 이름). Host 허용 목록과 기대 Origin 에 들어간다. `HOST` 가 루프백이 아니면 필수 |
-| `PUBLIC_ORIGIN` | 비움 | 기대 Origin 을 직접 정할 때(예: 리버스 프록시 뒤 `https://wallet.example`). 비면 `HOST`·`PORT`·`SSL_*`·`PUBLIC_HOST` 로 만든다 |
+| `PUBLIC_ORIGIN` | 비움 | 기대 Origin 을 직접 정할 때(예: 리버스 프록시 뒤 `https://wallet.example`). 비면 `HOST`·`PORT`·`SSL_*`·`PUBLIC_HOST` 로 만든다. 정하면 그 Host 로 들어온 요청은 상대가 127.0.0.1 이어도 기존 `/api/*` 를 쓸 수 없다(5.8) |
+| `TRUSTED_PROXY` | 비움 | 리버스 프록시 주소(쉼표로 여럿). 적으면 `uvicorn.run(proxy_headers=True, forwarded_allow_ips=…)` — 그 프록시가 보낸 `X-Forwarded-For` 로 클라이언트 주소(속도 제한·로그인 잠금 키)를 정한다. 비면 `proxy_headers=False` 라 전달 헤더를 읽지 않는다(uvicorn 기본값은 127.0.0.1 이 보낸 헤더를 믿어, 같은 컴퓨터에서 보낸 헤더 한 줄로 클라이언트 주소가 바뀐다) |
 | `PROGRAM_BUDGET` | `30000000` | 사업 예산(원). 시연 기본값이며 화면에 "시연 기본값 — 실제 예산 아님"을 표시한다. `0` 이면 예산 숫자를 숨긴다 |
 | `SSL_CERTFILE` · `SSL_KEYFILE` | 비움 | 채우면 `uvicorn.run(ssl_certfile=…, ssl_keyfile=…)` — 실제 폰으로 같은 네트워크에서 시연할 때(6.5) |
 | `SERVE_SELFTEST` | `0` | `1` 이면 `/static/shared/selftest.html` 을 제공한다(E2E 전용, 6.5) |
 
-`Settings` 필드 이름은 변수 이름의 소문자다(`admin_password_issuer` … `admin_password_auditor`, `pos_pin`, `kb_leeway_seconds`, `demo_api_enabled`(bool), `public_host`, `public_origin`, `program_budget`, `ssl_certfile`, `ssl_keyfile`, `serve_selftest`(bool)) — 그리고 기대 Origin 을 만들려고 `host`·`port`(`HOST`·`PORT`). 역할로 비밀번호를 찾을 때는 `settings.admin_password(role)`, 기본값 비교는 `config.DEFAULT_ADMIN_PASSWORDS`·`DEFAULT_POS_PIN`.
+`Settings` 필드 이름은 변수 이름의 소문자다(`admin_password_issuer` … `admin_password_auditor`, `pos_pin`, `kb_leeway_seconds`, `demo_api_enabled`(bool), `public_host`, `public_origin`, `trusted_proxy`, `program_budget`, `ssl_certfile`, `ssl_keyfile`, `serve_selftest`(bool)) — 그리고 기대 Origin 을 만들려고 `host`·`port`(`HOST`·`PORT`). 역할로 비밀번호를 찾을 때는 `settings.admin_password(role)`, 기본값 비교는 `config.DEFAULT_ADMIN_PASSWORDS`·`DEFAULT_POS_PIN`.
 
 `app/__main__.py` 시작 검사 — `HOST` 가 `127.0.0.1`·`localhost`·`::1` 이 아니면:
 
@@ -577,6 +579,8 @@ class Store:
 - `POS_PIN` 이 기본값(`0000`)이면 같은 방식으로 끝낸다.
 - `PUBLIC_HOST`(또는 `PUBLIC_ORIGIN`)가 비면 "폰에서 여는 주소를 PUBLIC_HOST 에 적어 주세요" 한 줄을 내고 끝낸다(Host 허용 목록을 만들 수 없다).
 - `DEMO_API_ENABLED=1` 이면 "기존 통합 시연 화면(/demo)의 API 는 이 컴퓨터에서만 받습니다" 한 줄을 낸다.
+
+`HOST` 와 관계없이: `PUBLIC_ORIGIN` 과 `DEMO_API_ENABLED=1` 을 함께 쓰면 "리버스 프록시를 거친 요청은 기존 통합 시연 화면(/demo)의 API 를 쓸 수 없습니다", `PUBLIC_ORIGIN` 이 있는데 `TRUSTED_PROXY` 가 비면 "리버스 프록시 뒤라면 TRUSTED_PROXY 에 프록시 주소를 적어 주세요 — 없으면 속도 제한이 모든 손님을 한 클라이언트로 셉니다" 한 줄을 낸다(시작은 막지 않는다).
 
 ### 4.7 서비스 함수 목록 (WP1a ↔ WP1b 경계)
 
@@ -588,7 +592,7 @@ class Store:
 | `sessions` (WP1a) | `create_citizen(world, resident_id)`, `create_admin(world, role, password, staff_name, client)`, `create_pos(world, shop_id, pin, client)` — 셋은 응답 본문에 라우터가 쿠키로 옮길 `"token"` 을 더해 돌려준다, `get(world, kind, token)` → 세션 기록 + `token`, `delete(world, kind, token)`, `admin_view(world, session)`(로그인·`me` 응답의 공통 부분), `allowed_shops(world)`(단말을 열 수 있는 가게 = 화이트리스트 + `extra`) |
 | `issuance` | `office_me(world, resident_id)`, `office_challenge(world, resident_id, purpose, request_id=None, session=None)`(대기 5개 한도를 `session` 단위로 센다 — 4.5), `create_request(world, resident_id, body)`, `request_status(world, resident_id, request_id)`, `pickup(world, resident_id, request_id, proof_jwt)` → `{credential, ack_token}`, `ack(world, resident_id, request_id, ack_token)`, `list_requests(world, status)`, `request_detail(world, request_id)`, `approve(world, request_id, staff, identity_check=None, override_note=None)`, `reject(world, request_id, staff, public_reason, internal_note)`, `stop_previous(world, request_id, staff, identity_check, public_reason=None)`, `ledger(world, status, q)`, `revoke(world, idx, staff, category, public_reason, internal_note, unlisted)`, `keys(world)`, `rotate(world, staff, compromised, note)`, `retire(world, staff, thumbprint, note)`, `credential_status(world, kid, idx)` |
 | `enrollment` | `program_view(world)`, `new_challenge(world, program_id, address, client)`, `apply(world, body)`, `applications(world, result)`, `grants(world)`, `wallet_view(world, address)` |
-| `payments` | `create_request(world, shop_id, amount)`, `pos_status(world, shop_id, request_id)`, `cancel(world, shop_id, request_id)`, `lookup(world, code, address, client)`, `approve(world, code, address, nonce, signature)`, `decline(world, code, address, signature)`, `pos_me(world, shop_id)`, `sales(world, shop_id, date)`, `pos_settlements(world, shop_id)`, `settlements_view(world)`, `settle_batch(world, items, staff)`, `search_merchants(world, q, type, limit, scope="citizen")`(`scope="pos"` 는 `GET /api/pos/shops`) |
+| `payments` | `create_request(world, shop_id, amount)`, `pos_status(world, shop_id, request_id)`, `cancel(world, shop_id, request_id)`, `lookup(world, code, address, client)`, `approve(world, code, address, nonce, signature, client=None)`, `decline(world, code, address, signature, client=None)`(세 함수 모두 `client` 로 결제 번호 조회 한도를 함께 센다 — 4.5), `pos_me(world, shop_id)`, `sales(world, shop_id, date)`, `pos_settlements(world, shop_id)`, `settlements_view(world)`, `settle_batch(world, items, staff)`, `search_merchants(world, q, type, limit, scope="citizen")`(`scope="pos"` 는 `GET /api/pos/shops`) |
 | `oversight` | `todo(world, role)`, `scan(world, staff)`, `queue(world)`, `merchant_payments(world, shop_id, days, viewer)`, `suspend(world, shop_id, staff, viewer, body)`, `restore`·`dismiss`·`appeal_received`·`uphold(world, shop_id, staff, body)`, `decisions(world, shop_id)`, `merchants(world, q, status, limit)`, `program(world)`, `advance(world, staff)`, `burn(world, staff)`, `issuers(world)`, `set_issuer_active(world, kid, active, staff, note)`, `budget(world)`, `audit_exceptions(world)`, `audit_grants(world, filters)`, `audit_grant_detail(world, tx)`, `audit_events(world, filters)`, `audit_actions(world, filters)`, `record_action(world, role, staff, action, target, note, tx)` |
 
 ---
@@ -823,7 +827,7 @@ class Store:
            "tx": {"hash": "0x…", "block": 315, "explorer": null}}
 응답 거절 {"ok": false, "error": {"code": "InsufficientBalance", "message": "지원금 잔액이 부족합니다."}, "balance": 5000, "request_open": true}
 ```
-승인번호(`approval_no`)는 기존 규칙(`World.pay`) 그대로 `"A"` + 영수증 번호(`receiptRef`) 앞 16진 8자리 = **9자**다(예 `A3B6F0C19`). 화면은 길이를 가정하지 않는다. 4xx: 404 `PAYMENT_CODE_UNKNOWN`, 410 `PAYMENT_EXPIRED`, 409 `PAYMENT_CLOSED`, 409 `STALE_NONCE`(보낸 `nonce` 가 체인 `nonces(주소)` 와 다름 — 다시 조회해 서명), 400 `BAD_SIGNATURE`(복원한 서명자가 주소와 다름).
+승인번호(`approval_no`)는 기존 규칙(`World.pay`) 그대로 `"A"` + 영수증 번호(`receiptRef`) 앞 16진 8자리 = **9자**다(예 `A3B6F0C19`). 화면은 길이를 가정하지 않는다. 4xx: 404 `PAYMENT_CODE_UNKNOWN`, 410 `PAYMENT_EXPIRED`, 409 `PAYMENT_CLOSED`, 409 `STALE_NONCE`(보낸 `nonce` 가 체인 `nonces(주소)` 와 다름 — 다시 조회해 서명), 400 `BAD_SIGNATURE`(복원한 서명자가 주소와 다름, 16진이 아닌 서명 — 접두어는 `0x`·`0X` 둘 다 받는다), 429 `TOO_MANY_ATTEMPTS`(조회와 같은 번호 조회 한도 — 4.5).
 
 **고객 쪽 실패는 결제 요청을 닫지 않는다.** `InsufficientBalance`·`CredentialRevoked`·`UntrustedIssuerKey`·`IssuerInactive`·`BadSignature`·`BAD_SIGNATURE`·`STALE_NONCE` 는 요청을 `waiting` 으로 두고 `last_attempt` 에 시각과 단말 공개 사유만 적는다(`request_open: true`). 잔액 0 인 주소로 남의 결제 번호를 승인해 그 결제를 끝내 버리는 방해가 통하지 않는다. 요청을 닫는 것은 가맹점 쪽 사유(`MerchantNotAllowed`·`ExceedsPerPaymentLimit` → `failed`), 사업 종료(`ProgramEnded` → `failed`), 만료(`SignatureExpired`·시간 초과 → `expired`), 단말 취소, 고객 취소(서명 필요)뿐이다.
 
@@ -832,7 +836,7 @@ class Store:
 요청 {"address": "0x12aB…9f3C", "signature": "0x…(EIP-191)"}
 응답 {"ok": true, "status": "declined"}
 ```
-서명 문장(지갑이 스스로 만든다): `"대구 증명지갑 결제 취소\n결제 번호: 482913\n요청: PAY-5D2E9A\n지갑 주소: 0x12aB…9f3C"`. 서버는 복원 주소 = `address` 이고 그 주소에 `grantRef` 가 있는지(수급자인지) 본다. 오류: 400 `BAD_SIGNATURE`, 403 `NOT_BENEFICIARY`, 409 `PAYMENT_CLOSED`.
+서명 문장(지갑이 스스로 만든다): `"대구 증명지갑 결제 취소\n결제 번호: 482913\n요청: PAY-5D2E9A\n지갑 주소: 0x12aB…9f3C"`. 서버는 복원 주소 = `address` 이고 그 주소에 `grantRef` 가 있는지(수급자인지) 본다. 오류: 400 `BAD_SIGNATURE`, 403 `NOT_BENEFICIARY`, 404 `PAYMENT_CODE_UNKNOWN`, 409 `PAYMENT_CLOSED`, 429 `TOO_MANY_ATTEMPTS`(조회와 같은 번호 조회 한도 — 4.5).
 
 ### 5.4 가맹점 단말 API `/api/pos`
 
@@ -915,6 +919,8 @@ class Store:
 응답 {"request_id": "REQ-7F3A2C", "status": "approved", "status_idx": 2876543210,
       "revoked_previous": {"status_idx": 1234567, "tx": {"hash": "0x…", "block": 320, "explorer": null}}}
 ```
+`revoked_previous` 는 지원금에 연결된 이전 증명(체인)이다. 대장에 남아 있던 같은 가구의 다른 유효 증명(지급 뒤 다시 받았지만 신청하지 않은 증명 등)도 함께 멈추면 더한 키 `"revoked_also": [{"status_idx": …, "tx": {…}}]` 로 알리고, 그 폐기마다 `issuer.revoke` 조치 기록을 남긴다(감사 "담당자 기록 없음"에 잘못 뜨지 않게). 처리된 신청의 상세(`GET …/requests/{id}`)는 이 신청으로 발급한 증명을 "이전 증명"으로 보지 않고, 신규 신청은 대기 중일 때만 `reissue` 칸을 준다.
+
 신규 발급(이 가구의 이전 증명이 없을 때)과 지갑 키가 그대로인 재발급(`key_rotated`)은 `identity_check` 없이 승인한다. **지갑 키가 바뀌는 재발급**(분실·기기 변경·브라우저 초기화)은 `identity_check` 가 필수다(422 `IDENTITY_CHECK_REQUIRED`) — 승인하면 남은 지원금이 새 지갑으로 옮겨지기 때문이다. "지갑 키가 바뀌는가"는 신청 종류·사유가 아니라 **이 가구의 이전 증명(대장 항목 또는 체인의 `linked_previous`)이 있고 그 지갑 키 지문 ≠ 새 지갑 키 지문인가**로 판단한다. 이전 키 지문을 모르면(서버 재시작 뒤 대장이 비었을 때) 다르다고 본다. `reason: "key_rotated"` 를 적고 다른 키로 신청해 본인 확인 없이 지원금을 옮기는 우회를 막으려는 것이다(상세의 `reissue.keys_differ` 와 같은 값). 승인은 `linked_previous` 가 미폐기면 함께 폐기한다(이미 `stop-previous` 로 멈췄으면 `"revoked_previous": {"status_idx": …, "already_revoked": true}`). 판정이 "대상 아님"이면 409 `NOT_ELIGIBLE` — 단, 판정이 "대상 아님 — 폐기 사유"이고 `override_note`(5자 이상)가 있으면 승인하고 `issuer.approve_after_revoke` 로 기록한다. 그 밖의 오류: 404, 409 `REQUEST_CLOSED`, 409 `HOLDER_KEY_IN_USE`(이 보유자 키가 다른 주민의 유효 증명에 묶임).
 
 **`POST /api/admin/issuer/requests/{id}/stop-previous`** — 분실 신고 접수: 본인 확인 뒤 예전 증명을 바로 멈춘다(재발급 승인 전에도 할 수 있다)
@@ -953,7 +959,7 @@ class Store:
 | 메서드·경로 | 요청 | 응답(요지) | 오류 |
 |---|---|---|---|
 | `GET /api/admin/operator/applications?result=rejected` | — | `{"items": [{"app_id": "APP-91C0", "at": …, "address": "0x12aB…9f3C", "result": "granted", "amount": 150000, "children": 1, "error": null, "steps": ["ok","ok","ok","ok","ok","ok"], "received": [{"label": "아동급식 지원 대상", "value": true}, {"label": "사업 전용 가명 번호", "value": "0x8d1c…42ef"}, …], "over_disclosed": [], "tx": "0x…"}], "counts": {"granted": 2, "rebound": 1, "rejected": 1, "held": 0}, "note": "통합 시연 화면(/demo)의 신청은 여기에 기록되지 않습니다."}` | — |
-| `GET /api/admin/operator/grants` | — | `{"items": [{"address": "0x12aB…", "granted": 150000, "balance": 142000, "status_idx": 2876543210, "credential": "valid", "key_trusted": true, "source": "app", "at": …, "tx": "0x…"}], "totals": {"granted": 600000, "outstanding": 584000}}` — 내장 지갑 주소면 `"source": "demo"` | — |
+| `GET /api/admin/operator/grants` | — | `{"items": [{"address": "0x12aB…", "granted": 150000, "balance": 142000, "status_idx": 2876543210, "credential": "valid", "key_trusted": true, "source": "app", "at": …, "tx": "0x…"}], "totals": {"granted": 600000, "outstanding": 584000}}` — 내장 지갑 주소면 `"source": "demo"`, 지원 신청 기록이 없으면(재시작 전·서버 밖 지급) `"source": "unrecorded"`(콘솔 배지 "기관 기록 없음") | — |
 | `GET /api/admin/operator/merchants?q=&status=suspended&limit=50` | — | `{"count": 1, "items": [{"shop_id": "SIM-R031", "name": "[모의] 음식점 R031", "type": "일반음식점", "source": "모의", "active_onchain": false, "case": {"case_no": "검토-20261006-0003", "status": "suspended_waiting"}, "receivable": 0}]}` | — |
 | `POST /api/admin/operator/fraud/scan` | `{}` | `{"scanned_at": …, "source": "simulated", "method": "규칙 점수(업종 안의 강건 z점수) + 이상치 순위(IsolationForest, 참고용)", "evaluation_note": "합성 데이터로만 평가 — 실제 성능 아님", "counts": {"정지 권고": 3, "확인 필요": 4}, "queue": [{"shop_id": "SIM-R031", "name": "…", "level": "정지 권고", "reasons": [{"rule": "한도 금액 결제 비율", "value": 0.42, "category_median": 0.08}], "case": {"case_no": "검토-20261006-0003", "status": "open"}}], "registered": 0}` — `registered` 는 이번에 체인에 새로 등록한 모의 가맹점 수 | 체인(모의 가맹점 등록) 오류 |
 | `GET /api/admin/operator/fraud/queue` | — | 마지막 분석 결과(다시 분석하지 않음). 분석 전이면 `{"scanned_at": null, "queue": []}` | — |
@@ -1094,7 +1100,7 @@ class Store:
 | `NOT_LOCAL` · `NO_KEY` · `NO_MERCHANT` · `NO_CREDENTIAL` | 400 | 기존 코드 그대로(`app/world.py`) |
 | 검증 코드 `UNTRUSTED_ISSUER` … `REQUIREMENTS_NOT_MET` | 200 `ok:false` | 기존 `CODE_TO_STEP` (`app/world.py:64-72`) + `ISSUER_INACTIVE` |
 | 체인 코드 `MerchantNotAllowed` 등(두 컨트랙트 custom error, 중복 제외 25개) | 400 또는 200 `ok:false` | 기존 `ERROR_MESSAGES` (`app/chain.py:90-116`). 지원 신청·결제에서는 200 `ok:false`, 관리자 조치에서는 400 |
-| `INTERNAL` | 500 | 기존 처리기(`app/main.py:58-64`) |
+| `INTERNAL` | 500 | 기존 처리기(`app/main.py` `unexpected_error`). 이 컴퓨터에서만 연 서버(`HOST` 루프백이고 `PUBLIC_ORIGIN` 없음)면 문구에 예외 종류를 붙이고, 폰·외부·프록시 뒤에 연 서버는 붙이지 않는다(서버 로그에만) |
 
 ### 5.8 그대로 두는 기존 `/api/*` (`/demo` 전용)
 
@@ -1102,14 +1108,14 @@ class Store:
 
 이 경로들에는 인증이 없고 새 앱과 같은 `World` 를 쓴다. 그대로 열어 두면 새 관리자 API 의 역할 검사를 누구나 건너뛸 수 있다 — 검토 실측: `POST /api/monitor/restore {shop_id: 달서구 가맹점}` 이 200 이고 화이트리스트 밖 가게가 체인에서 결제 가능해졌다. iM뱅크가 정지한 가게를 사유·기록 없이 풀 수 있다. `Content-Type` 없는 `{"compromised": true}` 로 `rotate-key` 를 부르면 200 이고, 시민 앱의 모든 증명과 지원금이 `UntrustedIssuerKey` 로 멈춘다. 그래서:
 
-1. **루프백 전용**: 17개 모두 클라이언트 주소가 `127.0.0.1`·`::1`·`testclient`(TestClient 기본값) 가 아니면 403 `DEMO_LOCAL_ONLY`. 실제 폰 시연(`HOST` 공개 + `SSL_*`)에서도 같은 와이파이의 다른 기기는 이 경로를 부를 수 없다. `/demo` 화면과 녹화·캡처 스크립트는 서버를 켠 컴퓨터에서 돈다.
+1. **루프백 전용**: 17개 모두 클라이언트 주소가 `127.0.0.1`·`::1`·`testclient`(TestClient 기본값) 가 아니면 403 `DEMO_LOCAL_ONLY`. 실제 폰 시연(`HOST` 공개 + `SSL_*`)에서도 같은 와이파이의 다른 기기는 이 경로를 부를 수 없다. `/demo` 화면과 녹화·캡처 스크립트는 서버를 켠 컴퓨터에서 돈다. 클라이언트 주소는 실제 TCP 상대다(`proxy_headers=False`, 4.6). 같은 컴퓨터의 리버스 프록시가 넘긴 요청도 막는다 — `Forwarded`·`X-Forwarded-For`·`X-Forwarded-Host`·`X-Real-IP` 헤더가 있거나, `PUBLIC_ORIGIN` 을 쓰는데 `Host` 가 `127.0.0.1`·`localhost` 가 아니면 상대가 127.0.0.1 이어도 루프백으로 보지 않는다. 경로는 비교하기 전에 정규화한다(겹친 `/` 줄이기·`.`·`..` 풀기·소문자) — 정적 파일은 `/static//demo/app.js` 처럼 겹친 빗금도 같은 파일로 내주므로, 문자열 그대로 비교하면 닫아 둔 `/demo`·자체 점검 화면이 열린다.
 2. **Host·Origin**: 5.1 의 두 검사가 이 경로에도 걸린다. 서버를 켠 컴퓨터의 브라우저가 방문한 다른 사이트가 `no-cors` 요청이나 DNS rebinding 으로 이 경로를 누르는 것(CSRF)을 막는다. TestClient 는 `Origin` 을 보내지 않아 `tests/test_api.py` 는 그대로 통과하고, `/demo` 화면은 같은 출처라 통과한다.
 3. **조치 기록**: 상태를 바꾸는 경로(발급·지급·결제·폐기·종료·키 교체·키 폐기·모의 가맹점 등록·분석·정지·해제·초기화)는 `AuditAction(role="demo", staff="통합 시연 화면 · 인증 없음", action="demo.<경로 이름>")` 으로 남긴다(초기화는 기록 자체를 지우므로 새 `Store` 의 첫 기록으로 남긴다).
 4. **정지 해제 범위**: `set_merchant_suspended` 의 해제는 화이트리스트·`extra` 에 있는 가게만 받는다(4.3).
 5. **`/api/state` 의 검증 결과**: `last_verification` 은 내장 지갑 신청(`enroll`·`reverify`)일 때만 바뀐다(4.3 `record_last`).
 6. `DEMO_API_ENABLED=0` 이면 17개와 `/demo` 를 404 로 닫는다.
 
-시험: `test_legacy_routes_are_loopback_only`(TestClient `client=("192.168.0.9", 50000)` → 403), `test_legacy_mutations_refuse_cross_origin`(`Origin: https://evil.example` → 403, `Host: evil.example` → 400), `test_legacy_mutations_are_audited`, `test_restore_only_whitelisted_merchants`.
+시험: `test_legacy_routes_are_loopback_only`(TestClient `client=("192.168.0.9", 50000)` → 403), `test_legacy_routes_refuse_proxied_requests`, `test_paths_are_normalized_before_policy`, `test_legacy_mutations_refuse_cross_origin`(`Origin: https://evil.example` → 403, `Host: evil.example` → 400), `test_legacy_mutations_are_audited`, `test_restore_only_whitelisted_merchants`.
 
 ---
 
@@ -1587,11 +1593,11 @@ class BrowserWallet:
 | L6 | 브라우저 저장소가 지워질 수 있다 | Safari 7일 규칙, 저장 공간 정리, 사용자의 데이터 삭제 → 재발급까지 결제 불가 | 6.5 |
 | L7 | 보안 컨텍스트가 필요하다 | 같은 와이파이의 폰으로 http 주소를 열면 지갑을 못 만든다. https 설정(`SSL_*`·`PUBLIC_HOST`)이 필요 | 6.5 |
 | L8 | `/demo` 와 새 앱이 한 `World` 를 쓴다 | `/demo` 의 "처음부터 다시"·키 교체·정지가 새 앱에도 반영된다. 1판 설계대로라면 인증 없이, 같은 와이파이의 누구나 그리고 **다른 사이트도(CSRF — `Content-Type` 없는 `no-cors` 요청)** 누를 수 있었다 → 이번 판은 서버를 켠 컴퓨터에서만 받고 Host·Origin 검사로 막으며, 조치 기록에 "통합 시연 화면 · 인증 없음"으로 남긴다. 남는 것: 서버를 켠 컴퓨터를 쓰는 사람은 인증 없이 누를 수 있다(`DEMO_API_ENABLED=0` 으로 닫음) | 5.8 |
-| L9 | 공개 원장의 가명정보는 그대로 | 가명 주소의 지급·결제·정산이 이어지고, 재연결은 예전 주소→새 주소 연결을 남긴다. 아동 수는 지급액으로 드러난다. 가게는 자기 결제의 트랜잭션에서 수급자 가명 주소를 알고, 체인 `isRevoked` 나 공개 지갑 조회의 `blocked_reason` 으로 폐기 여부를 알아낼 수 있다 — 단말이 사유를 감추는 것은 낙인을 줄일 뿐 막지 못한다 | B5 |
+| L9 | 공개 원장의 가명정보는 그대로 | 가명 주소의 지급·결제·정산이 이어지고, 재연결은 예전 주소→새 주소 연결을 남긴다. 아동 수는 지급액으로 드러난다. 가게는 자기 결제의 트랜잭션에서 수급자 가명 주소를 알고, 체인 `isRevoked` 나 공개 지갑 조회의 `blocked_reason` 으로 폐기 여부를 알아낼 수 있다 — 단말이 사유를 감추는 것은 낙인을 줄일 뿐 막지 못한다. 공개 지갑 조회(`GET /api/citizen/wallet/{주소}`)는 주소만 알면 잔액과 이용 내역 전체(가맹점 이름·금액·승인번호·시각)를 인증·속도 제한 없이 돌려준다 — 체인에 이미 있는 정보를 읽기 쉽게 모은 것이라 그대로 두었다(수급자 신원은 나오지 않는다). 더 강한 보호가 필요하면 이 경로에 속도 제한을 걸거나 내역을 주소 주인 서명 뒤로 가린다 | B5 |
 | L10 | 제시물 연결 가능·발급기관 노출 | 같은 증명을 두 번 내면 이어진다. `iss`·`kid` 로 서구가 드러난다. 지원 신청 기록의 보유자 공개키도 같은 증명의 제시를 잇는 식별자다 | T3 |
 | L11 | 정산 보류는 앱 규칙이다 | 컨트랙트 `settle` 은 정지 가맹점도 받는다. 금액 일부 정산·결제 취소 경로도 없다 | T6 |
 | L12 | 결제 확정 대기가 없다 | 영수증을 받으면 승인으로 본다. Amoy 의 블록 재편성 처리 없음 | T7 |
-| L13 | 6자리 결제 번호는 추측할 수 있다 | 대기 3분 동안 100만 개 중 하나. 조회 실패 제한(클라이언트별 1분 20회, 전체 실패 1분 300회)으로 늦추고, 맞혀도 고객 쪽 실패로는 요청이 닫히지 않으며 취소에는 수급자 서명이 필요하다. 남는 것: 다른 수급자가 번호를 맞히면 자기 서명으로 남의 결제를 취소할 수 있다(단말은 [다시 요청]으로 새 번호를 낸다) | N6, 4.5 |
+| L13 | 6자리 결제 번호는 추측할 수 있다 | 대기 3분 동안 100만 개 중 하나. 조회 실패 제한(클라이언트별 1분 20회, 전체 실패 1분 300회 — 조회·승인·취소가 같은 계수기)으로 늦추고, 맞혀도 고객 쪽 실패로는 요청이 닫히지 않으며 취소에는 수급자 서명이 필요하다. 남는 것: 다른 수급자가 번호를 맞히면 자기 서명으로 남의 결제를 취소할 수 있다(단말은 [다시 요청]으로 새 번호를 낸다) | N6, 4.5 |
 | L14 | 역할별 공용 비밀번호·공용 단말 PIN | 담당자 이름은 스스로 적는 값이다. 개인별 책임 추적이 약하다. 단말 PIN 이 모든 가게 공용이라 가게별 잠금은 의미가 약하다 — 클라이언트별 전체 잠금으로 보완하고, 외부에 열 때 기본 PIN 이면 시작하지 않는다 | N9, 4.5 |
 | L15 | 발급기관 하나, 사업 하나 | 다른 구청·다른 사업 시나리오 없음. 월별 지급 없음(N14) | N8 |
 | L16 | 다른 앱·페이지가 지갑을 속이는 경우 | 시민 지갑은 번호 끝이 자기 주소인 요청 번호에만 제시하고, 다른 출처의 페이지는 이 지갑의 키를 쓸 수 없다. 남는 것은 이 서버의 코드 자체가 바뀌는 경우(L17) | 6.3 |
@@ -1655,7 +1661,7 @@ class BrowserWallet:
 
 | 코드 | 시민 앱 문구 |
 |---|---|
-| `REVOKED` · `CredentialRevoked` | 서구청이 이 증명을 폐기해 지원금을 쓸 수 없습니다. 홈의 [사유 보기]에서 날짜와 사유를 확인할 수 있습니다. |
+| `REVOKED` · `CredentialRevoked` | 서구청이 이 증명을 폐기해 지원금을 쓸 수 없습니다. 홈에서 날짜와 사유를 확인할 수 있습니다. |
 | `UNTRUSTED_ISSUER` · `UntrustedIssuerKey` | 서구청 서명이 바뀌어 증명을 새로 받아야 합니다. 새 증명을 받으면 남은 지원금을 다시 쓸 수 있습니다. |
 | `ISSUER_INACTIVE` · `IssuerInactive` | 지금은 이 증명을 쓸 수 없습니다. 대구시가 발급기관을 확인하고 있습니다. |
 | `EXPIRED` | 증명 유효기간이 지났습니다. 서구청에 다시 신청해 주세요. |

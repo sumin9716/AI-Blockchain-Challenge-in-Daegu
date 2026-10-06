@@ -104,10 +104,6 @@ CITIZEN_CODES = (
 )
 
 
-def status_of(code: str, default: int = 400) -> int:
-    return ERRORS.get(code, (default, ""))[0]
-
-
 def error(code: str, message: Optional[str] = None, status: Optional[int] = None):
     """표의 상태 코드·기본 메시지로 DemoError 를 만든다. `raise codes.error("AUTH_REQUIRED")`."""
     from ..world import DemoError   # 순환을 피하려고 여기서 가져온다

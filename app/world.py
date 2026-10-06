@@ -463,7 +463,7 @@ class World:
                     "revoked_previous": out["revoked_previous"]}
 
     def issue_credential(self, *, subject: str, claims: dict, holder_jwk: dict, meta: Optional[dict] = None) -> dict:
-        """가구(subject)의 증명을 holder_jwk 에 묶어 발급하고 발급대장에 적는다. `{cred, revoked_previous}`.
+        """가구(subject)의 증명을 holder_jwk 에 묶어 발급하고 발급대장에 적는다. `{cred, revoked_previous, revoked_all}`.
 
         1) 같은 가구의 유효 증명은 먼저 폐기한다 — 메모리 대장(issuer.active)과 체인(linked_previous) 둘 다 본다.
            서버를 다시 켜 메모리가 비어도 지원금에 연결된 이전 증명을 체인에서 찾아 멈춘다(설계 6.4, B4).
@@ -483,6 +483,7 @@ class World:
             iid = self.issuer.issuer_id
 
             revoked_previous = None
+            revoked_all = []   # 이번에 멈춘 이전 증명 전부(대장의 유효 증명과 체인에 연결된 증명이 다를 수 있다)
             stale = []
             if self.issuer.active.get(subject) is not None:
                 stale.append(int(self.issuer.active[subject]))
@@ -495,7 +496,8 @@ class World:
                 # 한 가구에 유효한 증명은 하나만: 재발급하면 이전 증명을 먼저 폐기한다
                 done = self.revoke_index(prev, category="technical", public_reason="재발급으로 예전 증명을 멈췄습니다.",
                                          staff=meta.get("approved_by"), label=labels["revoke_previous"])
-                revoked_previous = revoked_previous or {"status_idx": prev, "tx": done["tx"]}
+                revoked_all.append({"status_idx": prev, "tx": done["tx"]})
+                revoked_previous = revoked_previous or revoked_all[-1]
 
             idx = secrets.randbelow(2**32)
             while idx in self.issuer.ledger or reg.isRevoked(iid, idx).call():
@@ -536,7 +538,7 @@ class World:
                 "revoked_by": None, "revoke_tx": None,
             }
             self.issuer.active[subject] = idx
-            return {"cred": cred, "revoked_previous": revoked_previous}
+            return {"cred": cred, "revoked_previous": revoked_previous, "revoked_all": revoked_all}
 
     @property
     def issuer_iss(self) -> str:
@@ -1244,7 +1246,9 @@ class World:
                     "citywide_count": len(self.merchants.records),
                     "featured": shown + [OUTSIDE_MERCHANT],
                     "pos": self.merchants.pos,
-                    "suspended": self.merchants.suspended,
+                    # 내부 메모·담당자 이름은 빼고 낸다 — 인증 없는 경로이고, 내부 메모는 iM뱅크 콘솔에서만 본다
+                    "suspended": {sid: {k: v for k, v in rec.items() if k not in ("note", "staff")}
+                                  for sid, rec in self.merchants.suspended.items()},
                 },
                 "timeline": self.timeline,
                 "monitor": self._monitor_view(),

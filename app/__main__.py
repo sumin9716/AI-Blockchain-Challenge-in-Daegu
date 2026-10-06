@@ -3,6 +3,9 @@
 HOST 가 이 컴퓨터(127.0.0.1 · localhost · ::1)가 아니면 — 같은 와이파이의 폰으로 시연할 때 — 다음을 확인한다:
 기본 관리자 비밀번호·기본 단말 PIN 이면 시작하지 않고, 폰에서 여는 주소(PUBLIC_HOST 또는 PUBLIC_ORIGIN)가
 없으면 Host 허용 목록을 만들 수 없어 시작하지 않는다. 기존 통합 시연 화면(/demo)의 API 는 그래도 이 컴퓨터에서만 받는다.
+
+uvicorn 의 X-Forwarded-For 처리는 TRUSTED_PROXY 를 적었을 때만 켠다 — 기본값(127.0.0.1 의 전달 헤더를 믿음)이면
+같은 컴퓨터에서 보낸 헤더 한 줄로 클라이언트 주소(루프백 판정·속도 제한 키)가 바뀐다.
 """
 import logging
 import os
@@ -48,6 +51,10 @@ def startup_check(settings) -> tuple:
             problems.append("폰에서 여는 주소를 PUBLIC_HOST 에 적어 주세요.")
         if settings.demo_api_enabled:
             notes.append("기존 통합 시연 화면(/demo)의 API 는 이 컴퓨터에서만 받습니다.")
+    if settings.public_origin and settings.demo_api_enabled:
+        notes.append("리버스 프록시를 거친 요청은 기존 통합 시연 화면(/demo)의 API 를 쓸 수 없습니다.")
+    if settings.public_origin and not settings.trusted_proxy:
+        notes.append("리버스 프록시 뒤라면 TRUSTED_PROXY 에 프록시 주소를 적어 주세요 — 없으면 속도 제한이 모든 손님을 한 클라이언트로 셉니다.")
     return problems, notes
 
 
@@ -71,7 +78,10 @@ def main() -> int:
         tls = {"ssl_certfile": settings.ssl_certfile, "ssl_keyfile": settings.ssl_keyfile}
     scheme = "https" if tls else "http"
     print(f"\n  대구 증명지갑 시연 서버 → {scheme}://{settings.public_host or host}:{port}\n")
-    uvicorn.run("app.main:app", host=host, port=port, log_level="warning", **tls)
+    proxy = {"proxy_headers": False}   # 클라이언트 주소는 실제 TCP 상대 — 전달 헤더로 바꿀 수 없다
+    if settings.trusted_proxy:
+        proxy = {"proxy_headers": True, "forwarded_allow_ips": settings.trusted_proxy}
+    uvicorn.run("app.main:app", host=host, port=port, log_level="warning", **tls, **proxy)
     return 0
 
 

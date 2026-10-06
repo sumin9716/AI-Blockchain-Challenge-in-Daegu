@@ -46,6 +46,7 @@ def test_full_flow(server, citizen_ctx, admin_ctx, pos_ctx, new_context):
         expect(tid(issuer, "todo-issuer.requests")).to_be_visible()
         expect(tid(issuer, "nav-audit.exceptions")).to_have_count(0)          # 자기 메뉴만
         issuer_approve(issuer, "박서연")
+        expect(tid(issuer, "request-detail")).not_to_contain_text("재발급")     # 처리된 신규 신청에 재발급 안내가 붙지 않는다
 
         # ── 3. 시민 A: 자동 받기 → ② 보낼 정보 4가지 동의 → ③ 지원금 150,000원 ───────────────────
         text = citizen_consent_and_apply(a)
@@ -160,6 +161,12 @@ def test_full_flow(server, citizen_ctx, admin_ctx, pos_ctx, new_context):
 
         # ── 11. 시민 A: 홈의 막힘 띠(날짜·사유·이의 신청 안내) → 결제 시도 거절 / 단말은 "고객 쪽" 한 줄 ──
         code = pos_request(pos1, 5000)
+        # 단말을 새로고침해도 진행 중 요청을 잃지 않는다 — 결제 화면의 [번호 다시 보기]로 대기 화면에 돌아간다
+        tid(pos1, "nav-sale").click()
+        pos1.reload()
+        tid(pos1, "pending-link").click()
+        expect(tid(pos1, "pay-status")).to_have_attribute("data-status", "waiting")
+        expect(tid(pos1, "pay-code")).to_have_text(f"{code[:3]} {code[3:]}")
         citizen_home(a)
         a.reload()
         band = tid(a, "blocked-reason")
@@ -173,11 +180,16 @@ def test_full_flow(server, citizen_ctx, admin_ctx, pos_ctx, new_context):
         tid(a, "appeal-info").click()
         expect(tid(a, "info-sheet")).to_contain_text("가구 소득이 지원 기준을 넘었습니다.")
         tid(a, "sheet-close").click()
+        expect(tid(a, "balance-blocked")).to_contain_text("폐기")                  # 막힌 잔액 카드 — 사용 기한·한도·[쓸 수 있는 곳] 대신 한 줄
+        expect(tid(a, "places-link")).to_have_count(0)
         citizen_pay(a, code)
         expect(tid(a, "pay-blocked")).to_be_visible()
+        assert "primary" not in (tid(a, "pay-confirm").get_attribute("class") or "")   # 막힌 지갑이면 [결제 승인]은 주 단추가 아니다
         text = citizen_approve(a)
         expect(tid(a, "pay-result")).to_have_attribute("data-result", "failed")
-        assert "폐기" in text, text
+        assert "폐기" in text and "[사유 보기]" not in text, text                   # 없는 단추를 가리키지 않는다
+        expect(tid(a, "pay-retry")).to_have_count(0)                              # 되돌릴 수 없는 실패에 재시도를 권하지 않는다
+        assert "primary" in (tid(a, "pay-home").get_attribute("class") or "")      # [홈으로]가 주 단추
         expect(tid(pos1, "pay-attempt-note")).to_contain_text("고객 쪽", timeout=SLOW)
         expect(tid(pos1, "pay-status")).to_have_attribute("data-status", "waiting")
         for word in ("폐기", "자격", "Revoked"):

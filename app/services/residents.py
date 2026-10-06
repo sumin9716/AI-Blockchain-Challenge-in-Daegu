@@ -10,7 +10,6 @@
 from __future__ import annotations
 
 import copy
-from typing import Optional
 
 NOTICE = "시연용 모의 본인확인입니다. 실제 서비스에서는 휴대폰 본인확인이나 모바일 신분증으로 확인합니다."
 SOURCE = "모의 판정 (실서비스: 사회보장정보시스템)"
@@ -88,11 +87,6 @@ def public(resident_id: str) -> dict:
 def claims(resident_id: str) -> dict:
     """증명에 담을 항목(10가지). 가명 번호 자리는 비어 있고 발급 때 채운다."""
     return get(resident_id)["claims"]
-
-
-def for_subject(subject: str) -> Optional[str]:
-    """가구 식별자 → 주민 번호(/demo 가구면 None)."""
-    return next((r["resident_id"] for r in RESIDENTS.values() if r["subject"] == subject), None)
 
 
 def assessment(resident_id: str) -> dict:

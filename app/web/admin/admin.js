@@ -63,12 +63,21 @@
     "operator.applications": { href: "#/operator/applications?result=held", unit: "건", hint: "이전 증명이 정리되지 않아 보류된 지원 신청" },
     "operator.settlement": { href: "#/operator/settlement", unit: "곳", hint: "30일 넘게 정산되지 않은 대기액이 있는 가맹점" },
     "city.issuers": { href: "#/city/issuers", unit: "곳", hint: "신뢰 목록에서 정지된 발급기관" },
-    "city.budget": { href: "#/city/budget", flag: true, hint: "지급 합계가 예산의 90%를 넘으면 표시합니다" },
+    "city.budget": { href: "#/city/budget", flag: ["90% 이상", "90% 미만"], hint: "지급 합계가 예산의 90%를 넘으면 표시합니다" },
     "city.aged": { href: "#/city/budget", unit: "곳", hint: "30일 넘게 정산되지 않은 대기액이 있는 가맹점" },
     "audit.exceptions": { href: "#/audit/exceptions", unit: "건", hint: "체인 기록과 기관 기록이 맞지 않는 지급·재연결" },
   };
-  // 메뉴 옆 숫자로 보일 처리할 일(키가 메뉴와 같으면 그대로)
-  const TODO_MENU = { "issuer.lost": "issuer.requests", "operator.appeals": "operator.review", "city.aged": "city.budget" };
+  // 메뉴 옆 숫자로 보일 처리할 일(키가 메뉴와 같으면 그대로). 소명 접수 대기(operator.appeals)는 가맹점이 소명을 내기를
+  // 기다리는 상태라 지금 iM뱅크가 할 일이 아니다 — [부정 의심 검토] 숫자에 더하지 않고 처리할 일 칸에만 둔다
+  const TODO_MENU = { "issuer.lost": "issuer.requests", "city.aged": "city.budget" };
+  const MENU_SKIP = new Set(["operator.appeals"]);
+  // 처리할 일이 모두 0 일 때 첫 화면에 둘 바로가기
+  const IDLE_LINKS = {
+    issuer: [["#/issuer/ledger", "발급 대장 보기"], ["#/issuer/requests", "처리한 신청 보기"]],
+    operator: [["#/operator/review", "부정 의심 검토"], ["#/operator/applications", "지원 신청 결과 보기"]],
+    city: [["#/city/budget", "예산 현황 보기"], ["#/city/issuers", "발급기관 신뢰 목록 보기"]],
+    auditor: [["#/audit/grants", "지급 건 추적"], ["#/audit/ledger", "장부 대조"]],
+  };
 
   // 화면 문구(서버 message 보다 먼저 쓴다 — 설계 2.2–2.4 의 실패 경우 문구)
   const MESSAGES = {
@@ -93,7 +102,7 @@
   // ── 표시 형식 ─────────────────────────────────────────────
 
   const when = (t) => (t ? U.dateTime(t) : DASH);
-  const day = (t) => (t ? U.date(t) : DASH);
+  const day = (t) => (t ? U.dateYear(t) : DASH);   // 다른 해의 날짜(사업 종료일 등)는 연도를 붙인다
   const pct = (r, d = 1) => `${(Number(r || 0) * 100).toFixed(d)}%`;
   const hex = (x, a = 6, b = 4) => (x ? U.short(String(x), a, b) : DASH);
   const chip = (text, kind) => h("span", { class: "chip" + (kind ? " " + kind : "") }, text);
@@ -216,6 +225,7 @@
   function menuCounts() {
     const out = {};
     for (const t of (S.me && S.me.todo) || []) {
+      if (MENU_SKIP.has(t.key)) continue;
       const k = TODO_MENU[t.key] || t.key;
       out[k] = (out[k] || 0) + (Number(t.count) || 0);
     }
@@ -239,7 +249,7 @@
 
   function todoValue(t) {
     const d = TODO[t.key] || {};
-    if (d.flag) return t.count ? "해당" : "아님";
+    if (d.flag) return t.count ? d.flag[0] : d.flag[1];
     return `${num(t.count)}${d.unit || "건"}`;
   }
   const todoTotal = (todo) => `${num((todo || []).reduce((s, t) => s + (Number(t.count) || 0), 0))}건`;
@@ -365,12 +375,23 @@
   }
 
   /** 처리할 일 칸. big=true 면 카드(operator·city 첫 화면), 아니면 한 줄 띠. */
+  const idleTodo = (todo) => {
+    const items = (todo || []).filter((t) => TODO[t.key]);
+    return items.length > 0 && items.every((t) => !(Number(t.count) > 0));
+  };
+
   function todoPanel(todo, big) {
     const items = (todo || []).filter((t) => TODO[t.key]);
     const head = h("h2", { class: "todo-title" }, "처리할 일 ", h("span", { dataset: { todoTotal: "1" } }, todoTotal(items)));
     if (big) {
+      const idle = idleTodo(items);
+      const links = (IDLE_LINKS[S.me && S.me.role] || []).map(([href, label], i) =>
+        h("a", { href, class: i ? "btn ghost" : "btn primary", testid: `idle-link-${i}` }, label));
       return h("section", { class: "todo-cards-wrap", "aria-labelledby": "todo-h" },
         h("h2", { class: "sr-only", id: "todo-h" }, "처리할 일"),
+        idle ? h("div", { class: "todo-idle stack tight", testid: "todo-idle" },
+          h("p", { class: "strong" }, "지금 처리할 일이 없습니다."),
+          links.length ? h("div", { class: "row" }, links) : null) : null,
         h("div", { class: "todo-cards" }, items.map((t) => {
           const d = TODO[t.key];
           const hot = Number(t.count) > 0;
@@ -750,21 +771,30 @@
     const reject = h("button", { type: "button", class: "btn danger", testid: "action-reject" }, "반려…");
     const stop = canStop ? h("button", { type: "button", class: "btn danger", testid: "action-stop-previous" }, "분실 신고 접수 — 예전 증명 바로 멈추기") : null;
     const why = h("p", { class: "small muted why", "aria-live": "polite" });
+    // 꺼진 이유가 본인 확인이면 그 칸으로 데려가는 단추(본인 확인 칸은 판정 바로 아래에 있다)
+    const goId = idBox ? h("button", { type: "button", class: "btn link small", testid: "goto-identity", hidden: true }, "본인 확인 칸으로 가기") : null;
+    if (goId) {
+      goId.addEventListener("click", () => {
+        idBlock.scrollIntoView({ block: "center" });
+        idBox.focus({ preventScroll: true });
+      });
+    }
 
     function sync() {
       const reasons = [];
       if (!a.eligible) reasons.push(a.after_revoke ? "판정이 '대상 아님 — 폐기 사유'입니다. 소명 자료를 확인했으면 [판정과 다르게 승인]을 쓰세요." : MESSAGES.NOT_ELIGIBLE);
       if (r.flags && r.flags.holder_key_in_use) reasons.push(MESSAGES.HOLDER_KEY_IN_USE);
       const idOk = identityOk();
-      if (needId && !idOk) reasons.push("재발급은 본인 확인을 마친 뒤 승인할 수 있습니다.");
+      if (needId && !idOk) reasons.push("재발급은 본인 확인을 마친 뒤 승인할 수 있습니다 — 위의 [본인 확인]을 체크하면 켜집니다.");
       approve.disabled = !a.eligible || !!(r.flags && r.flags.holder_key_in_use) || (needId && !idOk);
       if (override) override.disabled = !!(r.flags && r.flags.holder_key_in_use) || (needId && !idOk);
       if (stop) {
         stop.disabled = !idOk;
-        if (!idOk && !needId) reasons.push("분실 신고 접수는 본인 확인을 마친 뒤 할 수 있습니다.");
+        if (!idOk && !needId) reasons.push("분실 신고 접수는 본인 확인을 마친 뒤 할 수 있습니다 — 위의 [본인 확인]을 체크하면 켜집니다.");
       }
       why.textContent = reasons.join(" ");
       why.hidden = !reasons.length;
+      if (goId) goId.hidden = idOk;
       if (idBox) Object.assign(idState, { checked: idBox.checked, method: idMethod.value, detail: idDetail.value });
     }
     if (idBox) [idBox, idMethod, idDetail].forEach((el) => { el.addEventListener("input", sync); el.addEventListener("change", sync); });
@@ -858,7 +888,8 @@
           ? h("p", { class: "banner warn" }, prev
             ? `이전 증명의 지갑 키와 새 지갑 키가 다릅니다(${checkNo(prev)} → ${checkNo(re.new_holder_thumbprint)}) — 실서비스는 본인확인이 필수입니다.`
             : `이전 지갑 키를 알 수 없습니다(서버를 다시 켜기 전 발급) — 다른 키로 보고 본인 확인을 받습니다. 새 지갑 키 ${checkNo(re.new_holder_thumbprint)}`)
-          : h("p", { class: "banner" }, "지갑 키가 그대로입니다(서명키 교체 재발급) — 본인 확인 없이 승인할 수 있습니다."),
+          : h("p", { class: "banner" }, pending ? "지갑 키가 그대로입니다(서명키 교체 재발급) — 본인 확인 없이 승인할 수 있습니다."
+            : "지갑 키가 그대로였습니다(서명키 교체 재발급)."),
         re.move_amount > 0 && pending ? h("p", { class: "strong" }, `승인하면 남은 지원금 ${won(re.move_amount)}이 새 지갑으로 옮겨집니다.`) : null);
     }
 
@@ -895,12 +926,13 @@
       section("모의 판정",
         h("p", { class: "assess " + (a.eligible ? "ok" : "fail") }, `모의 판정: ${assessText(a)}`),
         h("p", { class: "small muted" }, "실서비스: 사회보장정보시스템 판정 결과")),
+      // 재발급 판단(지갑 키 비교)과 본인 확인은 판정 바로 아래 — 긴 이력 뒤 첫 화면 밖에 두지 않는다
+      reissueNode ? section("재발급", reissueNode) : null,
+      idBlock,
       section("이 가구의 증명 이력", historyTable),
       section("지원금에 연결된 증명", linkedNode),
-      reissueNode ? section("재발급", reissueNode) : null,
       stopped,
-      idBlock,
-      pending ? h("div", { class: "actions" }, h("div", { class: "row" }, approve, override, reject, stop), why) : null);
+      pending ? h("div", { class: "actions" }, h("div", { class: "row" }, approve, override, reject, stop), why, goId) : null);
     if (pending) sync();
     return out;
   }
@@ -910,8 +942,12 @@
     const rp = out.revoked_previous;
     let tx = null;
     if (rp) {
-      parts.push(rp.already_revoked ? `이전 증명 #${rp.status_idx} 은 이미 멈춤` : `이전 증명 #${rp.status_idx} 폐기`);
+      parts.push(rp.already_revoked ? `이전 증명 #${rp.status_idx}은 이미 멈춰 있습니다` : `이전 증명 #${rp.status_idx} 폐기`);
       tx = rp.tx || null;
+    }
+    for (const x of out.revoked_also || []) {   // 대장에 남아 있던 같은 가구의 다른 증명도 함께 멈췄다
+      parts.push(`증명 #${x.status_idx}도 함께 폐기`);
+      if (!tx) tx = x.tx || null;
     }
     return { parts, tx };
   }
@@ -984,24 +1020,43 @@
       : empty(q ? "찾는 증명이 없습니다. 서버를 다시 켜기 전에 발급한 증명은 [번호로 폐기]에서 번호로 폐기할 수 있습니다." : "발급한 증명이 없습니다."));
   }
 
+  // 폐기 세부 사유 → 대상자에게 보일 사유 예시(분류를 고르면 빈 칸에 채운다)
+  const REVOKE_EXAMPLES = {
+    "소득 기준 초과": "가구 소득이 지원 기준을 넘었습니다.",
+    "전출": "서구 밖으로 이사해 지원 대상이 아닙니다.",
+    "기타 자격 상실": "지원 자격이 바뀌었습니다. 자세한 내용은 서구청에 문의해 주세요.",
+    "분실 신고": "분실 신고로 예전 폰의 증명을 멈췄습니다.",
+    "기기 변경": "기기를 바꿔 예전 폰의 증명을 멈췄습니다.",
+  };
+
   /** 폐기 확인창 — 폐기 분류는 다른 필수 칸처럼 고르기 전에는 확인 단추가 꺼진다(값은 eligibility/technical, 글자는 세부 사유). */
   async function askRevoke(x) {
     const extra = h("p", { id: "revoke-effect", class: "strong", hidden: true });
+    let filled = null;   // 분류로 채운 예시 — 담당자가 고쳐 쓴 사유는 덮어쓰지 않는다
     const group = (cat, label) => ({ group: label, options: REVOKE_OPTIONS.filter((o) => o[0] === cat) });
     const ans = await U.confirmDialog({
       title: `증명 #${x.status_idx} 을 폐기할까요?`,
       body: [
         h("p", null, `${x.name_masked} · ${x.resident_id || "통합 시연 가구"} · 발급 ${day(x.issued_at)}`),
         h("p", null, "폐기 기록은 되돌릴 수 없습니다. 이 증명으로는 지원금을 쓸 수 없습니다. 같은 가구가 서구청 승인을 받아 증명을 다시 받으면 남은 지원금이 새 증명에 다시 연결됩니다."),
+        presets([REVOKE_EXAMPLES["소득 기준 초과"], REVOKE_EXAMPLES["전출"], REVOKE_EXAMPLES["분실 신고"]]),
       ],
       fields: [
         { name: "category", label: "폐기 분류", required: true, testid: "revoke-category", placeholder: "분류를 고르세요",
           options: [group("eligibility", "자격 사유"), group("technical", "기술적 사유")], after: extra,
-          onChange: (value) => {
+          onChange: (value, label) => {
             extra.textContent = value === "eligibility"
               ? "이 가구의 모의 판정이 '대상 아님'으로 바뀌어, 다시 신청해도 판정을 뒤집지 않으면 발급되지 않습니다."
               : "";
             extra.hidden = !extra.textContent;
+            const dialog = extra.closest("dialog");
+            const input = dialog && dialog.querySelector('[data-testid="public-reason-input"]');
+            const example = REVOKE_EXAMPLES[label];
+            if (input && example && (!input.value.trim() || input.value === filled)) {
+              input.value = example;
+              filled = example;
+              input.dispatchEvent(new Event("input", { bubbles: true }));
+            }
           } },
         { name: "public_reason", label: "대상자에게 보일 사유", required: true, minLength: 5, multiline: true, rows: 2, maxLength: 200, testid: "public-reason-input", help: PUBLIC_HELP },
         { name: "internal_note", label: "내부 메모(선택)", multiline: true, rows: 2, testid: "reason-input", help: MEMO_HELP },
@@ -1105,7 +1160,10 @@
         h("td", { class: "mono", title: k.thumbprint }, hex(k.thumbprint, 10, 6)),
         h("td", null, k.current ? chip("사용 중", "info") : h("span", { class: "muted" }, "이전 키")),
         h("td", null, k.trusted_onchain ? chip("신뢰", "ok") : chip("폐기됨", "fail")),
-        h("td", { class: "num" }, `${num(k.valid_credentials)}건`),
+        // 신뢰 목록에서 빠진 키의 "유효" 증명은 이미 쓸 수 없다 — 할 일(재발급)로 적는다
+        h("td", { class: "num" }, !k.trusted_onchain && Number(k.valid_credentials) > 0
+          ? h("a", { href: "#/issuer/requests", title: "발급 신청의 서명키 교체 재발급으로 처리합니다" }, `재발급 필요 ${num(k.valid_credentials)}건`)
+          : `${num(k.valid_credentials)}건`),
         h("td", { class: "actions-cell" }, retire));
     });
     fill(box,
@@ -1139,9 +1197,12 @@
       try {
         const q = await api.get("/api/admin/operator/fraud/queue");
         if (!ctx.alive()) return;
-        body.append(h("p", { class: "muted small" }, q.scanned_at
-          ? `마지막 결제 분석 ${when(q.scanned_at)} · 정지 권고 ${num((q.counts || {})["정지 권고"])} · 확인 필요 ${num((q.counts || {})["확인 필요"])}`
-          : "아직 결제 분석을 하지 않았습니다. [부정 의심 검토]에서 시작합니다."));
+        body.append(q.scanned_at
+          ? h("p", { class: "muted small" },
+            `마지막 결제 분석 ${when(q.scanned_at)} · 정지 권고 ${num((q.counts || {})["정지 권고"])} · 확인 필요 ${num((q.counts || {})["확인 필요"])}`)
+          : h("div", { class: "row" }, h("p", { class: "muted small grow" }, "아직 결제 분석을 하지 않았습니다."),
+            // 처리할 일이 없을 때는 위 안내 칸의 [부정 의심 검토]가 같은 단추다 — 두 번 두지 않는다
+            idleTodo(S.me.todo) ? null : h("a", { href: "#/operator/review", class: "btn primary", testid: "start-review" }, "부정 의심 검토에서 시작")));
       } catch (_) { /* 한 줄 안내라 실패해도 첫 화면은 그대로 */ }
     }
   }
@@ -1288,8 +1349,13 @@
   function reasonValue(r) {
     const v = Number(r.value);
     if (r.feature && /_share$/.test(r.feature)) return pct(v, 0);
-    if (Number.isFinite(v)) return Number.isInteger(v) ? `${num(v)}건` : String(v);
+    if (Number.isFinite(v)) return Number.isInteger(v) ? `${num(v)}건` : `${dec1(v)}건`;
     return String(r.value);
+  }
+  /** 비율·평균 같은 소수는 첫째 자리까지(10.35 → "10.4") */
+  function dec1(v) {
+    const n = Number(v);
+    return Number.isFinite(n) ? n.toLocaleString("ko-KR", { maximumFractionDigits: 1 }) : DASH;
   }
   function medianValue(r) {
     if (r.category_median === null || r.category_median === undefined) return DASH;
@@ -1345,7 +1411,7 @@
     if (q.scanned_at) {
       fill(intro,
         h("p", { class: "method" }, h("span", { class: "strong" }, "방법 "), "규칙 점수 + 이상치 순위", h("span", { class: "muted" }, ` (${q.evaluation_note || "합성 데이터로만 평가 — 실제 성능 아님"})`)),
-        h("p", { class: "small muted" }, `분석 시각 ${when(q.scanned_at)} · ${q.method || ""}`));
+        h("p", { class: "small muted" }, `분석 시각 ${when(q.scanned_at)}`));
     } else {
       fill(intro, h("p", { class: "banner info" }, "모의 가맹점 120곳의 한 달치 모의 거래와 실제 결제를 함께 분석합니다(시연). [지난 30일 결제 분석]을 눌러 시작하세요."));
     }
@@ -1597,7 +1663,7 @@
       table([{ label: "항목" }, { label: "이 가맹점", cls: "num" }, { label: "같은 업종 중앙값", cls: "num" }], [
         h("tr", null, h("td", null, "1회 한도 금액 결제 비율"), h("td", { class: "num strong" }, pct(s.limit_share, 0)), h("td", { class: "num" }, m.limit_share === null || m.limit_share === undefined ? DASH : pct(m.limit_share, 0))),
         h("tr", null, h("td", null, "한도 결제 직후 재결제 간격(중앙값)"), h("td", { class: "num strong" }, gapText(s.repeat_gap_median_s)), h("td", { class: "num" }, gapText(m.repeat_gap_median_s))),
-        h("tr", null, h("td", null, "결제자 1명당 결제 건수"), h("td", { class: "num strong" }, s.payments_per_payer === undefined ? DASH : String(s.payments_per_payer)), h("td", { class: "num" }, m.payments_per_payer === null || m.payments_per_payer === undefined ? DASH : String(m.payments_per_payer))),
+        h("tr", null, h("td", null, "결제자 1명당 결제 건수"), h("td", { class: "num strong" }, s.payments_per_payer === undefined ? DASH : dec1(s.payments_per_payer)), h("td", { class: "num" }, m.payments_per_payer === null || m.payments_per_payer === undefined ? DASH : dec1(m.payments_per_payer))),
       ], { dense: true, caption: "결제 요약" }),
       h("div", { class: "row tight" }, box("limit_share", "한도 결제 비율을 확인했습니다"), box("repeat_gap", "재결제 간격을 확인했습니다")),
       h("div", { class: "hours-wrap" }, h("h4", null, "시간대"), bars, h("div", { class: "hours-axis small muted", "aria-hidden": "true" }, h("span", null, "0시"), h("span", null, "6시"), h("span", null, "12시"), h("span", null, "18시"), h("span", null, "24시"))),
@@ -1924,30 +1990,33 @@
         ? h("button", { type: "button", class: "btn danger small", testid: "action-issuer-suspend" }, "정지…")
         : h("button", { type: "button", class: "btn primary small", testid: "action-issuer-resume" }, "재개…");
       btn.addEventListener("click", () => act(ctx, btn, it.active ? {
-        title: `${it.name}을(를) 신뢰 목록에서 정지할까요?`,
+        title: `${it.name} — 신뢰 목록에서 정지할까요?`,
         body: [h("p", { class: "strong" }, "정지하면 서구청 증명으로 하는 지원 신청·결제가 모두 멈추고, 서구청의 폐기도 막힙니다."),
           h("p", { class: "muted small" }, "재개하면 다시 쓸 수 있습니다.")],
         fields: [{ name: "note", label: "사유", required: true, minLength: 5, multiline: true, rows: 2, testid: "reason-input", placeholder: "예: 발급 절차 점검" }],
         okLabel: "정지", danger: true,
       } : {
-        title: `${it.name}을(를) 다시 신뢰 목록에 올릴까요?`,
+        title: `${it.name} — 다시 신뢰 목록에 올릴까요?`,
         body: [h("p", null, "재개하면 서구청 증명으로 하는 지원 신청·결제와 폐기가 다시 됩니다.")],
         fields: [{ name: "note", label: "사유", required: true, minLength: 5, multiline: true, rows: 2, testid: "reason-input", placeholder: "예: 점검 완료" }],
         okLabel: "재개",
       }, (ans) => api.post(url("/api/admin/city/issuers", it.kid, it.active ? "suspend" : "resume"), { note: ans.values.note }),
       (out) => ({ parts: [out.active ? "발급기관을 다시 신뢰 목록에 올렸습니다" : "발급기관을 신뢰 목록에서 정지했습니다", it.name], tx: out.tx })));
       return h("tr", { testid: `row-${it.kid}` },
-        h("td", null, h("div", { class: "strong" }, it.name), h("div", { class: "small muted mono" }, it.kid)),
+        h("td", null, h("div", { class: "strong" }, it.name),
+          // 관리 계정·등록 블록은 판단에 필요한 정보가 아니라 펼쳐 보는 기술 정보로 둔다
+          h("details", { class: "small muted" }, h("summary", null, "기술 정보"),
+            h("div", { class: "mono" }, `식별자 ${it.kid}`),
+            h("div", { class: "mono", title: it.controller }, `관리 계정 ${hex(it.controller)}`),
+            it.registered_block === null || it.registered_block === undefined ? null : h("div", null, `등록 블록 ${num(it.registered_block)}`))),
         h("td", null, it.active ? chip("신뢰", "ok") : chip("정지", "fail")),
         h("td", { class: "mono small", title: it.current_key }, hex(it.current_key)),
-        h("td", { class: "mono small", title: it.controller }, hex(it.controller)),
         h("td", { class: "num" }, it.valid_credentials === null || it.valid_credentials === undefined ? DASH : `${num(it.valid_credentials)}건`),
-        h("td", { class: "num" }, it.registered_block === null || it.registered_block === undefined ? DASH : num(it.registered_block)),
         h("td", { class: "actions-cell" }, btn));
     });
     fill(box,
       rows.length
-        ? table([{ label: "기관" }, { label: "상태" }, { label: "지금 서명키" }, { label: "관리 계정" }, { label: "유효 증명", cls: "num" }, { label: "등록 블록", cls: "num" }, { label: "조치", cls: "sr-head" }], rows, { caption: "발급기관 신뢰 목록" })
+        ? table([{ label: "기관" }, { label: "상태" }, { label: "지금 서명키" }, { label: "유효 증명", cls: "num" }, { label: "조치", cls: "sr-head" }], rows, { caption: "발급기관 신뢰 목록" })
         : empty("신뢰 목록에 등록된 발급기관이 없습니다."),
       h("p", { class: "small muted" }, "정지는 그 기관의 증명 전체에 바로 걸립니다. 지원 신청·결제·폐기가 모두 멈추므로 사유를 남기고, 점검이 끝나면 재개합니다."));
   }
@@ -2120,6 +2189,20 @@
     return a;
   }
 
+  // 조치 기록의 글 칸은 조치마다 뜻이 다르다 — 대상자에게 알린 사유인지, 기관 안의 내부 메모인지, 처리 내용인지 줄마다 밝힌다
+  const NOTE_KIND = {
+    "issuer.reject": "알린 사유", "issuer.stop_previous": "알린 사유", "issuer.revoke": "알린 사유",
+    "issuer.approve_after_revoke": "내부 메모", "issuer.rotate_key": "내부 메모", "issuer.retire_key": "내부 메모",
+    "operator.suspend": "내부 메모", "operator.restore": "내부 메모", "operator.dismiss": "내부 메모",
+    "operator.appeal_received": "내부 메모", "operator.uphold": "내부 메모",
+    "city.issuer_suspend": "내부 메모", "city.issuer_resume": "내부 메모",
+  };
+  function noteCell(a) {
+    if (!a.note) return DASH;
+    const kind = NOTE_KIND[a.action] || "처리 내용";
+    return [h("span", { class: "note-kind muted" }, `${kind} `), a.note];
+  }
+
   async function viewActions(params, ctx, key) {
     const role = ["issuer", "operator", "city", "demo"].includes(ctx.query.role) ? ctx.query.role : "";
     const action = ctx.query.action || "";
@@ -2152,7 +2235,7 @@
       h("td", null, a.staff || DASH),
       h("td", { class: "strong" }, actionLabel(a.action)),
       h("td", { class: "small mono" }, a.target || DASH),
-      h("td", { class: "small" }, a.note || DASH),
+      h("td", { class: "small" }, noteCell(a)),
       h("td", { class: "small" }, txNode(a.tx) || DASH)));
     const unrecorded = (d.unrecorded || []).map((u) => h("tr", { testid: "action-log-row", class: "unrecorded" },
       h("td", { class: "nowrap" }, when(u.at)),
@@ -2165,7 +2248,7 @@
     fill(box,
       h("p", { class: "table-note" }, `${sinceText(d.since)} · 담당자 이름은 로그인 때 직접 적은 값입니다`),
       rows.length || unrecorded.length
-        ? table([{ label: "시각" }, { label: "기관" }, { label: "담당자" }, { label: "조치" }, { label: "대상" }, { label: "사유" }, { label: "처리 기록" }], rows.concat(unrecorded), { caption: "관리 조치 기록" })
+        ? table([{ label: "시각" }, { label: "기관" }, { label: "담당자" }, { label: "조치" }, { label: "대상" }, { label: "사유·메모" }, { label: "처리 기록" }], rows.concat(unrecorded), { caption: "관리 조치 기록" })
         : empty("아직 관리 조치가 없습니다."),
       unrecorded.length ? h("p", { class: "small muted" }, "체인에는 조치가 있는데 맞는 담당자 기록이 없는 줄은 서버를 다시 켜기 전의 조치이거나 이 서버 밖에서 한 조치입니다.") : null);
   }

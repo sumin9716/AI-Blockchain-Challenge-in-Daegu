@@ -61,7 +61,9 @@ def citizen_home(page: Page) -> None:
 def citizen_pay(page: Page, code: str):
     """결제 탭 → 6자리 번호 → 확인 화면. 확인 화면의 질문 글자(가게·금액)를 확인할 수 있게 locator 를 돌려준다."""
     tid(page, "tab-pay").click()
-    if tid(page, "pay-new").count():
+    # 결제 탭은 번호 입력칸이나 지난 결제의 결과 카드 중 하나를 그린다 — 그린 뒤에 고른다(그리기 전의 DOM 으로 가르지 않는다)
+    expect(tid(page, "pay-code-input").or_(tid(page, "pay-new")).first).to_be_visible(timeout=SLOW)
+    if tid(page, "pay-new").is_visible():
         tid(page, "pay-new").click()
     tid(page, "pay-code-input").fill(code)
     tid(page, "pay-lookup").click()
@@ -116,11 +118,12 @@ def issuer_open_request(page: Page, resident_name: str):
     """발급 신청 목록에서 그 주민의 대기 신청을 연다(목록은 5초마다 다시 읽지만, 기다리지 않게 [새로 고침])."""
     page.goto(page.url.split("#")[0] + "#/issuer/requests")
     row = page.locator("tr[data-testid^='row-REQ']", has_text=resident_name).first
-    for _ in range(10):
-        if row.count():
+    for _ in range(10):   # 짧게 기다리고, 없으면 [새로 고침] — 고정 대기 없이
+        try:
+            expect(row).to_be_visible(timeout=1000)
             break
-        tid(page, "refresh").click()
-        page.wait_for_timeout(500)
+        except AssertionError:
+            tid(page, "refresh").click()
     expect(row).to_be_visible(timeout=SLOW)
     expect(row).to_contain_text("모의 본인확인")
     row.click()
@@ -145,7 +148,9 @@ def issuer_approve(page: Page, resident_name: str) -> str:
 
 def pos_request(page: Page, amount: int) -> str:
     """결제 화면에서 금액을 넣고 [결제 요청] → 대기 화면의 6자리 번호(띄어쓰기 없이)."""
-    if tid(page, "new-sale").count():
+    # 결과 카드([새 결제])·결제 화면·다른 화면 중 하나가 그려진 뒤에 고른다
+    expect(tid(page, "new-sale").or_(tid(page, "amount-input")).or_(tid(page, "nav-sale")).first).to_be_visible(timeout=SLOW)
+    if tid(page, "new-sale").is_visible():
         tid(page, "new-sale").click()
     elif not page.url.endswith("#/sale"):
         tid(page, "nav-sale").click()

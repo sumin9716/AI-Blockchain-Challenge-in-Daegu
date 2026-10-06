@@ -91,6 +91,7 @@ def server_env(port: int, extra: Optional[dict] = None) -> dict:
         "DEMO_API_ENABLED": "1",
         "PUBLIC_HOST": "",
         "PUBLIC_ORIGIN": "",
+        "TRUSTED_PROXY": "",
         "SSL_CERTFILE": "",
         "SSL_KEYFILE": "",
         "KB_LEEWAY_SECONDS": "60",
@@ -137,7 +138,26 @@ class Server:
                 self.proc.wait(timeout=10)
 
 
-def start_server(extra_env: Optional[dict] = None, timeout: float = 120.0) -> Server:
+PORT_TAKEN = "이미 사용 중"   # app/__main__.py 가 포트를 잡지 못했을 때 내는 한 줄
+
+
+def start_server(extra_env: Optional[dict] = None, timeout: float = 120.0, attempts: int = 3) -> Server:
+    """빈 포트를 골라 서버를 켠다. 고른 뒤 켜기 전 사이에 다른 작업자가 그 포트를 잡으면(bind→close 의 틈)
+    서버가 "이미 사용 중"으로 바로 끝나므로, 그때는 새 포트로 다시 켠다."""
+    for attempt in range(attempts):
+        try:
+            return _start_server_once(extra_env, timeout)
+        except PortTaken:
+            if attempt == attempts - 1:
+                raise RuntimeError(f"빈 포트를 {attempts}번 골랐지만 모두 다른 프로세스가 먼저 잡았습니다.") from None
+    raise AssertionError("도달하지 않는다")
+
+
+class PortTaken(RuntimeError):
+    pass
+
+
+def _start_server_once(extra_env: Optional[dict], timeout: float) -> Server:
     port = free_port()
     log_fd, log_name = tempfile.mkstemp(prefix="daegu-e2e-server-", suffix=".log")
     log_file = os.fdopen(log_fd, "w", encoding="utf-8")
@@ -148,7 +168,14 @@ def start_server(extra_env: Optional[dict] = None, timeout: float = 120.0) -> Se
     deadline = time.monotonic() + timeout
     while True:
         if proc.poll() is not None:
-            raise RuntimeError(f"시험 서버가 켜지지 않았습니다(종료 코드 {proc.returncode}):\n{srv.log()}")
+            text = srv.log()
+            if PORT_TAKEN in text:
+                try:
+                    srv.log_path.unlink()
+                except OSError:
+                    pass
+                raise PortTaken(text)
+            raise RuntimeError(f"시험 서버가 켜지지 않았습니다(종료 코드 {proc.returncode}):\n{text}")
         try:
             srv.get_json("/api/citizen/program", timeout=2)
             return srv

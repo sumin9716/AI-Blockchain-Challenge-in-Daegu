@@ -25,6 +25,8 @@ from web3 import Web3
 from .. import sdjwt
 from ..world import CLAIM_LABELS, PROGRAM_AUD, PROGRAM_ID, REQUIRED, DemoError
 from . import clock, codes, ratelimit
+from .common import checksum
+from .common import tx_view as _tx_view
 
 APPLICATION_TTL = 300
 APPLICATIONS_KEPT = 1000
@@ -35,27 +37,11 @@ CLAIM_WHY = {
     "eligible_children": "지원금은 아동 1인 기준이라 액수 계산에 필요합니다. 3명 이상은 '3'으로 묶습니다.",
 }
 NOTE_DEMO = "통합 시연 화면(/demo)의 신청은 여기에 기록되지 않습니다."
-RESULTS = ("granted", "rebound", "already_granted", "rejected", "held")
 
 
 def address_message(address: str, nonce: str, aud: str = PROGRAM_AUD) -> str:
     """주소 주인 서명(EIP-191)의 문장 틀(설계 6.3). 서버·지갑 모두 EIP-55 주소로 만든다 — 소문자로 만들면 같은 서명이 복원되지 않는다."""
     return f"대구 증명지갑 지원 신청\n받는 주소: {address}\n요청 번호: {nonce}\n받는 곳: {aud}"
-
-
-def checksum(address) -> str:
-    """EIP-55 로 정규화. 주소 형식이 아니면 422 BAD_REQUEST."""
-    if not isinstance(address, str) or not Web3.is_address(address):
-        raise codes.error("BAD_REQUEST", "지갑 주소 형식이 올바르지 않습니다.")
-    return Web3.to_checksum_address(address)
-
-
-def short(address: Optional[str]) -> Optional[str]:
-    return None if not address else f"{address[:6]}…{address[-4:]}"
-
-
-def _tx_view(tx: Optional[dict]) -> Optional[dict]:
-    return None if not tx else {"hash": tx["hash"], "block": tx["block"], "explorer": tx.get("explorer")}
 
 
 def _steps(result: dict) -> list:

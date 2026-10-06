@@ -19,6 +19,7 @@ import unicodedata
 from typing import Optional
 
 from . import clock, codes, ratelimit
+from .common import directory, source_label
 from ..config import ADMIN_ROLES, DEFAULT_ADMIN_PASSWORDS, DEFAULT_POS_PIN
 
 CITIZEN_TTL = 60 * 60
@@ -165,22 +166,14 @@ def create_admin(world, role: str, password: str, staff_name: str, client: str) 
 # 가맹점 단말 ---------------------------------------------------
 
 
-def _shop_source(m: dict) -> str:
-    if m.get("simulated"):
-        return "모의"
-    if m.get("real"):
-        return "실데이터"
-    return "공공데이터"
-
-
 def shop_view(m: dict) -> dict:
     return {"shop_id": m["shop_id"], "name": m["name"], "type": m.get("type"), "road_address": m.get("road_address", ""),
-            "source": _shop_source(m)}
+            "source": source_label(m)}
 
 
 def allowed_shops(world) -> dict:
     """단말을 열 수 있는 가게: 공공데이터 화이트리스트 + 시연 중 등록된 모의·실데이터 가맹점."""
-    return {**world.merchants.whitelist, **world.merchants.extra}
+    return directory(world)
 
 
 def create_pos(world, shop_id: str, pin: str, client: str) -> dict:

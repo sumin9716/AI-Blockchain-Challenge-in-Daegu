@@ -21,7 +21,7 @@
 
   const UI = window.DaeguUI;
   const W = window.DaeguWallet;
-  const { h, fill, api, url, toast, confirmDialog, busy, poll, pref, won, num, date, fullDate, dateTime, groupDigits } = UI;
+  const { h, fill, api, url, toast, confirmDialog, busy, poll, pref, won, num, date, fullDate, dateYear, dateTime, groupDigits } = UI;
 
   // ── 고정 값 ───────────────────────────────────────────
 
@@ -450,7 +450,9 @@
           if (e && e.status) await logSent(ch, names, "rejected");   // 서버가 받은 뒤 거절 — 보낸 것은 보낸 것이다
           throw e;
         }
-        await logSent(ch, names, res.result || (res.ok ? "ok" : "rejected"));
+        // 같은 지갑으로 다시 연결(서명키 교체 뒤, 옮긴 돈 0원)은 "옮김"이 아니라 "다시 연결"로 적는다
+        const logged = res.result === "rebound" && !(Number(res.moved) > 0) ? "rejoined" : res.result;
+        await logSent(ch, names, logged || (res.ok ? "ok" : "rejected"));
         if (!res.ok && res.error && RETRY_CODES.has(res.error.code) && attempt === 0) continue;
         return { res };
       } catch (e) {
@@ -496,7 +498,7 @@
 
   function programLine(p) {
     const pr = p.program;
-    return `${pr.name} · 사업 기간(${date(pr.starts_at)}~${date(pr.valid_until)}) 동안 아동 1명당 ${won(pr.amount_per_child)} · `
+    return `${pr.name} · 사업 기간(${dateYear(pr.starts_at)}~${dateYear(pr.valid_until)}) 동안 아동 1명당 ${won(pr.amount_per_child)} · `
       + `${pr.gungu} 급식카드 가맹점에서 · 1회 ${won(pr.max_per_payment)}까지`;
   }
 
@@ -613,8 +615,12 @@
       btn.addEventListener("click", () => busy(btn, async () => {
         try {
           const res = await api.post("/api/citizen/office/session", { resident_id: r.resident_id });
-          toast(res.notice || `시연 주민 ${r.display_name}으로 진행합니다 — 실제 본인확인은 하지 않았습니다.`);
-          go(afterVerify(next));
+          const to = afterVerify(next);
+          // ① 신청·재발급 화면은 본문(identityLine)에 같은 문장이 있다 — 그때는 토스트로 한 번 더 띄우지 않는다
+          if (to !== "#/apply/eligibility" && to !== "#/recover") {
+            toast(res.notice || `시연 주민 ${r.display_name}으로 진행합니다 — 실제 본인확인은 하지 않았습니다.`);
+          }
+          go(to);
         } catch (e) {
           fill(out, h("p", { class: "banner danger", role: "alert" }, say(e)));
         }
@@ -946,16 +952,28 @@
   // 이 상태들에서는 체인의 "쓸 수 있는 잔액"이 그대로 보여도 결제가 거절된다 — 잔액 카드는 "멈춘 지원금"으로 보인다
   const FROZEN = new Set(["REVOKED", "KEY_UNTRUSTED", "ISSUER_SUSPENDED"]);
 
+  // 막힌 상태에서 잔액 카드에 둘 한 줄 — 사용 기한·한도와 [쓸 수 있는 곳]은 쓸 수 있는 것처럼 보여 숨긴다
+  const OVERLAY_LINE = {
+    REVOKED: "서구청이 증명을 폐기해 지금은 쓸 수 없습니다.",
+    KEY_UNTRUSTED: "증명을 새로 받으면 다시 쓸 수 있습니다.",
+    ISSUER_SUSPENDED: "대구시가 발급기관을 확인하는 동안 쓸 수 없습니다.",
+    MOVED_AWAY: "지원금이 새 지갑으로 옮겨졌습니다.",
+    PROGRAM_ENDED: "지원 기간이 끝나 남은 금액은 반납됩니다.",
+    WORLD_RESET: "이 증명은 더 이상 쓸 수 없습니다.",
+  };
+
   function balanceCard(snap) {
     const view = snap.view;
     const p = snap.program.program;
     const frozen = FROZEN.has(snap.overlay);
     const canPay = snap.state === "ENROLLED" && !snap.overlay;
+    const blockedLine = snap.overlay ? OVERLAY_LINE[snap.overlay] || "지금은 쓸 수 없습니다." : null;
     return h("section", { class: "balance-card" + (frozen ? " frozen" : ""), "aria-labelledby": "bal-label" },
       h("p", { class: "balance-label", id: "bal-label" }, frozen ? "멈춘 지원금 — 지금은 쓸 수 없습니다" : "쓸 수 있는 지원금"),
       h("p", { class: "balance-amount num", testid: "balance" }, won(frozen ? view.ledger_balance : view.balance)),
-      h("p", { class: "balance-meta" }, `사용 기한 ${date(p.valid_until)}(사업 종료일) · 1회 ${won(p.max_per_payment)}까지`),
-      h("div", { class: "balance-actions" },
+      blockedLine ? h("p", { class: "balance-meta", testid: "balance-blocked" }, blockedLine)
+        : h("p", { class: "balance-meta" }, `사용 기한 ${dateYear(p.valid_until)}(사업 종료일) · 1회 ${won(p.max_per_payment)}까지`),
+      blockedLine ? null : h("div", { class: "balance-actions" },
         canPay ? h("a", { class: "btn light", href: "#/pay", testid: "pay-start" }, "결제하기") : null,
         h("a", { class: "btn outline-light", href: "#/places", testid: "places-link" }, "쓸 수 있는 곳")));
   }
@@ -1257,8 +1275,12 @@
           S.find.result = await api.post("/api/citizen/match", { gungu: f.gungu, child_ages: childAges, tags: Array.from(f.tags), story: f.story });
           if (!ctx.alive()) return;
           fill(out, findResults(S.find.result));
-          out.querySelector("h2").setAttribute("tabindex", "-1");
-          out.querySelector("h2").focus();
+          // 결과는 첫 화면 아래에 그려진다 — 결과 제목을 화면 위쪽으로 올리고 포커스를 옮긴다(움직임 줄이기 설정이면 바로 이동)
+          const title = out.querySelector("h2");
+          title.setAttribute("tabindex", "-1");
+          const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          title.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
+          title.focus({ preventScroll: true });
         } catch (err) {
           fill(out, h("p", { class: "banner danger", role: "alert" }, say(err)));
         }
@@ -1423,7 +1445,8 @@
     const after = Number(lk.balance) - Number(lk.amount);
     const timer = h("p", { class: "help", role: "timer", "aria-live": "off", testid: "pay-timer" });
     const status = h("div", { "aria-live": "assertive" });
-    const approve = h("button", { type: "button", class: "btn primary big", testid: "pay-confirm" }, "결제 승인");
+    // 막힌 지갑(폐기·이동 등)이면 [결제 승인]을 주 단추로 두지 않는다 — 누르면 서버가 사유를 다시 알려 준다
+    const approve = h("button", { type: "button", class: P.blocked ? "btn ghost big" : "btn primary big", testid: "pay-confirm" }, "결제 승인");
     const cancel = h("button", { type: "button", class: "btn ghost big", testid: "pay-cancel" }, "취소");
     const lock = (on) => { approve.disabled = on; cancel.disabled = on; };
     approve.addEventListener("click", () => busy(approve, async () => {
@@ -1486,6 +1509,15 @@
         onclick: () => { Object.assign(S.pay, { phase: "input", lookup: null, error: null }); renderPay(ctx); } }, "다른 번호 입력"));
   }
 
+  // 다시 시도해서 될 수 있는 실패(일시적인 사유)만 [다시 시도]를 보인다 — 폐기·지갑 이동·서명 교체처럼 되돌릴 수 없는
+  // 실패에 재시도를 권하지 않는다
+  const PAY_TRANSIENT = new Set(["IssuerInactive", "ISSUER_INACTIVE", "STALE_NONCE", "BAD_SIGNATURE", "BadSignature",
+    "NETWORK", "INTERNAL", "TX_FAILED", "TX_TIMEOUT", "REVERTED", "TOO_MANY_ATTEMPTS", "BAD_RESPONSE"]);
+  // 홈에서 사유를 보거나 증명을 다시 받아야 하는 실패 — [홈으로]가 주 단추다
+  const PAY_GO_HOME = new Set(["REVOKED", "CredentialRevoked", "MovedAway", "UNTRUSTED_ISSUER", "UntrustedIssuerKey",
+    "ProgramEnded", "PROGRAM_ENDED"]);
+  const transient = (code) => PAY_TRANSIENT.has(code) || /^HTTP_5/.test(code || "");
+
   function payResult(ctx) {
     const P = S.pay;
     const out = P.result || {};
@@ -1494,6 +1526,7 @@
     const lines = [];
     let title;
     let retry = false;
+    let code = null;
     if (out.declined) {
       cls = "info";
       title = "결제를 취소했습니다.";
@@ -1503,13 +1536,16 @@
       title = `결제했습니다 · 승인번호 ${res.approval_no}`;
       lines.push(`${res.merchant_name} ${won(res.amount)} · 남은 금액 ${won(res.balance)}`);
     } else if (res) {
+      code = (res.error || {}).code;
       title = say(res.error, { balance: res.balance });
-      retry = !!res.request_open;
+      retry = !!res.request_open && transient(code);
     } else {
       const e = out.error || {};
+      code = e.code;
       title = e.code === "WALLET_REFUSED" ? e.message : say(e);
-      retry = !["PAYMENT_EXPIRED", "PAYMENT_CLOSED", "PAYMENT_CODE_UNKNOWN", "SignatureExpired"].includes(e.code);
+      retry = transient(e.code);
     }
+    const home = !out.declined && !(res && res.ok) && (PAY_GO_HOME.has(code) || PAY_GO_HOME.has(P.blocked));
     const again = () => {
       Object.assign(P, { phase: "input", lookup: null, result: null, error: null, code: "" });
       renderPay(ctx);
@@ -1533,8 +1569,8 @@
     lines.map((l) => h("p", null, l)),
     h("div", { class: "row actions" },
       retry && P.lookup ? retryBtn : null,
-      h("button", { type: "button", class: retry ? "btn ghost" : "btn primary", testid: "pay-new", onclick: again }, "새 결제"),
-      h("a", { class: "btn ghost", href: "#/home" }, "홈으로")));
+      h("button", { type: "button", class: (retry && P.lookup) || home ? "btn ghost" : "btn primary", testid: "pay-new", onclick: again }, "새 결제"),
+      h("a", { class: home ? "btn primary" : "btn ghost", href: "#/home", testid: "pay-home" }, "홈으로")));
   }
 
   // ── 이용 내역 #/history ───────────────────────────────
@@ -1586,7 +1622,7 @@
           h("summary", null, h("span", { class: "grow" },
             h("span", { class: "money-name" }, `${date(x.at)} ${x.to || "기관"}에 ${(x.labels || x.names || []).length}가지`),
             h("span", { class: "help" }, `${UI.clock(x.at)} · ${x.result === "granted" ? "지급" : x.result === "rebound" ? "옮김"
-              : x.result === "already_granted" ? "이미 받음" : x.result === "held" ? "보류" : "거절"}`))),
+              : x.result === "rejoined" ? "다시 연결" : x.result === "already_granted" ? "이미 받음" : x.result === "held" ? "보류" : "거절"}`))),
           h("ul", { class: "chips" }, (x.labels || x.names || []).map((l) => h("li", { class: "chip" }, l)))))));
     }
     function paint() {
@@ -1638,7 +1674,7 @@
         h("h2", { class: "cred-title" }, "아동급식 지원 자격 증명"),
         h("dl", { class: "facts on-dark" },
           h("div", { class: "fact" }, h("dt", null, "증명 유효기간"), h("dd", null, cred.expiresAt ? `${fullDate(cred.expiresAt)}까지` : "—")),
-          h("div", { class: "fact" }, h("dt", null, "지원금 사용 기한"), h("dd", null, `${date(S.program.program.valid_until)}(사업 종료일)`)),
+          h("div", { class: "fact" }, h("dt", null, "지원금 사용 기한"), h("dd", null, `${fullDate(S.program.program.valid_until)}까지(사업 종료일)`)),
           h("div", { class: "fact" }, h("dt", null, "증명 번호"), h("dd", { class: "mono" }, `#${cred.statusIdx}`)))),
       h("details", { class: "more card", testid: "credential-claims" },
         h("summary", null, `담긴 정보 ${names.length}가지 펼쳐 보기`),

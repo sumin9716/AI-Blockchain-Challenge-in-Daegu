@@ -46,6 +46,7 @@ class Store:
     payment_requests: dict = field(default_factory=dict)   # request_id → PaymentRequest
     codes: dict = field(default_factory=dict)              # 6자리 결제 번호 → request_id  (대기 중인 것만)
     settlements: list = field(default_factory=list)        # Settlement (원화 모의 이체 번호 포함)
+    settle_batches: int = 0                                 # 정산 묶음 번호 계수기(행이 모두 실패한 묶음도 번호를 쓴다)
 
     # 감독 (oversight.py)
     cases: dict = field(default_factory=dict)              # shop_id → ReviewCase (검토 상태·사건 번호)

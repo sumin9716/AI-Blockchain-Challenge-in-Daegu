@@ -21,6 +21,8 @@ import jwt
 from .. import sdjwt
 from ..chain import to_bytes32
 from . import clock, codes, residents
+from .common import note_ok as _note_ok
+from .common import tx_view as _tx_view
 
 PROOF_TYP = "openid4vci-proof+jwt"
 OFFICE_NONCE_TTL = 300
@@ -39,14 +41,6 @@ _THUMB = re.compile(r"^0x[0-9a-fA-F]{64}$")
 def _st(world):
     world.store.sweep()
     return world.store
-
-
-def _tx_view(tx: Optional[dict]) -> Optional[dict]:
-    return None if not tx else {"hash": tx["hash"], "block": tx["block"], "explorer": tx.get("explorer")}
-
-
-def _note_ok(text: Optional[str]) -> bool:
-    return isinstance(text, str) and len(text.strip()) >= 5
 
 
 def _mask(name: str) -> str:
@@ -165,8 +159,11 @@ def _reissue_info(world, req: dict) -> dict:
     이전 증명이 있는데 그 키 지문을 모르면(서버 재시작 뒤) 다르다고 본다 — 본인 확인 없이 지원금이 옮겨지지 않게.
     """
     subject = req["subject"]
+    own = req.get("status_idx")   # 이 신청으로 발급한 증명(처리된 신청) — 이 신청의 "이전 증명"이 아니다
     linked = world.linked_previous(subject)
-    entries = _subject_entries(world, subject)
+    if linked and own is not None and int(linked["status_idx"]) == int(own):
+        linked = None
+    entries = [(i, e) for i, e in _subject_entries(world, subject) if own is None or int(i) != int(own)]
     prev_thumb = None
     has_previous = bool(linked) or bool(entries)
     if linked and linked["status_idx"] in world.issuer.ledger:
@@ -385,7 +382,9 @@ def request_detail(world, request_id: str) -> dict:
                     override_note=req["override_note"], public_reason=req["public_reason"],
                     internal_note=req["internal_note"], decided_by=req["decided_by"], status_idx=req["status_idx"])
         reissue = None
-        if req["kind"] == "reissue" or info["has_previous"]:
+        # 재발급 칸은 재발급 신청이거나, 아직 대기 중인 신규 신청에 이전 증명이 있을 때만 — 처리된 신규 신청은 방금 이 신청으로
+        # 발급한 증명이 "이전 증명"으로 잡혀 재발급 안내가 잘못 붙는다(_reissue_info 가 그 증명을 빼지만, 칸 자체도 그리지 않는다)
+        if req["kind"] == "reissue" or (req["status"] == "pending" and info["has_previous"]):
             reissue = {"previous_holder_thumbprint": info["previous_holder_thumbprint"],
                        "new_holder_thumbprint": info["new_holder_thumbprint"], "keys_differ": info["keys_differ"],
                        "move_amount": int(linked["balance"]) if linked else 0}
@@ -430,9 +429,11 @@ def approve(world, request_id: str, staff: str, identity_check: Optional[dict] =
                                      holder_jwk=req["holder_jwk"],
                                      meta={"resident_id": req["resident_id"], "request_id": request_id,
                                            "approved_by": staff, "source": "app"})
-        if revoked_previous is None and out["revoked_previous"]:
-            revoked_previous = {"status_idx": out["revoked_previous"]["status_idx"],
-                                "tx": _tx_view(out["revoked_previous"]["tx"])}
+        # 발급 함수는 대장의 유효 증명도 멈춘다 — 체인에 연결된 증명과 다르면(지급 뒤 다시 받은 증명 등) 둘 다 알리고 기록한다
+        also = [{"status_idx": r["status_idx"], "tx": _tx_view(r["tx"])} for r in out.get("revoked_all", [])
+                if not revoked_previous or r["status_idx"] != revoked_previous["status_idx"]]
+        if revoked_previous is None and also:
+            revoked_previous = also.pop(0)
         cred = out["cred"]
         now = clock.wall()
         st.deliveries[request_id] = {
@@ -447,8 +448,13 @@ def approve(world, request_id: str, staff: str, identity_check: Optional[dict] =
         tx = (revoked_previous or {}).get("tx")
         _record(world, staff, action, request_id,
                 override_note.strip() if action != "issuer.approve" else f"증명 #{cred['status_idx']}", tx)
-        return {"request_id": request_id, "status": "approved", "status_idx": cred["status_idx"],
-                "revoked_previous": revoked_previous}
+        for r in also:   # 함께 멈춘 증명마다 조치 기록 — 감사 "담당자 기록 없음"에 잘못 뜨지 않게
+            _record(world, staff, "issuer.revoke", f"#{r['status_idx']}", f"재발급 {request_id} 승인 — 같은 가구의 예전 증명", r["tx"])
+        result = {"request_id": request_id, "status": "approved", "status_idx": cred["status_idx"],
+                  "revoked_previous": revoked_previous}
+        if also:
+            result["revoked_also"] = also
+        return result
 
 
 def reject(world, request_id: str, staff: str, public_reason: str, internal_note: Optional[str] = None) -> dict:
