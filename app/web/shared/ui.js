@@ -214,9 +214,12 @@
    *   title: "이용을 정지할까요?", body: "…" | Node | [..],
    *   okLabel: "정지", cancelLabel: "취소", danger: true,
    *   fields: [{name: "public_reason", label: "가맹점에 보일 사유", required: true, minLength: 5, multiline: true,
-   *             testid: "public-reason-input", help: "…", value: "", maxLength: 200}],
+   *             testid: "public-reason-input", help: "…", value: "", maxLength: 200},
+   *            {name: "category", label: "폐기 분류", required: true, testid: "revoke-category", placeholder: "분류를 고르세요",
+   *             options: [["eligibility", "소득 기준 초과"], {group: "기술적 사유", options: [["technical", "분실 신고"]]}],
+   *             onChange: (value, label) => …, after: Node}],   // options 가 있으면 <select>(비어 있으면 확인 버튼이 꺼진다)
    *   checks: [{name: "confirmed", label: "결제 기록을 확인했습니다", required: true, testid: "checked-payments"}],
-   * }) → Promise<null(취소) | {values: {이름: 값}, checks: {이름: bool}}>
+   * }) → Promise<null(취소) | {values: {이름: 값}, checks: {이름: bool}, labels: {select 이름: 고른 항목 글자}}>
    * 확인 버튼 data-testid="confirm-ok", 취소 버튼 data-testid="confirm-cancel"(설계 3.7).
    */
   function confirmDialog(opts) {
@@ -228,17 +231,28 @@
       const boxes = [];
       const fieldEls = (o.fields || []).map((f, i) => {
         const fid = `${id}-f${i}`;
-        const input = f.multiline
-          ? h("textarea", { id: fid, name: f.name, rows: f.rows || 3, maxlength: f.maxLength || 500, placeholder: f.placeholder, testid: f.testid })
-          : h("input", { id: fid, name: f.name, type: f.type || "text", maxlength: f.maxLength || 200, placeholder: f.placeholder,
-            testid: f.testid, autocomplete: "off" });
+        const option = ([v, l]) => h("option", { value: v }, l);
+        const input = f.options
+          ? h("select", { id: fid, name: f.name, testid: f.testid },
+            f.placeholder !== undefined || f.required ? h("option", { value: "" }, f.placeholder || "고르세요") : null,
+            f.options.map((o) => (Array.isArray(o) ? option(o) : h("optgroup", { label: o.group }, o.options.map(option)))))
+          : f.multiline
+            ? h("textarea", { id: fid, name: f.name, rows: f.rows || 3, maxlength: f.maxLength || 500, placeholder: f.placeholder, testid: f.testid })
+            : h("input", { id: fid, name: f.name, type: f.type || "text", maxlength: f.maxLength || 200, placeholder: f.placeholder,
+              testid: f.testid, autocomplete: "off" });
         if (f.value !== undefined && f.value !== null) input.value = String(f.value);
-        input.addEventListener("input", sync);
+        input.addEventListener(f.options ? "change" : "input", sync);
+        if (f.onChange) {
+          const notify = () => f.onChange(input.value, f.options && input.selectedOptions[0] ? input.selectedOptions[0].textContent : null);
+          input.addEventListener(f.options ? "change" : "input", notify);
+          notify();
+        }
         inputs.push({ f, input });
         const help = f.help ? h("p", { class: "help", id: `${fid}-help` }, f.help) : null;
         if (help) input.setAttribute("aria-describedby", help.id);
         if (f.required) input.setAttribute("aria-required", "true");
-        return h("div", { class: "field" }, h("label", { for: fid }, f.label, f.required ? h("span", { class: "req" }, " (필수)") : null), input, help);
+        return h("div", { class: "field" }, h("label", { for: fid }, f.label, f.required ? h("span", { class: "req" }, " (필수)") : null), input, help,
+          f.after || null);
       });
       const checkEls = (o.checks || []).map((c, i) => {
         const cid = `${id}-c${i}`;
@@ -278,10 +292,14 @@
       ok.addEventListener("click", () => {
         if (!valid()) return;
         const values = {};
-        for (const { f, input } of inputs) values[f.name] = input.value.trim();
+        const labels = {};
+        for (const { f, input } of inputs) {
+          values[f.name] = input.value.trim();
+          if (f.options && input.selectedOptions[0]) labels[f.name] = input.selectedOptions[0].textContent;
+        }
         const checks = {};
         for (const { c, box } of boxes) checks[c.name] = box.checked;
-        close({ values, checks });
+        close({ values, checks, labels });
       });
       cancel.addEventListener("click", () => close(null));
       dlg.addEventListener("cancel", (e) => { e.preventDefault(); close(null); });   // Esc

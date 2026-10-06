@@ -3,7 +3,7 @@
 
 제안요약서 스크린샷과 시연 영상 준비용이다. 서버가 켜져 있어야 한다(.venv/bin/python -m app).
   TZ=Asia/Seoul .venv/bin/python scripts/capture_demo.py [출력폴더]      기본: docs/screens
-크롬 경로가 다르면 CHROME 환경변수로, 추가 플래그는 CHROME_FLAGS로 지정한다.
+크롬 경로가 다르면 CHROME 환경변수로, 추가 플래그는 CHROME_FLAGS로, 원격 디버깅 포트(기본 9333)는 CHROME_PORT로 지정한다.
 화면의 시계·결제 시각은 브라우저의 시간대를 따르므로 TZ=Asia/Seoul 로 실행해야 한국 시간이 찍힌다(서버도 같은 TZ 로).
 8단계(사업 종료·소각)는 로컬 EVM 에서만 실행된다 — 테스트넷(CHAIN_MODE=rpc)에서는 체인 시각을 옮길 수 없어 건너뛴다.
 """
@@ -107,7 +107,7 @@ def main() -> None:
         print("  참고: TZ=Asia/Seoul 로 실행하면 화면의 시각이 한국 시간으로 찍힙니다.")
 
     profile = tempfile.mkdtemp(prefix="daegu-capture-")
-    port = 9333
+    port = int(os.environ.get("CHROME_PORT") or 9333)   # E2E(tests/e2e/test_demo_and_reset.py)는 빈 포트를 골라 넘긴다
     extra = os.environ.get("CHROME_FLAGS", "").split()
     if sys.platform.startswith("linux") and hasattr(os, "geteuid") and os.geteuid() == 0 and "--no-sandbox" not in extra:
         extra.append("--no-sandbox")  # 컨테이너의 root 세션에서는 샌드박스 없이만 뜬다

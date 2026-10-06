@@ -8,8 +8,8 @@
  * - 단말에는 손님 정보(주소·잔액·자격 상태)가 오지 않는다. 고객 쪽 실패는 서버가 고른 공개 사유 한 줄만 보이고,
  *   결제 요청은 닫히지 않는다(5.4 공개 사유 표). 가게 쪽 사유(정지·한도·사업 종료)만 구체적으로 보인다.
  * - 정지된 가맹점은 띠(정지일·사건 번호·사유·소명 안내)를 보이고 [결제 요청]을 끈다(SHOP_SUSPENDED).
- * - 남은 시간은 체인 시계로 센다(결제 기한 deadline 이 체인 시각이다 — 4.5). 공개 사업 정보(GET /api/citizen/program)의
- *   chain_now 와 받은 시각으로 맞춘다. 1회 한도·사업 종료 여부도 같은 응답에서 읽는다.
+ * - 남은 시간은 체인 시계로 센다(결제 기한 deadline 이 체인 시각이다 — 4.5). GET /api/pos/me 와 대기 중 결제 요청 응답의
+ *   chain_now 를 받은 시각으로 맞춘다. 1회 한도·사업 종료 여부·개발용 PIN 여부도 GET /api/pos/me 에서 읽는다(5.4).
  * DOM 은 DaeguUI.h() 로만 만든다(textContent — CSP·XSS). 화면 설정(마지막으로 연 가게 번호)만 localStorage 에 둔다.
  */
 (function () {
@@ -54,11 +54,10 @@
   // ── 상태 ─────────────────────────────────────────────────
 
   const S = {
-    me: null,          // GET /api/pos/me — 가게 · 정지 안내 · 오늘 매출 · 정산 대기
-    program: null,     // GET /api/citizen/program 의 program — 1회 한도 · 사업 종료 여부
+    me: null,          // GET /api/pos/me — 가게 · 정지 안내 · 오늘 매출 · 정산 대기 · 1회 한도 · 사업 종료 여부
     explorer: null,    // 테스트넷이면 처리 기록 링크의 바탕 주소
     clock: null,       // {chainNow, at} — 체인 시각을 받은 순간(performance.now(), ms)
-    devPin: false,     // 로그인 응답의 dev_pin(기본 PIN 사용 중)
+    devPin: false,     // 기본 PIN 사용 중(로그인 응답·GET /api/pos/me 의 dev_pin)
     amount: "",        // 입력 중인 금액(숫자 문자열)
     pending: null,     // 이 단말에서 마지막으로 만든, 아직 끝나지 않은 결제 요청
     notice: null,      // 로그인 화면 위 안내 한 줄
@@ -83,27 +82,23 @@
     S.stops.push(() => p.stop());
   }
 
-  /** 체인 시계의 지금(초). 사업 정보를 못 읽었으면 기기 시계. */
+  /** 체인 시계의 지금(초). 체인 시각을 아직 못 받았으면 기기 시계. */
   function chainNow() {
     if (!S.clock) return Date.now() / 1000;
     return S.clock.chainNow + (performance.now() - S.clock.at) / 1000;
   }
-  const limit = () => (S.program && Number(S.program.max_per_payment)) || DEFAULT_LIMIT;
-  const ended = () => !!(S.program && S.program.ended);
-
-  async function loadProgram() {
-    try {
-      const p = await api.get("/api/citizen/program");
-      S.program = p.program || null;
-      S.explorer = (p.chain && p.chain.explorer) || null;
-      if (typeof p.chain_now === "number") S.clock = { chainNow: p.chain_now, at: p.receivedAt || performance.now() };
-    } catch (_) {
-      /* 한도 기본값과 기기 시계로 계속한다 */
-    }
+  /** 응답의 chain_now 를 받은 순간과 함께 기억한다(api() 응답의 열거되지 않는 receivedAt). */
+  function syncClock(r) {
+    if (r && typeof r.chain_now === "number") S.clock = { chainNow: r.chain_now, at: r.receivedAt || performance.now() };
   }
+  const limit = () => (S.me && Number(S.me.max_per_payment)) || DEFAULT_LIMIT;
+  const ended = () => !!(S.me && S.me.program_ended);
 
   async function loadMe() {
     S.me = await api.get("/api/pos/me");
+    S.devPin = !!S.me.dev_pin;
+    S.explorer = S.me.explorer || null;
+    syncClock(S.me);
     return S.me;
   }
 
@@ -492,7 +487,7 @@
       }
     }
     async function refresh() {
-      await Promise.all([loadMe(), loadProgram(), checkPending()]);
+      await Promise.all([loadMe(), checkPending()]);
       if (!ctx.alive()) return;
       renderChrome(ctx.path);
       drawBanners();
@@ -505,7 +500,7 @@
     show();
     if (!coarse && !blocked()) input.focus();
     pollWhileHere(refresh, SCREEN_POLL_MS);
-    if (!S.program || S.pending) refresh().catch(() => {});
+    if (S.pending) refresh().catch(() => {});
   }
 
   // ── 승인 대기 · 결과 (P3 · P4) ───────────────────────────
@@ -517,7 +512,6 @@
     document.title = `결제 번호 · ${shop().name || "가맹점"} 단말`;
     const box = h("section", { class: "waiting", "aria-labelledby": "wait-title" });
     fill(main(), box);
-    loadProgram();   // 남은 시간을 체인 시계로 맞춘다(기다리지 않는다 — 그동안은 기기 시계)
 
     let shown = null;      // 지금 그린 상태("waiting" 또는 결과)
     let parts = null;      // 대기 화면에서 바꿔 끼우는 칸들
@@ -613,6 +607,7 @@
         if (e.status === 404) { render({ status: "unknown" }); return; }
         throw e;
       }
+      syncClock(r);   // 대기 중이면 chain_now 가 온다 — 남은 시간을 체인 시계로 맞춘다
       if (ctx.alive() && !finished) render(r);
     }
 
@@ -660,7 +655,7 @@
       let sales;
       let settle;
       try {
-        [me, sales, settle] = await Promise.all([loadMe(), api.get("/api/pos/sales"), api.get("/api/pos/settlements"), loadProgram()]);
+        [me, sales, settle] = await Promise.all([loadMe(), api.get("/api/pos/sales"), api.get("/api/pos/settlements")]);
       } catch (e) {
         if (loud && ctx.alive()) U.toast(msg(e), { fail: true });
         throw e;
@@ -754,7 +749,6 @@
   });
 
   async function boot() {
-    const program = loadProgram();
     try {
       await loadMe();
     } catch (e) {
@@ -762,14 +756,12 @@
       if (e.status === 401) {
         if (e.code === "SESSION_EXPIRED") S.notice = SESSION_GONE;
       } else {
-        await program;
         const retry = h("button", { type: "button", class: "btn primary" }, "다시 시도");
         retry.addEventListener("click", () => window.location.reload());
         fill(main(), h("div", { class: "card boot-error stack" }, h("p", { class: "banner danger", role: "alert" }, msg(e)), retry));
         return;
       }
     }
-    await program;
     R.start();
   }
 

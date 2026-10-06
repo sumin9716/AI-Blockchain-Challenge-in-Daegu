@@ -121,12 +121,13 @@ def test_full_flow(server, citizen_ctx, admin_ctx, pos_ctx, new_context):
         tid(issuer, "identity-method").select_option("전화")
         issuer.locator("#id-detail").fill("등록 연락처로 통화")
         tid(issuer, "action-stop-previous").click()
-        confirm(issuer, expect_text="되돌릴 수 없습니다")
+        confirm(issuer, {"reason-input": "새 폰 신고 — 등록 연락처 통화로 확인"}, expect_text="되돌릴 수 없습니다")
         result_line(issuer, "을 멈췄습니다")
         citizen_home(b_old)
         b_old.reload()
         expect(tid(b_old, "blocked-reason")).to_contain_text("분실 신고로 이 폰의 증명을 멈췄습니다", timeout=SLOW)
         expect(tid(b_old, "contact-info")).to_be_visible()
+        assert "등록 연락처 통화로 확인" not in b_old.locator("body").inner_text()     # 내부 메모는 시민에게 보이지 않는다
 
         detail = issuer_open_request(issuer, "이도윤")
         expect(detail).to_contain_text("본인 확인을 마쳤습니다")
@@ -147,7 +148,10 @@ def test_full_flow(server, citizen_ctx, admin_ctx, pos_ctx, new_context):
         row = issuer.locator("tr", has_text="R-101").filter(has=issuer.get_by_test_id("action-revoke")).first
         row.get_by_test_id("action-revoke").click()
         dlg = issuer.locator("dialog.dialog[open]")
+        dlg.get_by_test_id("public-reason-input").fill("가구 소득이 지원 기준을 넘었습니다.")
+        expect(dlg.get_by_test_id("confirm-ok")).to_be_disabled()               # 폐기 분류를 고르기 전
         dlg.get_by_test_id("revoke-category").select_option(label="소득 기준 초과")
+        assert dlg.get_by_test_id("revoke-category").input_value() == "eligibility"
         expect(dlg).to_contain_text("대상 아님")
         confirm(issuer, {"public-reason-input": "가구 소득이 지원 기준을 넘었습니다.", "reason-input": "10월 소득 재조사 결과"},
                 expect_text="되돌릴 수 없습니다")

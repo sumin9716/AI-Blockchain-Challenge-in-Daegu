@@ -19,6 +19,7 @@ from eth_utils import keccak
 from web3 import Web3
 
 from ..chain import ERROR_MESSAGES, payment_typed_data_json, recover_payment_signer
+from ..config import DEFAULT_POS_PIN
 from ..world import DemoError, MerchantDirectory
 from . import clock, codes, ratelimit
 
@@ -138,15 +139,16 @@ def _own(world, shop_id: str, request_id: str) -> dict:
     return p
 
 
-def pos_view(p: dict) -> dict:
-    """단말 응답 — 수급자 주소·잔액·자격 상태는 넣지 않는다."""
+def pos_view(p: dict, chain_now: Optional[int] = None) -> dict:
+    """단말 응답 — 수급자 주소·잔액·자격 상태는 넣지 않는다. 대기 중이면 남은 시간을 체인 시계로 셀 수 있게 chain_now 도 준다."""
     if p["status"] == "approved":
         return {"request_id": p["request_id"], "status": "approved", "amount": p["amount"], "approval_no": p["approval_no"],
                 "at": p["approved_at"]}
     if p["status"] == "waiting":
         la = p["last_attempt"]
         return {"request_id": p["request_id"], "status": "waiting", "amount": p["amount"], "code": p["code"],
-                "expires_at": p["deadline"], "last_attempt": None if not la else {"at": la["at"], "reason": la["public_reason"]}}
+                "expires_at": p["deadline"], "chain_now": chain_now,
+                "last_attempt": None if not la else {"at": la["at"], "reason": la["public_reason"]}}
     return {"request_id": p["request_id"], "status": p["status"], "amount": p["amount"],
             "reason": p["public_reason"] or STATUS_REASONS.get(p["status"])}
 
@@ -154,7 +156,7 @@ def pos_view(p: dict) -> dict:
 def pos_status(world, shop_id: str, request_id: str) -> dict:
     with world.lock:
         _sweep(world)
-        return pos_view(_own(world, shop_id, request_id))
+        return pos_view(_own(world, shop_id, request_id), world.now())
 
 
 def cancel(world, shop_id: str, request_id: str) -> dict:
@@ -310,7 +312,10 @@ def _krw_ref(world, tx: str) -> Optional[str]:
 
 
 def pos_me(world, shop_id: str) -> dict:
-    """GET /api/pos/me — 가게 · 정지 안내 · 오늘 매출 · 정산 대기 · 정산 합계(체인 기준)."""
+    """GET /api/pos/me — 가게 · 정지 안내 · 오늘 매출 · 정산 대기 · 정산 합계(체인 기준).
+
+    단말이 시민 API 를 부르지 않아도 되게 1회 한도 · 사업 종료 여부 · 체인 시각 · 개발용 PIN 여부 · 탐색기 주소도 함께 준다.
+    """
     with world.lock:
         m = _shop(world, shop_id)
         today = _today(world)
@@ -321,6 +326,9 @@ def pos_me(world, shop_id: str) -> dict:
         return {"shop": shop_view(m), "suspension": _suspension(world, shop_id),
                 "today": {"date": today, "count": len(sales_today), "total": sum(p["amount"] for p in sales_today)},
                 "receivable": receivable, "settled_total": sum(s["amount"] for s in settled),
+                "max_per_payment": world.settings.max_per_payment, "program_ended": world.now() > world.valid_until,
+                "chain_now": world.now(), "dev_pin": world.settings.pos_pin == DEFAULT_POS_PIN,
+                "explorer": world.chain.explorer,
                 "last_settlement": None if not last else {"at": last["at"], "amount": last["amount"],
                                                           "krw_ref": _krw_ref(world, last["tx"]), "tx": last["tx"]}}
 

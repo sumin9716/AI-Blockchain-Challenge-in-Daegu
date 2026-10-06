@@ -582,7 +582,10 @@ def test_rejected_reissue_leaves_owner_revoked_and_notified(fresh):
     old_idx = owner.wallet_view()["grant"]["status_idx"]
     _, rid = _reissue(issuer, "R-101")
     reason = "분실 신고로 예전 폰의 증명을 멈췄습니다."
-    assert issuer.post(f"/issuer/requests/{rid}/stop-previous", {**IDENTITY, "public_reason": reason}).status_code == 200
+    memo = "새 폰 신고 — 통화 연결 뒤 끊김"
+    assert issuer.post(f"/issuer/requests/{rid}/stop-previous",
+                       {**IDENTITY, "public_reason": reason, "internal_note": memo}).status_code == 200
+    assert _w().issuer.ledger[old_idx]["internal_note"] == memo          # 내부 메모는 대장에만(시민 응답에는 없다)
     rej = issuer.post(f"/issuer/requests/{rid}/reject", {"public_reason": "본인 확인이 되지 않았습니다 — 구청을 방문해 주세요."})
     assert rej.status_code == 200 and rej.json()["status"] == "rejected"
 
@@ -593,6 +596,7 @@ def test_rejected_reissue_leaves_owner_revoked_and_notified(fresh):
     assert any(x["status_idx"] == old_idx and x["public_reason"] == reason and x["category"] == "technical"
                for x in me["revocations"])
     assert next(q for q in me["requests"] if q["request_id"] == rid)["status"] == "rejected"
+    assert memo not in json.dumps(me, ensure_ascii=False)
 
 
 def test_revoked_household_cannot_self_reissue(fresh):

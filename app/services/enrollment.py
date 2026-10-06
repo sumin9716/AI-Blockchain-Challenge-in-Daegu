@@ -204,8 +204,11 @@ def apply(world, body: dict) -> dict:
             return {"ok": True, "result": "granted", "amount": g["amount"], "children": g["children"], "balance": balance,
                     "verification": {"steps": _steps(result)}, "tx": _tx_view(g["tx"])}
         if g["result"] == "rebound":
+            # 같은 지갑으로 다시 연결(서명키 교체 재발급)이면 옮긴 금액이 0 이다 — 그때는 지금 잔액을 말한다
+            message = (f"남은 지원금 {g['moved']:,}원을 이 지갑으로 옮겼습니다. 새로 지급된 돈은 없습니다." if g["moved"]
+                       else f"새 증명으로 다시 연결했습니다. 남은 지원금 {balance:,}원을 다시 쓸 수 있습니다. 새로 지급된 돈은 없습니다.")
             return {"ok": True, "result": "rebound", "amount": 0, "moved": g["moved"], "balance": balance,
-                    "message": f"남은 지원금 {g['moved']:,}원을 이 지갑으로 옮겼습니다. 새로 지급된 돈은 없습니다.",
+                    "message": message,
                     "verification": {"steps": _steps(result)}, "tx": _tx_view(g["tx"])}
         if g["result"] == "already_granted":
             return {"ok": True, "result": "already_granted", "balance": balance}

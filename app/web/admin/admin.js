@@ -818,9 +818,13 @@
             idp ? h("p", { class: "small" }, `본인 확인: ${idp.method}${idp.detail ? " · " + idp.detail : ""}`) : null,
             h("p", { class: "muted small" }, "멈춘 뒤 이 신청을 반려해도 예전 증명은 멈춘 채로 남고, 원래 주인은 시민 앱에서 날짜와 사유를 봅니다."),
           ],
-          fields: [{ name: "public_reason", label: "대상자에게 보일 사유", required: true, minLength: 5, multiline: true, rows: 2, maxLength: 200, testid: "public-reason-input", value: "분실 신고로 예전 폰의 증명을 멈췄습니다.", help: PUBLIC_HELP }],
+          fields: [
+            { name: "public_reason", label: "대상자에게 보일 사유", required: true, minLength: 5, multiline: true, rows: 2, maxLength: 200, testid: "public-reason-input", value: "분실 신고로 예전 폰의 증명을 멈췄습니다.", help: PUBLIC_HELP },
+            { name: "internal_note", label: "내부 메모(선택)", multiline: true, rows: 2, testid: "reason-input", help: MEMO_HELP },
+          ],
           okLabel: "예전 증명 멈추기", danger: true,
-        }, (ans) => api.post(url("/api/admin/issuer/requests", r.request_id, "stop-previous"), { identity_check: idp, public_reason: ans.values.public_reason }),
+        }, (ans) => api.post(url("/api/admin/issuer/requests", r.request_id, "stop-previous"),
+          { identity_check: idp, public_reason: ans.values.public_reason, internal_note: ans.values.internal_note || null }),
         (out) => ({ parts: [`예전 증명 #${out.status_idx} 을 멈췄습니다`], tx: out.tx }));
       });
     }
@@ -980,43 +984,33 @@
       : empty(q ? "찾는 증명이 없습니다. 서버를 다시 켜기 전에 발급한 증명은 [번호로 폐기]에서 번호로 폐기할 수 있습니다." : "발급한 증명이 없습니다."));
   }
 
-  /** 폐기 확인창 — 분류를 고르지 않았으면 다시 묻는다(입력은 그대로 둔다). */
-  async function askRevoke(x, prev) {
-    const p = prev || {};
-    const select = h("select", { id: "revoke-category", testid: "revoke-category", "aria-describedby": "revoke-effect" },
-      h("option", { value: "" }, "분류를 고르세요"),
-      h("optgroup", { label: "자격 사유" }, REVOKE_OPTIONS.filter((o) => o[0] === "eligibility").map(([c, l]) => h("option", { value: c }, l))),
-      h("optgroup", { label: "기술적 사유" }, REVOKE_OPTIONS.filter((o) => o[0] === "technical").map(([c, l]) => h("option", { value: c }, l))));
-    const extra = h("p", { id: "revoke-effect", class: "strong" });
-    const syncEffect = () => {
-      extra.textContent = select.value === "eligibility"
-        ? "이 가구의 모의 판정이 '대상 아님'으로 바뀌어, 다시 신청해도 판정을 뒤집지 않으면 발급되지 않습니다."
-        : "";
-      extra.hidden = !extra.textContent;
-    };
-    select.addEventListener("change", syncEffect);
-    syncEffect();
+  /** 폐기 확인창 — 폐기 분류는 다른 필수 칸처럼 고르기 전에는 확인 단추가 꺼진다(값은 eligibility/technical, 글자는 세부 사유). */
+  async function askRevoke(x) {
+    const extra = h("p", { id: "revoke-effect", class: "strong", hidden: true });
+    const group = (cat, label) => ({ group: label, options: REVOKE_OPTIONS.filter((o) => o[0] === cat) });
     const ans = await U.confirmDialog({
       title: `증명 #${x.status_idx} 을 폐기할까요?`,
       body: [
-        p.error ? h("p", { class: "banner danger", role: "alert" }, p.error) : null,
         h("p", null, `${x.name_masked} · ${x.resident_id || "통합 시연 가구"} · 발급 ${day(x.issued_at)}`),
-        h("div", { class: "field" }, h("label", { for: "revoke-category" }, "폐기 분류", h("span", { class: "req" }, " (필수)")), select),
         h("p", null, "폐기 기록은 되돌릴 수 없습니다. 이 증명으로는 지원금을 쓸 수 없습니다. 같은 가구가 서구청 승인을 받아 증명을 다시 받으면 남은 지원금이 새 증명에 다시 연결됩니다."),
-        extra,
       ],
       fields: [
-        { name: "public_reason", label: "대상자에게 보일 사유", required: true, minLength: 5, multiline: true, rows: 2, maxLength: 200, testid: "public-reason-input", value: p.values && p.values.public_reason, help: PUBLIC_HELP },
-        { name: "internal_note", label: "내부 메모(선택)", multiline: true, rows: 2, testid: "reason-input", value: p.values && p.values.internal_note, help: MEMO_HELP },
+        { name: "category", label: "폐기 분류", required: true, testid: "revoke-category", placeholder: "분류를 고르세요",
+          options: [group("eligibility", "자격 사유"), group("technical", "기술적 사유")], after: extra,
+          onChange: (value) => {
+            extra.textContent = value === "eligibility"
+              ? "이 가구의 모의 판정이 '대상 아님'으로 바뀌어, 다시 신청해도 판정을 뒤집지 않으면 발급되지 않습니다."
+              : "";
+            extra.hidden = !extra.textContent;
+          } },
+        { name: "public_reason", label: "대상자에게 보일 사유", required: true, minLength: 5, multiline: true, rows: 2, maxLength: 200, testid: "public-reason-input", help: PUBLIC_HELP },
+        { name: "internal_note", label: "내부 메모(선택)", multiline: true, rows: 2, testid: "reason-input", help: MEMO_HELP },
       ],
       okLabel: "폐기", danger: true,
     });
     if (!ans) return null;
-    const category = select.value;
-    if (!category) return askRevoke(x, { error: "폐기 분류를 골라 주세요.", values: ans.values });
-    const label = select.selectedOptions[0].textContent;
-    const memo = [`분류: ${label}`, ans.values.internal_note].filter(Boolean).join(" · ");
-    return Object.assign(ans, { category, memo });
+    const memo = [`분류: ${ans.labels.category}`, ans.values.internal_note].filter(Boolean).join(" · ");
+    return Object.assign(ans, { category: ans.values.category, memo });
   }
 
   /** 대장에 없는 번호(서버를 다시 켜기 전 발급)를 기술적 사유로 폐기 — 확인창이 한 번 더 묻는다. */
@@ -1190,7 +1184,7 @@
         h("td", { class: "nowrap" }, when(a.at)),
         h("td", { class: "mono" }, hex(a.address)),
         h("td", null, chip(...(APP_RESULT[a.result] || [a.result]))),
-        h("td", { class: "num" }, a.result === "granted" ? won(a.amount) : a.result === "rebound" ? `옮김 ${won(a.moved)}` : DASH),
+        h("td", { class: "num" }, a.result === "granted" ? won(a.amount) : a.result === "rebound" ? (a.moved ? `옮김 ${won(a.moved)}` : "같은 지갑 재연결") : DASH),
         h("td", { class: "small" }, failIdx >= 0 ? STEP_LABELS[failIdx] : a.error ? a.error.message : DASH),
       ]);
     });
@@ -1233,7 +1227,8 @@
       section("지급",
         dl([
           ["결과", (APP_RESULT[a.result] || [a.result])[0]],
-          ["금액", a.result === "granted" ? won(a.amount) : a.result === "rebound" ? `새로 지급 없음 · 옮긴 금액 ${won(a.moved)}` : DASH],
+          ["금액", a.result === "granted" ? won(a.amount) : a.result === "rebound"
+            ? (a.moved ? `새로 지급 없음 · 옮긴 금액 ${won(a.moved)}` : "새로 지급 없음 · 같은 지갑에 새 증명으로 다시 연결(서명키 교체)") : DASH],
           ["아동 수", a.children === null || a.children === undefined ? DASH : `${a.children}명`],
           ["처리 기록", txNode(a.tx) || DASH],
         ])));

@@ -280,3 +280,18 @@ def test_pos_settlement_history(fresh):
     w.index = ChainIndex(w)
     again = Pos(app, shop).http.get("/api/pos/settlements").json()
     assert again["settled_total"] == 8000 and again["items"][0]["amount"] == 8000 and again["items"][0]["krw_ref"] is None
+
+
+def test_pos_me_carries_terminal_settings(fresh, monkeypatch):
+    """단말은 시민 API 없이 GET /api/pos/me 로 1회 한도·사업 종료·체인 시각·개발용 PIN 을, 대기 응답으로 체인 시각을 안다(5.4)."""
+    w = _w()
+    pos = Pos(app, restaurants(w, 1)[0])
+    me = pos.http.get("/api/pos/me").json()
+    assert me["max_per_payment"] == w.settings.max_per_payment == 9000
+    assert me["program_ended"] is False and me["dev_pin"] is (w.settings.pos_pin == "0000") and me["explorer"] is None
+    assert abs(me["chain_now"] - w.now()) <= 5
+    pr = pos.new_code(5000)
+    waiting = pos.status(pr["request_id"])
+    assert waiting["status"] == "waiting" and waiting["chain_now"] < waiting["expires_at"] <= waiting["chain_now"] + 180
+    monkeypatch.setattr(w, "now", lambda: w.valid_until + 1)
+    assert pos.http.get("/api/pos/me").json()["program_ended"] is True

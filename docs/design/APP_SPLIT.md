@@ -286,7 +286,7 @@ NO_WALLET ──지갑 만들기──▶ READY ──본인확인·① 신청�
 | ISSUER_SUSPENDED · PROGRAM_ENDED | — (안내만) |
 | WORLD_RESET | [처음부터 다시 신청] (지갑 지우기 → READY) |
 
-`WORLD_RESET` 판정: 증명의 `status.status_list.uri`(`evm:{chain_id}:{registry}#{kid}` — `app/world.py:398`)가 `GET /api/citizen/program` 의 `chain.chain_id`·`chain.registry` 와 다르면 이전 시연 환경의 증명이다.
+`WORLD_RESET` 판정: 증명의 `status.status_list.uri`(`evm:{chain_id}:{registry}#{kid}` — `app/world.py:398`)가 `GET /api/citizen/program` 의 `chain.chain_id`·`chain.registry` 와 다르면 이전 시연 환경의 증명이다. 로컬 EVM 은 `/api/demo/reset`·서버 재시작 뒤에도 같은 계정이 같은 순서로 배포해 `chain_id`·`registry` 가 그대로이므로, `chain.network == "local"` 이면 **증명을 받을 때 기억한 `world_id`(`GET /api/citizen/program`)가 바뀐 것**도 `WORLD_RESET` 으로 본다(rpc 는 재시작해도 체인이 남아 체인 비교만). 진행 중인 신청 번호도 같은 규칙으로 잊는다.
 
 ### 3.3 관리자 콘솔 `/admin` (데스크톱 우선, 폭 760px 이상)
 
@@ -337,6 +337,14 @@ NO_WALLET ──지갑 만들기──▶ READY ──본인확인·① 신청�
 | 시민 | `start`, `find-start`, `recover-start`, `wallet-create`, `wallet-ready`, `resident-R-101`(주민 번호별), `journey-step-1`·`-2`·`-3`(진행 표시, `aria-current` 로 현재 단계), `request-credential`(① 신청 버튼), `request-status`, `pickup-credential`(자동 저장 실패 때의 재시도 버튼), `credential-card`, `credential-status`, `apply-start`, `apply-consent`, `apply-submit`, `apply-result`, `balance`, `blocked-reason`, `appeal-info`, `places-search`, `place-<shop_id>`, `pay-code-input`, `pay-lookup`, `pay-confirm`, `pay-cancel`, `pay-result`, `history-item`, `reissue-reason`, `reissue-submit`, `wallet-wipe` |
 | 관리자 | `login-role-issuer`·`-operator`·`-city`·`-auditor`, `login-staff`, `login-password`, `login-submit`, `nav-<메뉴 키>`(예: `nav-issuer.requests`), `todo-<항목 키>`, `row-<식별자>`(신청 번호·증명 번호·가맹점 ID·기관 kid·트랜잭션 해시), `action-approve`, `action-approve-override`, `action-reject`, `action-stop-previous`, `identity-checked`, `identity-method`, `action-revoke`, `revoke-category`, `action-rotate`, `action-retire`, `action-scan`, `tab-payments`, `checked-<항목>`, `action-suspend`, `action-appeal-received`, `action-uphold`, `action-restore`, `action-dismiss`, `settle-select-<shop_id>`, `action-settle-batch`, `settle-result-row`, `action-advance`, `action-burn`, `action-issuer-suspend`, `action-issuer-resume`, `public-reason-input`, `reason-input`(내부 메모·사유), `confirm-ok`, `confirm-cancel`, `result-line`, `ledger-integrity`, `budget-figure-<id>`, `exception-row`, `grant-trace-row`, `event-row`, `action-log-row` |
 | 단말 | `pos-shop-search`, `pos-shop-<shop_id>`, `pos-pin`, `pos-login`, `amount-input`, `amount-key-<0-9>`, `request-pay`, `pay-code`, `pay-status`, `pay-attempt-note`, `pay-cancel`, `new-sale`, `today-total`, `receivable`, `settlement-row`, `suspended-banner` |
+
+**구현하며 더한 이름**(위 이름은 그대로 두고 더했다 — E2E 가 쓴다, `docs/design/CHANGE_REQUESTS.md`):
+
+| 앱 | 더한 선택자 |
+|---|---|
+| 시민 | `setup-next`(지갑을 만든 뒤 다음 — `wallet-ready` 는 완료 카드), `verify-start`·`verify-continue`, `demo-identity-notice`, `home`(속성 `data-state` = 3.2.1 상태, `data-overlay` = 덧씌운 상태), `journey-start`·`journey-progress`·`journey-recover`, `pay-start`, `reissue-key`(KEY_UNTRUSTED [증명 다시 받기]), `restart`(WORLD_RESET), `contact-info`, `reason-view`, `request-rejected`·`request-again`, `find-submit`·`find-result`·`find-apply`, `tab-home`·`tab-pay`·`tab-places`·`tab-history`, `history-tab-money`·`history-tab-log`·`log-item`, `info-sheet`·`sheet-close`, `result-home`·`result-pay`·`apply-progress`, `not-sent-list`, `pay-new`·`pay-retry`·`pay-error`·`pay-blocked`·`pay-timer`·`pay-question`, `credential-claims`·`credential-link`·`wallet-check-number`, `places-type-<업종>`·`places-more`, `office-logout`, `wipe-confirm-check`. 값 속성: `apply-result[data-result]`(granted·rebound·already_granted·rejected·held·error), `pay-result[data-result]`(approved·failed·declined), `credential-status[data-status]`, `blocked-reason[data-reason]`(3.2.1 덧씌운 상태 이름). 순서: 새 지갑 `start` → `wallet-create` → `setup-next` → `resident-R-101` → `request-credential`, 폰 분실 `recover-start` → `wallet-create` → `verify-start` → `resident-R-102` → `reissue-reason` → `reissue-submit` |
+| 관리자 | `action-rotate-compromised`([유출 대응 교체…] — `action-rotate` 는 [정기 교체…]), `action-revoke-unlisted`·`revoke-idx-input`([번호로 폐기…]), `request-detail`·`review-detail`·`grant-detail`, `tab-reasons`·`tab-decisions`, `events-<대조식 id>-<이벤트>`, `exception-kind-X1`…`X5`, `check-<대조식 id>`, `login-error`·`login-notice`, `forbidden`, `role-badge`·`staff-name`·`logout`·`refresh`. `revoke-category` 는 확인창의 `<select>` 이고 값은 `eligibility`/`technical`(글자는 세부 사유), 고르기 전에는 확인 단추가 꺼진다 |
+| 입구·단말 | 입구 `entry-app`·`entry-admin`·`entry-pos`·`entry-demo` / 단말 `pos-picked`, `login-error`·`login-notice`, `pos-shop-name`, `nav-sale`·`nav-today`·`nav-today-count`, `pos-logout`, `amount-key-00`·`amount-key-back`·`amount-clear`, `quick-5000`·`quick-8000`·`quick-9000`, `limit-note`, `sale-error`, `ended-banner`, `pending-link`, `pay-amount`·`pay-timer`·`approval-no`, `today-refresh`·`sale-row`·`settled-total`, `appeal-received`. `pay-status[data-status]` 는 waiting·approved·expired·cancelled·declined·failed·unknown |
 
 ---
 
@@ -394,12 +402,12 @@ app/
     oversight.py       부정 의심 검토(검토 상태·결제 기록·결정 기록) · 발급기관 정지/재개 · 예산 숫자 · 감사 예외·지급 건 추적 · 관리 조치 기록
     chain_index.py     체인 이벤트 증분 색인(배포 블록부터, 마지막 읽은 블록 기억) + grant/rebind 호출 인자 해석 — 재시작 뒤에도 맞아야 하는 화면의 근거
   web/
-    index.html         입구(새로 만듦)
+    index.html         입구(새로 만듦) · entrance.css(입구 전용 — CSP 때문에 인라인 <style> 대신)
     demo/              index.html · app.js · style.css  (지금 app/web/ 의 세 파일을 git mv)
     app/               시민 앱  index.html · app.js · style.css · messages.ko.json(부록 A 문구 사전)
     admin/             관리자 콘솔  index.html · admin.js · style.css
     pos/               가맹점 단말  index.html · pos.js · style.css
-    shared/            ui.js · sdjwt.js · wallet.js · base.css · selftest.html(SERVE_SELFTEST=1 일 때만 제공)
+    shared/            ui.js · sdjwt.js · wallet.js · base.css · selftest.html(SERVE_SELFTEST=1 일 때만 제공) · selftest.js(점검용 DB 메타가 있는 화면에서만 동작)
     vendor/            ethers.umd.min.js (6.17.0) · ETHERS_LICENSE.md · README.md(버전·sha256·받는 명령)
 ```
 
@@ -771,6 +779,7 @@ class Store:
              "tx": {"hash": "0x…", "block": 312, "explorer": null}}
 응답 재연결 {"ok": true, "result": "rebound", "amount": 0, "moved": 142000, "balance": 142000,
              "message": "남은 지원금 142,000원을 이 지갑으로 옮겼습니다. 새로 지급된 돈은 없습니다.", "tx": {…}}
+           (같은 지갑으로 다시 연결 — 서명키 교체 재발급 — 이면 "moved": 0, "message": "새 증명으로 다시 연결했습니다. 남은 지원금 150,000원을 다시 쓸 수 있습니다. 새로 지급된 돈은 없습니다.")
 응답 이미   {"ok": true, "result": "already_granted", "balance": 142000}
 응답 거절   {"ok": false, "result": "rejected", "error": {"code": "REVOKED", "message": "발급기관이 폐기한 증명입니다."},
              "verification": {"steps": […]}}
@@ -832,9 +841,9 @@ class Store:
 | `GET /api/pos/shops?q=○○&limit=20` | 없음 | — | `{"count": 3, "items": [{"shop_id": "22102178", "name": "○○식당", "type": "일반음식점", "road_address": "…", "source": "공공데이터"}]}` (허용 목록 전체 — 모의·실데이터 포함) | — |
 | `POST /api/pos/session` | 없음 | `{"shop_id": "22102178", "pin": "0000"}` | `{"shop": {…}, "suspended": false, "dev_pin": true, "expires_at": …}` + 쿠키 `dg_pos` | 404 `UNKNOWN_SHOP`, 401 `BAD_PIN`, 429 `LOGIN_LOCKED` |
 | `DELETE /api/pos/session` | 단말 | — | `{"ok": true}` | — |
-| `GET /api/pos/me` | 단말 | — | `{"shop": {…}, "suspension": null, "today": {"date": "2026-10-06", "count": 3, "total": 24000}, "receivable": 24000, "settled_total": 0, "last_settlement": null}`. 정지 중이면 `"suspension": {"since": 1791290000, "case_no": "검토-20261006-0003", "public_reason": "결제 기록 확인 중", "appeal_received_at": null, "contact": "iM뱅크 가맹점 지원(시연)"}` | 401 |
+| `GET /api/pos/me` | 단말 | — | `{"shop": {…}, "suspension": null, "today": {"date": "2026-10-06", "count": 3, "total": 24000}, "receivable": 24000, "settled_total": 0, "last_settlement": null, "max_per_payment": 9000, "program_ended": false, "chain_now": 1791283410, "dev_pin": true, "explorer": null}` — 단말이 시민 API 를 부르지 않고 1회 한도·사업 종료·체인 시각(남은 시간)·개발용 PIN 표시를 그린다. 정지 중이면 `"suspension": {"since": 1791290000, "case_no": "검토-20261006-0003", "public_reason": "결제 기록 확인 중", "appeal_received_at": null, "contact": "iM뱅크 가맹점 지원(시연)"}` | 401 |
 | `POST /api/pos/payment-requests` | 단말 | `{"amount": 8000}` | 201 `{"request_id": "PAY-5D2E9A", "code": "482913", "amount": 8000, "expires_at": 1791283590, "status": "waiting"}` | 400 `AMOUNT_OVER_LIMIT`(0 이하·1회 한도 초과), 409 `SHOP_SUSPENDED`, 409 `PROGRAM_ENDED` |
-| `GET /api/pos/payment-requests/{id}` | 단말(자기 가게) | — | 대기 `{"request_id": …, "status": "waiting", "amount": 8000, "code": "482913", "expires_at": 1791283590, "last_attempt": {"at": 1791283400, "reason": "고객 쪽에서 결제가 되지 않았습니다 — 고객 화면을 확인해 주세요."}}`(`last_attempt` 는 고객 쪽 실패가 없으면 `null`, `code`·`expires_at` 은 새로고침한 대기 화면이 번호와 남은 시간을 다시 그리는 데 쓴다) / 승인 `{"request_id": …, "status": "approved", "amount": 8000, "approval_no": "A3B6F0C19", "at": 1791283412}` / 만료·취소·실패 `{"request_id": …, "status": "expired"\|"cancelled"\|"declined"\|"failed", "amount": 8000, "reason": "이 단말은 지금 결제를 받을 수 없습니다. iM뱅크에 문의해 주세요."}`(아래 공개 사유 표의 문구) | 404(남의 가게) |
+| `GET /api/pos/payment-requests/{id}` | 단말(자기 가게) | — | 대기 `{"request_id": …, "status": "waiting", "amount": 8000, "code": "482913", "expires_at": 1791283590, "chain_now": 1791283411, "last_attempt": {"at": 1791283400, "reason": "고객 쪽에서 결제가 되지 않았습니다 — 고객 화면을 확인해 주세요."}}`(`last_attempt` 는 고객 쪽 실패가 없으면 `null`, `code`·`expires_at` 은 새로고침한 대기 화면이 번호와 남은 시간을 다시 그리는 데 쓴다) / 승인 `{"request_id": …, "status": "approved", "amount": 8000, "approval_no": "A3B6F0C19", "at": 1791283412}` / 만료·취소·실패 `{"request_id": …, "status": "expired"\|"cancelled"\|"declined"\|"failed", "amount": 8000, "reason": "이 단말은 지금 결제를 받을 수 없습니다. iM뱅크에 문의해 주세요."}`(아래 공개 사유 표의 문구) | 404(남의 가게) |
 | `POST /api/pos/payment-requests/{id}/cancel` | 단말 | `{}` | `{"status": "cancelled"}` | 409 `PAYMENT_CLOSED` |
 | `GET /api/pos/sales?date=2026-10-06` | 단말 | — | `{"date": "2026-10-06", "items": [{"approval_no": "A3B6F0C19", "amount": 8000, "at": 1791283412}], "total": 24000}` | — |
 | `GET /api/pos/settlements` | 단말 | — | `{"items": [{"at": 1791300000, "amount": 8000, "krw_ref": "모의이체-20261006-0001", "tx": "0x…"}], "settled_total": 8000, "receivable": 16000}` — 체인 `Settled` 기준, 모의 이체 번호는 메모리라 재시작 전 건은 `"krw_ref": null`("이체 번호 기록 없음(재시작 전)") | — |
@@ -910,10 +919,10 @@ class Store:
 
 **`POST /api/admin/issuer/requests/{id}/stop-previous`** — 분실 신고 접수: 본인 확인 뒤 예전 증명을 바로 멈춘다(재발급 승인 전에도 할 수 있다)
 ```json
-요청 {"identity_check": {"method": "전화", "detail": "…"}, "public_reason": "분실 신고로 예전 폰의 증명을 멈췄습니다."}
+요청 {"identity_check": {"method": "전화", "detail": "…"}, "public_reason": "분실 신고로 예전 폰의 증명을 멈췄습니다.", "internal_note": null}
 응답 {"status_idx": 1234567, "tx": {"hash": "0x…", "block": 318, "explorer": null}}
 ```
-`kind == "reissue"` 이고 `report_lost` 인 신청만. 폐기 분류는 `technical`. 오류: 409 `NO_PREVIOUS`(멈출 증명이 없음), 422 `IDENTITY_CHECK_REQUIRED`, 체인 `AlreadyRevoked`·`IssuerInactive`. 이 뒤에 신청을 반려해도 예전 증명은 폐기된 채로 남고, 원래 주인은 `office/me` 의 `revocations` 로 사유를 본다(`test_rejected_reissue_leaves_owner_revoked_and_notified`).
+`kind == "reissue"` 이고 `report_lost` 인 신청만. 폐기 분류는 `technical`. 불리한 결정이라 다른 폐기처럼 대상자 사유와 내부 메모(`internal_note`, 선택 — 대장에만 남고 시민에게 보이지 않는다)를 따로 받는다. 오류: 409 `NO_PREVIOUS`(멈출 증명이 없음), 422 `IDENTITY_CHECK_REQUIRED`, 체인 `AlreadyRevoked`·`IssuerInactive`. 이 뒤에 신청을 반려해도 예전 증명은 폐기된 채로 남고, 원래 주인은 `office/me` 의 `revocations` 로 사유를 본다(`test_rejected_reissue_leaves_owner_revoked_and_notified`).
 
 **`POST /api/admin/issuer/requests/{id}/reject`** `{"public_reason": "서구 주민이 아닙니다 — 사는 곳의 구청에 신청해 주세요.", "internal_note": "주소지 수성구 확인"}` → `{"request_id": …, "status": "rejected"}`. 오류: 409 `REQUEST_CLOSED`, 422 `NOTE_REQUIRED`(`public_reason` 5자 미만).
 
@@ -1293,7 +1302,7 @@ await idbPut("paymentKey", { address: w.address, iv, ct, createdAt: Date.now() }
 | IndexedDB `wrapKey` · `paymentKey` | AES-GCM 감싸기 키(non-extractable) + 결제 개인키 암호문 | XSS 는 복호화해 결제 서명·키 유출까지 가능. 감싸기 키도 같은 프로필에 있어 기기 탈취에는 약함 | 위와 같음, 서명 순간에만 복호화. 결제마다 금액·가게 확인 화면을 거침 | **결제 키는 XSS·기기 탈취에 무력**. 이번 대응은 "IndexedDB 내보내기·백업 파일만으로는 못 씀" 수준 |
 | IndexedDB `credentials` | SD-JWT 원본(이름·소득 구간 등) — `wrapKey` 로 암호화 | 공용 기기에서 다른 사람이 앱을 열면 증명 내용을 본다 | 암호화 + [이 기기 지갑 지우기] | 앱을 여는 사람은 볼 수 있다(잠금 없음, N10) |
 | IndexedDB `presentationLog` | 보낸 정보 기록(기관·시각·항목 이름) | 값은 없음 | — | — |
-| `localStorage` | 화면 설정(마지막 탭)만 | — | 민감 정보 금지 | — |
+| `localStorage` | 화면 설정(마지막 탭·단말의 마지막 가게 번호), 시민 앱의 진행 표시용 `citizen.journey`(진행 중인 신청 번호·종류·사유·모드, 신청 때의 `world_id`)와 `citizen.credWorld`(증명 id → 받을 때의 `world_id`) | — | 민감 정보 금지 — 이름·증명·키는 없다. 신청 번호를 기억하는 이유: `office/me` 의 신청 목록은 주민 단위라 같은 데모 주민을 고른 다른 기기의 신청과 내 신청을 가를 수 없다 | 신청 번호는 남의 신청을 받지 못한다(받기에 보유자 키 증명) |
 | HttpOnly 쿠키 | 세션 토큰 | CSRF, 공용 기기 | `SameSite=Strict`, Host·Origin 검사, 경로 한정. 구청 창구 세션만으로는 증명 받기·수령 확인을 못 함(보유자 키 증명) | 브라우저를 닫아도 만료 전까지 유효 |
 | 서버 메모리 | 수령 대기 증명, 세션, 요청 번호 | 서버 운영자는 볼 수 있다 | 수령 확인 즉시·24시간 뒤 삭제, 본문 로그 금지 | 4.4 |
 | **서버가 내려주는 지갑 코드** | `wallet.js`·`sdjwt.js`·ethers | 서버(또는 서버를 장악한 사람)가 바꾼 스크립트를 내려보내면 결제 키를 복호화해 가져가거나, 보유자 키로 아무 KB-JWT 에나 서명하게 할 수 있다. SRI 해시도 같은 서버가 준 HTML 안에 있어 막지 못한다 | 없음(웹 앱의 구조) | **"서버는 시민 키를 쓸 수 없다"는 서버 코드가 정직하다는 전제 위에서만 맞다(L17)**. 앱 배포·코드 서명·재현 가능한 배포가 실서비스 과제 |
@@ -1519,10 +1528,10 @@ class BrowserWallet:
 |---|---|
 | WP1a 백엔드 골격·보안 | `app/main.py`, `app/__main__.py`, `app/config.py`, `app/api/**`, `app/services/{clock,store,sessions,ratelimit,codes}.py`, `.env.example`, `tests/test_permissions.py`, `tests/test_guards.py`, `docs/design/APP_SPLIT.md`, 그리고 임시로 `app/web/{app,admin,pos}/index.html` 빈 껍데기(WP3·4·5 가 덮어쓴다 — 명시적으로 허용) |
 | WP1b 업무·체인 | `app/world.py`, `app/sdjwt.py`, `app/chain.py`, `app/evidence.py`, `app/services/{residents,issuance,enrollment,payments,oversight,chain_index}.py`, `tests/_browser_role.py`, `tests/test_citizen_api.py`, `tests/test_pos_api.py`, `tests/test_admin_api.py`, `tests/test_audit_api.py`, `tests/test_sdjwt_hardening.py` |
-| WP2 브라우저 지갑 코어 | `app/web/vendor/**`, `app/web/shared/**`(`ui.js`·`sdjwt.js`·`wallet.js`·`base.css`·`selftest.html`), `requirements-dev.txt`(`playwright` 줄), `tests/e2e/conftest.py`, `tests/e2e/test_wallet_core.py`, `tests/test_vendor.py` |
+| WP2 브라우저 지갑 코어 | `app/web/vendor/**`, `app/web/shared/**`(`ui.js`·`sdjwt.js`·`wallet.js`·`base.css`·`selftest.html`·`selftest.js`), `requirements-dev.txt`(`playwright` 줄), `tests/e2e/conftest.py`, `tests/e2e/test_wallet_core.py`, `tests/test_vendor.py` |
 | WP3 시민 앱 | `app/web/app/**`(`messages.ko.json` 포함), `tests/test_citizen_messages.py` |
 | WP4 관리자 콘솔 | `app/web/admin/**` |
-| WP5 가맹점 단말 · `/demo` 이전 · 문서 · 통합 E2E | `app/web/pos/**`, `app/web/demo/**`(옮겨 온 세 파일), `app/web/index.html`(새 입구), `scripts/capture_demo.py`, `docs/presentation/record_demo.py`, `docs/presentation/README.md`, `docs/presentation/record_split_demo.py`(선택), `README.md`, `ARCHITECTURE.md`, `.github/workflows/tests.yml`, `tests/test_pages.py`, `tests/e2e/test_full_flow.py`, `tests/e2e/test_demo_and_reset.py` |
+| WP5 가맹점 단말 · `/demo` 이전 · 문서 · 통합 E2E | `app/web/pos/**`, `app/web/demo/**`(옮겨 온 세 파일), `app/web/index.html`(새 입구)·`app/web/entrance.css`, `scripts/capture_demo.py`, `docs/presentation/record_demo.py`, `docs/presentation/README.md`, `docs/presentation/record_split_demo.py`(선택), `README.md`, `ARCHITECTURE.md`, `.github/workflows/tests.yml`, `tests/test_pages.py`, `tests/e2e/test_full_flow.py`, `tests/e2e/test_demo_and_reset.py`, `tests/e2e/_steps.py`(두 E2E 가 함께 쓰는 화면 조작) |
 
 ### WP1a 백엔드 골격·보안
 
@@ -1668,6 +1677,7 @@ class BrowserWallet:
 | `BAD_SIGNATURE` · `BadSignature` | 결제 서명을 확인하지 못했습니다. 다시 승인해 주세요. |
 | `NOT_BENEFICIARY` | 지원금이 연결된 지갑에서만 결제를 취소할 수 있습니다. |
 | `TOO_MANY_ATTEMPTS` · `CHALLENGE_LIMIT` | 요청이 너무 많습니다. 1분 뒤 다시 해 주세요. |
+| `TOO_MANY_ATTEMPTS` (결제 번호 조회) | 번호를 여러 번 잘못 입력했습니다. 1분 뒤 다시 해 주세요. (2.1 실패 경우 — 결제 화면만 이 문구) |
 | `REQUEST_PENDING` | 이미 서구청이 확인 중인 신청이 있습니다. |
 | `NOT_READY` | 서구청이 아직 확인하고 있습니다. |
 | `BAD_PROOF` · `BAD_KEY` | 지갑 확인에 실패했습니다. 앱을 새로고침한 뒤 다시 신청해 주세요. |

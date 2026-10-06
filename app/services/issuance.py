@@ -466,7 +466,7 @@ def reject(world, request_id: str, staff: str, public_reason: str, internal_note
 
 
 def stop_previous(world, request_id: str, staff: str, identity_check: Optional[dict] = None,
-                  public_reason: Optional[str] = None) -> dict:
+                  public_reason: Optional[str] = None, internal_note: Optional[str] = None) -> dict:
     """POST …/stop-previous — 분실 신고 접수: 본인 확인 뒤 예전 증명을 바로 멈춘다(재발급 승인 전에도 된다).
 
     이 뒤에 신청을 반려해도 예전 증명은 폐기된 채로 남고, 원래 주인은 office/me 의 revocations 로 사유를 본다.
@@ -493,7 +493,8 @@ def stop_previous(world, request_id: str, staff: str, identity_check: Optional[d
         reason = (public_reason or "").strip() or "분실 신고로 예전 폰의 증명을 멈췄습니다."
         last = None
         for idx in candidates:
-            last = world.revoke_index(idx, category="technical", public_reason=reason, staff=staff)
+            last = world.revoke_index(idx, category="technical", public_reason=reason,
+                                      note=(internal_note or "").strip() or None, staff=staff)
             _record(world, staff, "issuer.stop_previous", f"증명 #{idx}", reason, last["tx"])
         now = clock.wall()
         req["identity_check"] = checked

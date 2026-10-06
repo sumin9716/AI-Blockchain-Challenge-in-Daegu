@@ -1442,6 +1442,12 @@
           P.lookup = again;
           res = await signAndApprove(again);
         }
+        // 대구시가 발급기관을 정지하면 체인은 서명키 불신(UntrustedIssuerKey)으로 거절한다 — 그때 "증명을 새로 받으라"는
+        // 문구는 틀리므로 지갑 상태(blocked_reason)를 다시 읽어 발급기관 정지 문구로 바꾼다(2.1 상태 띠와 같은 말)
+        if (res && !res.ok && res.error && res.error.code === "UntrustedIssuerKey") {
+          const view = await api.get(url("/api/citizen/wallet", S.status.address)).catch(() => null);
+          if (view && view.blocked_reason === "IssuerInactive") res.error = { code: "IssuerInactive", message: res.error.message };
+        }
         out = { res };
       } catch (e) {
         out = { error: e };

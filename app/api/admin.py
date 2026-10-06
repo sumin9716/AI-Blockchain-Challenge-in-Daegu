@@ -112,6 +112,7 @@ class ApproveBody(BaseModel):
 class StopPreviousBody(BaseModel):
     identity_check: Optional[IdentityCheck] = None       # 없으면 서비스가 422 IDENTITY_CHECK_REQUIRED
     public_reason: Optional[str] = Field(default=None, max_length=200)
+    internal_note: Optional[str] = Field(default=None, max_length=500)   # 불리한 결정이라 내부 메모를 따로 받는다(3.3)
 
 
 class RejectBody(BaseModel):
@@ -158,7 +159,7 @@ def issuer_approve(request: Request, body: ApproveBody, request_id: str = Path(m
 @router.post("/issuer/requests/{request_id}/stop-previous", dependencies=ISSUER)
 def issuer_stop_previous(request: Request, body: StopPreviousBody, request_id: str = Path(max_length=40)):
     return issuance.stop_previous(deps.get_world(request), request_id, _staff(request), _identity(body.identity_check),
-                                  public_reason=body.public_reason)
+                                  public_reason=body.public_reason, internal_note=body.internal_note)
 
 
 @router.post("/issuer/requests/{request_id}/reject", dependencies=ISSUER)
