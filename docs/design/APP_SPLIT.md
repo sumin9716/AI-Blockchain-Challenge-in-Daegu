@@ -545,6 +545,8 @@ class Store:
 
   잠금 키에 클라이언트를 넣어, 남이 틀려서 그 역할 전체가 잠기는 일(역할 단위 잠금의 악용)을 막는다.
 
+  도우미(`services/ratelimit.py`, 상태는 `world.store.rate`·`login_failures`·`login_locks`): 결제 번호 조회는 조회 전에 `check_payment_lookup(store, client)`, 번호가 없을 때 `note_payment_lookup_failure(store, client)`. 지원 신청 요청 번호는 만들 때마다 `check_application_challenge(store, client)`(이 호출도 센다). 넘으면 `DemoError("TOO_MANY_ATTEMPTS", …, 429)`. 대기 1,000개 상한(`CHALLENGE_LIMIT`)은 요청 번호 저장소(`operator.new_nonce`)의 몫이다. 로그인 잠금은 `sessions` 안에서 `locked_for`·`note_failure(limit, window, lock)`·`clear_failures` 로 한다 — `limit` 번째 실패 순간부터 `lock` 초 잠그고, 잠긴 동안에는 맞는 비밀번호도 429 `LOGIN_LOCKED`(응답에 `Retry-After` 헤더와 `error.retry_after` 초).
+
 ### 4.6 설정값 (`app/config.py`, `.env.example`)
 
 | 변수 | 기본값 | 뜻 |
@@ -559,6 +561,8 @@ class Store:
 | `SSL_CERTFILE` · `SSL_KEYFILE` | 비움 | 채우면 `uvicorn.run(ssl_certfile=…, ssl_keyfile=…)` — 실제 폰으로 같은 네트워크에서 시연할 때(6.5) |
 | `SERVE_SELFTEST` | `0` | `1` 이면 `/static/shared/selftest.html` 을 제공한다(E2E 전용, 6.5) |
 
+`Settings` 필드 이름은 변수 이름의 소문자다(`admin_password_issuer` … `admin_password_auditor`, `pos_pin`, `kb_leeway_seconds`, `demo_api_enabled`(bool), `public_host`, `public_origin`, `program_budget`, `ssl_certfile`, `ssl_keyfile`, `serve_selftest`(bool)) — 그리고 기대 Origin 을 만들려고 `host`·`port`(`HOST`·`PORT`). 역할로 비밀번호를 찾을 때는 `settings.admin_password(role)`, 기본값 비교는 `config.DEFAULT_ADMIN_PASSWORDS`·`DEFAULT_POS_PIN`.
+
 `app/__main__.py` 시작 검사 — `HOST` 가 `127.0.0.1`·`localhost`·`::1` 이 아니면:
 
 - 관리자 비밀번호 중 하나라도 기본값이면 "외부에 열 때는 ADMIN_PASSWORD_* 를 바꿔 주세요" 한 줄을 내고 끝낸다.
@@ -568,16 +572,16 @@ class Store:
 
 ### 4.7 서비스 함수 목록 (WP1a ↔ WP1b 경계)
 
-라우터(WP1a)는 아래 함수만 부르고, 서비스(WP1b)는 HTTP 를 모른다. 반환값은 5장 응답의 본문 그대로(dict)이고, 거절은 `DemoError(code, message, status)` 로 던진다. `client` 는 속도 제한용 클라이언트 키다.
+라우터(WP1a)는 아래 함수만 부르고, 서비스(WP1b)는 HTTP 를 모른다. 반환값은 5장 응답의 본문 그대로(dict)이고, 거절은 `DemoError(code, message, status)` 로 던진다(상태 코드와 기본 문구는 `services/codes.py` 의 `ERRORS` 표 — `codes.error("NOT_FOUND")`). `client` 는 속도 제한용 클라이언트 키, `staff` 는 관리자 세션의 담당자 이름(문자열), `viewer` 는 그 관리자 세션의 토큰이다. 라우터는 서비스 모듈이나 함수가 아직 없을 때만 `api/stubs.py` 의 계약 모양 임시 응답을 쓴다. 나중에 더한 선택 인자(`stop_previous` 의 `public_reason`)는 함수가 그 인자를 받을 때만 넘긴다.
 
 | 모듈 | 함수 |
 |---|---|
 | `residents` | `list_demo()`, `get(resident_id)`, `assessment(resident_id)`, `mark_ineligible(resident_id, reason)` |
-| `sessions` | `create_citizen(world, resident_id)`, `create_admin(world, role, password, staff_name, client)`, `create_pos(world, shop_id, pin, client)`, `get(world, kind, token)`, `delete(world, kind, token)` |
-| `issuance` | `office_me(world, resident_id)`, `office_challenge(world, resident_id, purpose, request_id=None)`, `create_request(world, resident_id, body)`, `request_status(world, resident_id, request_id)`, `pickup(world, resident_id, request_id, proof_jwt)` → `{credential, ack_token}`, `ack(world, resident_id, request_id, ack_token)`, `list_requests(world, status)`, `request_detail(world, request_id)`, `approve(world, request_id, staff, identity_check=None, override_note=None)`, `reject(world, request_id, staff, public_reason, internal_note)`, `stop_previous(world, request_id, staff, identity_check)`, `ledger(world, status, q)`, `revoke(world, idx, staff, category, public_reason, internal_note, unlisted)`, `keys(world)`, `rotate(world, staff, compromised, note)`, `retire(world, staff, thumbprint, note)`, `credential_status(world, kid, idx)` |
+| `sessions` (WP1a) | `create_citizen(world, resident_id)`, `create_admin(world, role, password, staff_name, client)`, `create_pos(world, shop_id, pin, client)` — 셋은 응답 본문에 라우터가 쿠키로 옮길 `"token"` 을 더해 돌려준다, `get(world, kind, token)` → 세션 기록 + `token`, `delete(world, kind, token)`, `admin_view(world, session)`(로그인·`me` 응답의 공통 부분), `allowed_shops(world)`(단말을 열 수 있는 가게 = 화이트리스트 + `extra`) |
+| `issuance` | `office_me(world, resident_id)`, `office_challenge(world, resident_id, purpose, request_id=None)`, `create_request(world, resident_id, body)`, `request_status(world, resident_id, request_id)`, `pickup(world, resident_id, request_id, proof_jwt)` → `{credential, ack_token}`, `ack(world, resident_id, request_id, ack_token)`, `list_requests(world, status)`, `request_detail(world, request_id)`, `approve(world, request_id, staff, identity_check=None, override_note=None)`, `reject(world, request_id, staff, public_reason, internal_note)`, `stop_previous(world, request_id, staff, identity_check, public_reason=None)`, `ledger(world, status, q)`, `revoke(world, idx, staff, category, public_reason, internal_note, unlisted)`, `keys(world)`, `rotate(world, staff, compromised, note)`, `retire(world, staff, thumbprint, note)`, `credential_status(world, kid, idx)` |
 | `enrollment` | `program_view(world)`, `new_challenge(world, program_id, address, client)`, `apply(world, body)`, `applications(world, result)`, `grants(world)`, `wallet_view(world, address)` |
-| `payments` | `create_request(world, shop_id, amount)`, `pos_status(world, shop_id, request_id)`, `cancel(world, shop_id, request_id)`, `lookup(world, code, address, client)`, `approve(world, code, address, nonce, signature)`, `decline(world, code, address, signature)`, `pos_me(world, shop_id)`, `sales(world, shop_id, date)`, `pos_settlements(world, shop_id)`, `settlements_view(world)`, `settle_batch(world, items, staff)`, `search_merchants(world, q, type, limit)` |
-| `oversight` | `todo(world, role)`, `scan(world, staff)`, `queue(world)`, `merchant_payments(world, shop_id, days, viewer)`, `suspend(world, shop_id, staff, viewer, body)`, `restore`·`dismiss`·`appeal_received`·`uphold(world, shop_id, staff, body)`, `merchants(world, q, status, limit)`, `program(world)`, `advance(world, staff)`, `burn(world, staff)`, `issuers(world)`, `set_issuer_active(world, kid, active, staff, note)`, `budget(world)`, `audit_exceptions(world)`, `audit_grants(world, filters)`, `audit_events(world, filters)`, `audit_actions(world, filters)`, `record_action(world, role, staff, action, target, note, tx)` |
+| `payments` | `create_request(world, shop_id, amount)`, `pos_status(world, shop_id, request_id)`, `cancel(world, shop_id, request_id)`, `lookup(world, code, address, client)`, `approve(world, code, address, nonce, signature)`, `decline(world, code, address, signature)`, `pos_me(world, shop_id)`, `sales(world, shop_id, date)`, `pos_settlements(world, shop_id)`, `settlements_view(world)`, `settle_batch(world, items, staff)`, `search_merchants(world, q, type, limit, scope="citizen")`(`scope="pos"` 는 `GET /api/pos/shops`) |
+| `oversight` | `todo(world, role)`, `scan(world, staff)`, `queue(world)`, `merchant_payments(world, shop_id, days, viewer)`, `suspend(world, shop_id, staff, viewer, body)`, `restore`·`dismiss`·`appeal_received`·`uphold(world, shop_id, staff, body)`, `merchants(world, q, status, limit)`, `program(world)`, `advance(world, staff)`, `burn(world, staff)`, `issuers(world)`, `set_issuer_active(world, kid, active, staff, note)`, `budget(world)`, `audit_exceptions(world)`, `audit_grants(world, filters)`, `audit_grant_detail(world, tx)`, `audit_events(world, filters)`, `audit_actions(world, filters)`, `record_action(world, role, staff, action, target, note, tx)` |
 
 ---
 
@@ -597,10 +601,11 @@ class Store:
   | `dg_admin` | `/api/admin` | 관리자 API |
   | `dg_pos` | `/api/pos` | 단말 API |
 
-- **Host 허용 목록**(모든 경로, 기존 경로 포함): `Host` 의 호스트 부분이 `127.0.0.1`·`localhost`·`PUBLIC_HOST`·`testserver`(TestClient 기본값 — 기존 시험을 바꾸지 않으려고) 중 하나가 아니면 400 `BAD_HOST`. DNS rebinding(`evil.example` 을 127.0.0.1 로 풀어 같은 출처인 척하기)을 막는다. Starlette `TrustedHostMiddleware` 는 `[::1]:8700` 을 `[` 로 잘라 IPv6 를 다루지 못하므로(`starlette/middleware/trustedhost.py:40`) 같은 일을 하는 작은 미들웨어를 `api/guards.py` 에 둔다. `[::1]` 로 여는 것은 지원하지 않는다(127.0.0.1 로 연다).
+- **Host 허용 목록**(모든 경로, 기존 경로 포함): `Host` 의 호스트 부분이 `127.0.0.1`·`localhost`·`PUBLIC_HOST`·(`PUBLIC_ORIGIN` 의 호스트)·`testserver`(TestClient 기본값 — 기존 시험을 바꾸지 않으려고) 중 하나가 아니면 400 `BAD_HOST`. DNS rebinding(`evil.example` 을 127.0.0.1 로 풀어 같은 출처인 척하기)을 막는다. Starlette `TrustedHostMiddleware` 는 `[::1]:8700` 을 `[` 로 잘라 IPv6 를 다루지 못하므로(`starlette/middleware/trustedhost.py:40`) 같은 일을 하는 작은 미들웨어를 `api/guards.py` 에 둔다. `[::1]` 로 여는 것은 지원하지 않는다(127.0.0.1 로 연다).
 - **Origin 검사**(모든 경로의 `POST`·`PUT`·`PATCH`·`DELETE`, 기존 경로 포함): 기대 Origin 은 **요청이 아니라 설정에서** 만든다 — `PUBLIC_ORIGIN`, 아니면 `{http|https}://{127.0.0.1|localhost|PUBLIC_HOST}:{PORT}`(기본 포트면 포트 생략)와 `http://testserver`. 그리고:
   - `Origin` 이 있으면 기대 Origin 중 하나여야 한다. `Origin: null` 은 거절한다.
   - `Sec-Fetch-Site` 가 있으면 `same-origin` 이나 `none` 이어야 한다(`cross-site`·`same-site` 거절 — 같은 컴퓨터의 다른 포트 서비스는 `same-site` 다).
+  - `PUBLIC_ORIGIN` 을 정해도 루프백 Origin(`http://127.0.0.1:{PORT}` 등)은 남긴다 — 그 Origin 은 이 서버가 낸 화면만 보낼 수 있고, 노트북의 `/demo` 가 계속 돌아야 한다. 스킴은 `SSL_*` 가 있으면 https, 없으면 http.
   - 둘 다 없으면 받는다(TestClient·curl·녹화 스크립트). CSRF 는 브라우저가 있어야 하고, 브라우저는 모든 `POST` 에 `Origin` 을 보낸다 — Chromium 141 은 `Referrer-Policy: no-referrer` 아래에서도 같은 출처 `POST` 에 실제 Origin 을 보낸다(검토 실측).
   - 어기면 403 `BAD_ORIGIN`. 본문 없는 POST 도 `{}` 를 보낸다.
 - **CORS**: CORS 미들웨어를 **추가하지 않는다**. 다른 출처의 스크립트는 응답을 읽을 수 없고, 프리플라이트가 필요한 요청은 실패한다.
@@ -664,7 +669,7 @@ class Store:
 {"count": 3, "source": "공공데이터 2022-11-01 기준 — 실제 가맹 여부는 가게에 확인해 주세요.",
  "items": [{"shop_id": "22110008", "name": "지에스(GS)25 대구비산그린점", "type": "편의점", "road_address": "달서로 163", "available": true}]}
 ```
-`available: false` 는 체인에서 정지된 가맹점. `type` 이 없으면 일반음식점을 먼저 정렬한다. 단말 가게 검색(5.4)과 같은 `payments.search_merchants` 를 쓴다.
+`available: false` 는 체인에서 정지된 가맹점. `type` 이 없으면 일반음식점을 먼저 정렬한다. 단말 가게 검색(5.4)과 같은 `payments.search_merchants` 를 쓴다 — 시민은 `scope="citizen"`(서구 화이트리스트만), 단말 로그인 화면은 `scope="pos"`(허용 목록 전체, 행마다 `source`).
 
 **`GET /api/citizen/credential-status?kid=daegu-seogu%23ab12cd34ef56ab78&idx=2876543210`** — 내 증명의 체인 상태(공개 정보)
 ```json
@@ -1654,6 +1659,9 @@ class BrowserWallet:
 | `ALREADY_PICKED_UP` | 이미 받은 증명입니다. 이 폰에 없다면 재발급을 신청해 주세요. |
 | `SESSION_EXPIRED` · `AUTH_REQUIRED` | 본인 확인 시간이 지났습니다. 다시 확인해 주세요. |
 | `BAD_ORIGIN` · `BAD_HOST` | 이 주소에서는 쓸 수 없습니다. 안내받은 주소로 다시 열어 주세요. |
+| `UNKNOWN_RESIDENT` | 데모 주민 목록에 없는 번호입니다. 목록에서 다시 골라 주세요. |
+| `UNKNOWN_ISSUER` · `UNKNOWN_PROGRAM` · `NOT_FOUND` | 찾는 정보가 없습니다. 앱을 새로고침해 주세요. |
+| `BAD_REQUEST` | 입력한 값을 다시 확인해 주세요. |
 | `INTERNAL` · 연결 실패 | 지금은 처리할 수 없습니다. 잠시 뒤 다시 해 주세요. |
 
 단말 문구는 5.4 의 공개 사유 표를 따른다.

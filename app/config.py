@@ -12,6 +12,13 @@ from typing import Optional
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# 관리자 역할별 개발용 기본 비밀번호와 단말 공용 PIN(4.6). 기본값이면 로그인 응답에 dev_password / dev_pin 이 켜지고,
+# HOST 가 이 컴퓨터(루프백)가 아니면 서버가 시작하지 않는다(app/__main__.py).
+ADMIN_ROLES = ("issuer", "operator", "city", "auditor")
+DEFAULT_ADMIN_PASSWORDS = {"issuer": "dev-seogu", "operator": "dev-imbank", "city": "dev-daegu", "auditor": "dev-audit"}
+DEFAULT_POS_PIN = "0000"
+LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
+
 
 def _load_dotenv() -> None:
     env = ROOT / ".env"
@@ -27,6 +34,13 @@ def _load_dotenv() -> None:
 def _int_or_none(text: str) -> Optional[int]:
     text = (text or "").strip()
     return int(text) if text else None
+
+
+def _flag(text: str, default: bool) -> bool:
+    text = (text or "").strip().lower()
+    if not text:
+        return default
+    return text not in ("0", "false", "no", "off")
 
 
 @dataclass(frozen=True)
@@ -51,6 +65,30 @@ class Settings:
     real_payments_csv: str = ""
     real_payments_map: str = ""
     real_pseudonym_key: str = ""
+    # 새 앱(시민 앱 · 관리자 콘솔 · 가맹점 단말) — APP_SPLIT 4.6
+    host: str = "127.0.0.1"
+    port: int = 8700
+    admin_password_issuer: str = DEFAULT_ADMIN_PASSWORDS["issuer"]
+    admin_password_operator: str = DEFAULT_ADMIN_PASSWORDS["operator"]
+    admin_password_city: str = DEFAULT_ADMIN_PASSWORDS["city"]
+    admin_password_auditor: str = DEFAULT_ADMIN_PASSWORDS["auditor"]
+    pos_pin: str = DEFAULT_POS_PIN
+    kb_leeway_seconds: int = 60               # KB-JWT·키 소유 증명의 iat 가 서버 벽시계보다 앞서도 받아 주는 폭(6.1)
+    demo_api_enabled: bool = True             # False 면 /demo 와 기존 /api/* 17개를 404 로 닫는다
+    public_host: str = ""                     # 폰에서 여는 주소의 호스트 — Host 허용 목록과 기대 Origin 에 들어간다
+    public_origin: str = ""                   # 기대 Origin 을 직접 정할 때(리버스 프록시 뒤 등)
+    program_budget: int = 30_000_000          # 사업 예산(원) — 시연 기본값. 0 이면 예산 숫자를 숨긴다
+    ssl_certfile: str = ""
+    ssl_keyfile: str = ""
+    serve_selftest: bool = False              # True 면 /static/shared/selftest.html 을 제공한다(E2E 전용)
+
+    def admin_password(self, role: str) -> str:
+        return getattr(self, f"admin_password_{role}")
+
+    @property
+    def local_only(self) -> bool:
+        """서버가 이 컴퓨터(루프백)에서만 열려 있는가 — 시작 검사(app/__main__.py)의 기준."""
+        return self.host in LOOPBACK_HOSTS
 
     @property
     def deployment_file(self) -> Path:
@@ -89,4 +127,19 @@ def load_settings() -> Settings:
         real_payments_csv=e("REAL_PAYMENTS_CSV", ""),
         real_payments_map=e("REAL_PAYMENTS_MAP", ""),
         real_pseudonym_key=e("REAL_PSEUDONYM_KEY", ""),
+        host=e("HOST", "127.0.0.1"),
+        port=int(e("PORT", "8700")),
+        admin_password_issuer=e("ADMIN_PASSWORD_ISSUER", "") or DEFAULT_ADMIN_PASSWORDS["issuer"],
+        admin_password_operator=e("ADMIN_PASSWORD_OPERATOR", "") or DEFAULT_ADMIN_PASSWORDS["operator"],
+        admin_password_city=e("ADMIN_PASSWORD_CITY", "") or DEFAULT_ADMIN_PASSWORDS["city"],
+        admin_password_auditor=e("ADMIN_PASSWORD_AUDITOR", "") or DEFAULT_ADMIN_PASSWORDS["auditor"],
+        pos_pin=e("POS_PIN", "") or DEFAULT_POS_PIN,
+        kb_leeway_seconds=int(e("KB_LEEWAY_SECONDS", "60")),
+        demo_api_enabled=_flag(e("DEMO_API_ENABLED", ""), True),
+        public_host=e("PUBLIC_HOST", "").strip(),
+        public_origin=e("PUBLIC_ORIGIN", "").strip().rstrip("/"),
+        program_budget=int(e("PROGRAM_BUDGET", "30000000")),
+        ssl_certfile=e("SSL_CERTFILE", "").strip(),
+        ssl_keyfile=e("SSL_KEYFILE", "").strip(),
+        serve_selftest=_flag(e("SERVE_SELFTEST", ""), False),
     )

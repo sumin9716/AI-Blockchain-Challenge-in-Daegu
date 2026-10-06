@@ -393,6 +393,45 @@ def sign_payment(private_key, typed: dict):
     return signed.v, signed.r.to_bytes(32, "big"), signed.s.to_bytes(32, "big")
 
 
+def payment_typed_data_json(typed: dict) -> dict:
+    """payment_typed_data 결과를 브라우저 지갑(ethers v6 signTypedData)이 받는 JSON 모양으로 바꾼다.
+
+    바이트(receiptRef)는 0x 문자열로, 주소는 EIP-55 로 쓴다. `types` 에는 `Payment` 하나만 둔다 —
+    ethers 는 쓰지 않는 타입(EIP712Domain)이 들어 있으면 서명을 거부한다(설계 6.2).
+    """
+    msg = typed["message"]
+    return {
+        "domain": dict(typed["domain"]),
+        "types": {"Payment": [dict(f) for f in typed["types"]["Payment"]]},
+        "primaryType": "Payment",
+        "message": {
+            "beneficiary": Web3.to_checksum_address(msg["beneficiary"]),
+            "merchant": Web3.to_checksum_address(msg["merchant"]),
+            "amount": int(msg["amount"]),
+            "nonce": int(msg["nonce"]),
+            "deadline": int(msg["deadline"]),
+            "receiptRef": _jsonable(msg["receiptRef"]) if isinstance(msg["receiptRef"], (bytes, bytearray))
+            else str(msg["receiptRef"]),
+        },
+    }
+
+
+def recover_payment_signer(typed: dict, signature) -> str:
+    """결제 의사(EIP-712)의 서명자 주소를 복원한다. 가스 없이 서명을 먼저 거르는 데 쓴다.
+
+    typed 는 payment_typed_data 의 결과(바이트)나 payment_typed_data_json 의 결과(0x 문자열) 어느 쪽이든 된다 —
+    eth-account 는 bytes32 를 두 형식 모두 같은 값으로 인코딩한다. 형식이 잘못된 서명은 ValueError.
+    """
+    from eth_account.messages import encode_typed_data
+
+    types = {k: v for k, v in typed["types"].items() if k != "EIP712Domain"}
+    signable = encode_typed_data(typed["domain"], types, typed["message"])
+    try:
+        return Account.recover_message(signable, signature=signature)
+    except Exception as exc:   # 길이·v 값이 이상한 서명 — 종류가 여럿이라(ValueError·BadSignature 등) 한 가지로 바꾼다
+        raise ValueError(f"서명을 해석할 수 없습니다: {type(exc).__name__}") from exc
+
+
 def _revert_selector(exc: BaseException) -> Optional[str]:
     """RPC 노드는 exc.data에, 로컬 EVM은 원래 예외(__context__)의 인자에 원시 바이트를 남긴다."""
     stack, seen = [exc], set()

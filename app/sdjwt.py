@@ -193,8 +193,13 @@ def verify(
     nonce: str,
     max_kb_age: int = 300,
     now: Optional[int] = None,
+    kb_leeway: int = 0,
 ) -> VerifiedPresentation:
-    """`resolve_issuer_jwk(kid)`는 신뢰할 수 있는 발급자 공개키를 돌려주거나 VerificationError를 던진다."""
+    """`resolve_issuer_jwk(kid)`는 신뢰할 수 있는 발급자 공개키를 돌려주거나 VerificationError를 던진다.
+
+    kb_leeway: KB-JWT 의 `iat` 가 이 서버 시계보다 앞서도 받아 주는 폭(초). 폰 시계가 조금 빨라도 거절하지 않으려는 것이다.
+    발급자 JWT 의 `exp` 판단에는 쓰지 않는다(그쪽은 늘 0초).
+    """
     now = int(time.time()) if now is None else now
     parts = presentation.split("~")
     if len(parts) < 2 or not parts[-1]:
@@ -239,21 +244,30 @@ def verify(
     try:
         if jwt.get_unverified_header(kb_jwt).get("typ") != KB_JWT_TYP:
             raise VerificationError("BAD_KB", "보유자 서명 형식이 잘못됐습니다.")
+        try:
+            holder_key = jwk_to_public_key(holder_jwk)
+        except VerificationError as exc:   # 증명에 묶인 보유자 키가 P-256 이 아니다 — 발급기관 키 문제(trust)가 아니라 보유자 단계
+            raise VerificationError("BAD_KB", "증명에 묶인 보유자 키 형식이 잘못됐습니다.") from exc
         kb = jwt.decode(
             kb_jwt,
-            jwk_to_public_key(holder_jwk),
+            holder_key,
             algorithms=["ES256"],
             audience=aud,
             options={"require": ["iat", "aud", "nonce", "sd_hash"]},
+            leeway=kb_leeway,
         )
+        kb_iat = int(kb["iat"])   # 목록·문자열 같은 이상한 값은 아래에서 BAD_KB 로 잡힌다
     except jwt.InvalidAudienceError as exc:
         raise VerificationError("WRONG_AUDIENCE", "다른 기관 앞으로 제시된 증명입니다.") from exc
     except jwt.PyJWTError as exc:
         raise VerificationError("BAD_KB", "보유자 서명이 맞지 않습니다. 증명 소유자가 아닙니다.") from exc
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        # cnf.jwk 가 곡선 밖의 점이거나 멤버가 빠짐, iat 가 정수가 아님 — 예전에는 요청 번호를 소비한 뒤 500 이 났다
+        raise VerificationError("BAD_KB", "보유자 서명 형식이 잘못됐습니다.") from exc
 
     if kb["nonce"] != nonce:
         raise VerificationError("REPLAY", "이미 사용된 제시입니다(nonce 불일치).")
-    if abs(now - int(kb["iat"])) > max_kb_age:
+    if abs(now - kb_iat) > max_kb_age:
         raise VerificationError("STALE", "제시 시각이 너무 오래됐습니다.")
     sd_part = issuer_jwt + "~" + "".join(d + "~" for d in disclosures)
     if kb["sd_hash"] != _sha256_b64u(sd_part):

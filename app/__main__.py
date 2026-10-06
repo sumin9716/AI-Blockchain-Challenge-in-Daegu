@@ -1,3 +1,9 @@
+"""`python -m app` — 시작 검사(APP_SPLIT 4.6) 뒤 uvicorn 으로 켠다.
+
+HOST 가 이 컴퓨터(127.0.0.1 · localhost · ::1)가 아니면 — 같은 와이파이의 폰으로 시연할 때 — 다음을 확인한다:
+기본 관리자 비밀번호·기본 단말 PIN 이면 시작하지 않고, 폰에서 여는 주소(PUBLIC_HOST 또는 PUBLIC_ORIGIN)가
+없으면 Host 허용 목록을 만들 수 없어 시작하지 않는다. 기존 통합 시연 화면(/demo)의 API 는 그래도 이 컴퓨터에서만 받는다.
+"""
 import logging
 import os
 import socket
@@ -12,7 +18,8 @@ logging.basicConfig(level=logging.INFO, format="%(message)s")
 
 def _port_free(host: str, port: int) -> bool:
     """켜기 전에 포트를 한 번 잡아 본다 — 이미 쓰는 중이면 긴 추적 대신 한 줄로 알린다."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
+    with socket.socket(family, socket.SOCK_STREAM) as s:
         if not sys.platform.startswith("win"):   # 윈도우는 SO_REUSEADDR 이면 쓰는 중인 포트도 bind 가 성공해 검사가 무의미하다
             s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
@@ -22,11 +29,51 @@ def _port_free(host: str, port: int) -> bool:
     return True
 
 
-if __name__ == "__main__":
-    host = os.environ.get("HOST", "127.0.0.1")
-    port = int(os.environ.get("PORT", "8700"))
+def startup_check(settings) -> tuple:
+    """(시작을 막는 문제 목록, 알림 목록). 문제마다 한 줄이다."""
+    from app.config import ADMIN_ROLES, DEFAULT_ADMIN_PASSWORDS, DEFAULT_POS_PIN
+
+    problems, notes = [], []
+    if bool(settings.ssl_certfile) != bool(settings.ssl_keyfile):
+        problems.append("SSL_CERTFILE 과 SSL_KEYFILE 을 함께 적어 주세요.")
+    for path in (settings.ssl_certfile, settings.ssl_keyfile):
+        if path and not os.path.isfile(path):
+            problems.append(f"인증서 파일을 찾을 수 없습니다: {path}")
+    if not settings.local_only:
+        if any(settings.admin_password(r) == DEFAULT_ADMIN_PASSWORDS[r] for r in ADMIN_ROLES):
+            problems.append("외부에 열 때는 ADMIN_PASSWORD_* 를 바꿔 주세요.")
+        if settings.pos_pin == DEFAULT_POS_PIN:
+            problems.append("외부에 열 때는 POS_PIN 을 바꿔 주세요.")
+        if not (settings.public_host or settings.public_origin):
+            problems.append("폰에서 여는 주소를 PUBLIC_HOST 에 적어 주세요.")
+        if settings.demo_api_enabled:
+            notes.append("기존 통합 시연 화면(/demo)의 API 는 이 컴퓨터에서만 받습니다.")
+    return problems, notes
+
+
+def main() -> int:
+    from app.config import load_settings
+
+    settings = load_settings()   # .env 도 여기서 읽는다
+    problems, notes = startup_check(settings)
+    if problems:
+        for line in problems:
+            print(line)
+        return 1
+    for line in notes:
+        print(line)
+    host, port = settings.host, settings.port
     if not _port_free(host, port):
         print(f"포트 {port} 이 이미 사용 중입니다. PORT={port + 1} 로 다시 켜 주세요.")
-        sys.exit(1)
-    print(f"\n  대구 증명지갑 시연 서버 → http://{host}:{port}\n")
-    uvicorn.run("app.main:app", host=host, port=port, log_level="warning")
+        return 1
+    tls = {}
+    if settings.ssl_certfile:
+        tls = {"ssl_certfile": settings.ssl_certfile, "ssl_keyfile": settings.ssl_keyfile}
+    scheme = "https" if tls else "http"
+    print(f"\n  대구 증명지갑 시연 서버 → {scheme}://{settings.public_host or host}:{port}\n")
+    uvicorn.run("app.main:app", host=host, port=port, log_level="warning", **tls)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

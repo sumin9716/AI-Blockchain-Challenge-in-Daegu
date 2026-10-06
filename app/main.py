@@ -1,76 +1,92 @@
 """대구 증명지갑 — 시연 서버.
 
-  .venv/bin/python -m app            → http://127.0.0.1:8700   (기존 통합 시연 화면은 /demo)
+  .venv/bin/python -m app            → http://127.0.0.1:8700   (입구 · 시민 앱 /app · 관리자 콘솔 /admin · 가맹점 단말 /pos,
+                                                               기존 통합 시연 화면은 /demo)
+
+앱 생성 · 예외 처리기 · 미들웨어(app/api/guards.py) · 라우터 · 화면 경로만 여기에 둔다. 경로는 app/api/*,
+업무 규칙은 app/services/*, 체인·기관 키에 닿는 일은 app/world.py 다(APP_SPLIT 4.2).
 """
 from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import List
+from typing import Optional
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import matching
-from .adapters import describe_adapters
+from .api import admin, citizen, demo, guards, pos
 from .chain import ChainError
 from .config import load_settings
-from .world import CLAIM_LABELS, DemoError, World
+from .world import DemoError, World
 
 WEB = Path(__file__).parent / "web"
 log = logging.getLogger("daegu-wallet")
-world: World
+world: World   # 기존 시험이 main.world 의 속성을 바꿔 끼운다 — app.state.world 와 같은 객체다
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI):
+async def lifespan(app_: FastAPI):
     global world
     world = World(load_settings())
+    app_.state.world = world
     log.info("시연 세계 준비 완료 — 가맹점 %d곳 화이트리스트", len(world.merchants.whitelist))
     yield
 
 
-app = FastAPI(title="대구 증명지갑", lifespan=lifespan)
-app.mount("/static", StaticFiles(directory=WEB), name="static")
+# 기본 문서 화면(/docs · /redoc · /openapi.json)은 끈다 — CDN 스크립트를 버전 고정 없이 CSP 없이 같은 출처에서 실행한다
+# (같은 출처에 시민 지갑 IndexedDB 가 있다, 5.1).
+app = FastAPI(title="대구 증명지갑", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(guards.GuardMiddleware)
+
+
+def _error(status: int, code: str, message: str, headers: Optional[dict] = None, **extra) -> JSONResponse:
+    return JSONResponse(status_code=status, content={"ok": False, "error": {"code": code, "message": message, **extra}},
+                        headers=headers)
 
 
 @app.exception_handler(DemoError)
 async def demo_error(_: Request, exc: DemoError):
-    return JSONResponse(status_code=400, content={"ok": False, "error": {"code": exc.code, "message": exc.message}})
+    retry = getattr(exc, "retry_after", None)   # 로그인 잠금(429) — 잠금이 풀리기까지 남은 초
+    if retry:
+        return _error(getattr(exc, "status", 400), exc.code, exc.message, {"Retry-After": str(retry)}, retry_after=retry)
+    return _error(getattr(exc, "status", 400), exc.code, exc.message)
 
 
 @app.exception_handler(ChainError)
 async def chain_error(_: Request, exc: ChainError):
-    return JSONResponse(status_code=400, content={"ok": False, "error": {"code": exc.code, "message": exc.message}})
+    return _error(400, exc.code, exc.message)
 
 
 @app.exception_handler(RequestValidationError)
 async def validation_error(_: Request, exc: RequestValidationError):
+    # 입력값(제시물·서명·공개키)은 메시지에 넣지 않는다 — 어느 칸이 틀렸는지만 알린다
     fields = sorted({".".join(str(x) for x in e.get("loc", ())[1:]) or "요청" for e in exc.errors()})
-    return JSONResponse(status_code=422, content={"ok": False, "error": {
-        "code": "BAD_REQUEST", "message": f"입력값이 올바르지 않습니다: {', '.join(fields)}"}})
+    return _error(422, "BAD_REQUEST", f"입력값이 올바르지 않습니다: {', '.join(fields)}")
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error(_: Request, exc: StarletteHTTPException):
+    known = {404: ("NOT_FOUND", "대상을 찾을 수 없습니다."), 405: ("METHOD_NOT_ALLOWED", "허용하지 않는 요청 방식입니다.")}
+    code, message = known.get(exc.status_code, (f"HTTP_{exc.status_code}", str(exc.detail)))
+    return _error(exc.status_code, code, message, getattr(exc, "headers", None))
 
 
 @app.exception_handler(Exception)
 async def unexpected_error(request: Request, exc: Exception):
-    # 시연 중 원인을 알 수 있게 화면에 종류를 보여 주고, 자세한 내용은 서버 로그에 남긴다
+    # 시연 중 원인을 알 수 있게 화면에 종류를 보여 주고, 자세한 내용은 서버 로그에 남긴다.
+    # 이 처리기는 가장 바깥(미들웨어 밖)에서 돌아 guards 가 헤더를 붙이지 못하므로 여기서 같은 헤더를 붙인다.
     log.exception("처리하지 못한 오류: %s %s", request.method, request.url.path)
-    return JSONResponse(status_code=500, content={"ok": False, "error": {
-        "code": "INTERNAL",
-        "message": f"서버에서 예상하지 못한 오류가 났습니다 ({type(exc).__name__}). 서버를 켠 터미널의 로그를 확인하거나 '처음부터 다시'를 눌러 주세요."}})
+    return _error(500, "INTERNAL",
+                  f"서버에서 예상하지 못한 오류가 났습니다 ({type(exc).__name__}). 서버를 켠 터미널의 로그를 확인하거나 '처음부터 다시'를 눌러 주세요.",
+                  dict(guards.headers_for(request.url.path)))
 
 
-class EnrollBody(BaseModel):
-    disclose: List[str] = Field(min_length=0)
-
-
-class PayBody(BaseModel):
-    shop_id: str
-    amount: int = Field(gt=0, le=10_000_000)
+# 화면 ------------------------------------------------------------------
 
 
 @app.get("/")
@@ -84,7 +100,7 @@ def entrance(request: Request):
 
 
 @app.get("/demo")
-def demo():
+def demo_page():
     """기존 통합 시연 화면(8단계 · 녹화 모드). 화면·동작은 그대로이고 파일만 app/web/demo/ 로 옮겼다."""
     return FileResponse(WEB / "demo" / "index.html")
 
@@ -104,113 +120,12 @@ def pos_terminal():
     return FileResponse(WEB / "pos" / "index.html")
 
 
-@app.get("/api/state")
-def state():
-    return world.state()
+# API -------------------------------------------------------------------
 
+app.include_router(demo.router)      # 기존 /api/* 17개 — 서버를 켠 컴퓨터에서만(guards)
+app.include_router(citizen.router)   # /api/citizen/*
+app.include_router(admin.router)     # /api/admin/*
+app.include_router(pos.router)       # /api/pos/*
 
-@app.post("/api/demo/reset")
-def reset():
-    world.reset()
-    return {"ok": True}
-
-
-@app.post("/api/match")
-def match(body: matching.Situation):
-    return matching.match(body)
-
-
-@app.post("/api/issuer/issue")
-def issue():
-    return world.issue()
-
-
-@app.post("/api/program/enroll")
-def enroll(body: EnrollBody):
-    unknown = [c for c in body.disclose if c not in CLAIM_LABELS]
-    if unknown:
-        raise DemoError("BAD_REQUEST", f"알 수 없는 항목: {', '.join(unknown)}")
-    return world.enroll(body.disclose)
-
-
-@app.post("/api/program/reverify")
-def reverify():
-    return world.reverify()
-
-
-@app.post("/api/wallet/pay")
-def pay(body: PayBody):
-    return world.pay(body.shop_id, body.amount)
-
-
-@app.post("/api/issuer/revoke")
-def revoke():
-    return world.revoke()
-
-
-@app.post("/api/program/end")
-def program_end():
-    """사업 기간 종료 시연(로컬 EVM 전용): 체인 시각을 종료일 뒤로 옮기고 미사용 잔액을 소각(반납)한다."""
-    return world.end_program()
-
-
-class RotateBody(BaseModel):
-    compromised: bool = False
-
-
-class RetireBody(BaseModel):
-    thumbprint: str = Field(pattern=r"^0x[0-9a-fA-F]{64}$")
-
-
-@app.post("/api/issuer/rotate-key")
-def rotate_key(body: RotateBody):
-    return world.rotate_issuer_key(body.compromised)
-
-
-@app.post("/api/issuer/retire-key")
-def retire_key(body: RetireBody):
-    return world.retire_issuer_key(body.thumbprint)
-
-
-class SimulateBody(BaseModel):
-    seed: int = Field(default=7, ge=0, le=1_000_000)
-
-
-class MerchantBody(BaseModel):
-    shop_id: str
-    note: str = ""
-
-
-@app.post("/api/monitor/simulate")
-def monitor_simulate(body: SimulateBody):
-    return world.monitor_simulate(body.seed)
-
-
-@app.post("/api/monitor/scan")
-def monitor_scan():
-    report = world.monitor_scan()
-    return {k: v for k, v in report.items() if k != "rows"} | {"flagged": [r for r in report["rows"] if r["level"] != "정상"]}
-
-
-@app.post("/api/monitor/suspend")
-def monitor_suspend(body: MerchantBody):
-    return world.set_merchant_suspended(body.shop_id, True, body.note)
-
-
-@app.post("/api/monitor/restore")
-def monitor_restore(body: MerchantBody):
-    return world.set_merchant_suspended(body.shop_id, False, body.note)
-
-
-@app.get("/api/merchants")
-def merchants(q: str = "", limit: int = 20):
-    q = q.strip()
-    with world.lock:   # reset · 화이트리스트 등록과 겹치면 dict 가 바뀌는 중일 수 있다
-        rows = [m for m in world.merchants.whitelist.values() if not q or q in m["name"] or q in m.get("road_address", "")]
-    return {"count": len(rows), "items": rows[: max(1, min(limit, 100))]}
-
-
-@app.get("/api/adapters")
-def adapters():
-    """체인 어댑터(로컬 EVM · Amoy · 대구체인)와 D마일 게이트웨이의 설정 상태. 비밀값은 없다."""
-    return describe_adapters(world.settings)
+# 정적 파일은 맨 끝에 붙인다. /static/shared/selftest.html 은 SERVE_SELFTEST=1 일 때만 나간다(guards).
+app.mount("/static", StaticFiles(directory=WEB), name="static")

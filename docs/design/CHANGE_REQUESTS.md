@@ -1,0 +1,19 @@
+# 변경 요청
+
+꾸러미가 다른 꾸러미 파일이나 계약을 바꿔야 할 때 한 줄씩 덧붙인다. 형식: `- [요청자→소유자] 무엇을 왜`.
+
+- [WP1a→WP1b] `app/world.py` 의 `DemoError.__init__(self, code, message, status: int = 400)` 와 `self.status` — 4.1·4.7 계약. WP1a 의 `sessions`·`deps`·`ratelimit` 이 401·403·429 를 이 인자로 던지고, 오류 처리기(`app/main.py`)가 `exc.status` 로 상태 코드를 정한다(기존 호출은 그대로 400). — 반영됨(WP1b).
+- [WP1a→WP1b] `World.reset()` 에서 `self.store = Store(started_block=<그때의 최신 블록>)` (`from .services.store import Store`, 4.4). `Store()` 는 인자 없이도 만들어지지만(`started_block=0`), rpc 모드의 감사 "재시작 전" 구분에는 실제 블록이 필요하다. WP1a 의 세션·로그인 잠금·속도 제한·`/api/admin/me` 의 `world_id`·`/demo` 조치 기록이 `world.store` 를 쓴다. — 반영됨(WP1b, `World._new_store`).
+- [WP1a→WP1b] 설정값 필드 이름(4.6, `app/config.py`): `settings.kb_leeway_seconds`(KB_LEEWAY_SECONDS) · `settings.program_budget`(PROGRAM_BUDGET) · `settings.demo_api_enabled` · `settings.admin_password(role)` · `settings.pos_pin`. `World._verify` 의 `kb_leeway` 와 `oversight.budget` 이 이 이름을 쓴다. — 반영됨(WP1b).
+- [WP1a→WP1b] `issuance.stop_previous` 에 `public_reason` 인자 추가 — 5.5 의 요청 본문에 `public_reason` 이 있는데 4.7 서명에 빠져 있었다. 라우터는 함수가 `public_reason` 인자를 받을 때만 넘긴다(4.7 을 고쳤다). — 반영됨(WP1b).
+- [WP1a→WP1b] `oversight.audit_grant_detail(world, tx)` 추가 — `GET /api/admin/audit/grants/{tx}`(5.5)를 부를 함수가 4.7 에 없었다(4.7 에 더했다). — 반영됨(WP1b).
+- [WP1a→WP1b] 속도 제한 도우미(`app/services/ratelimit.py`, 4.5 에 서명을 적었다): 결제 번호 조회는 `ratelimit.check_payment_lookup(store, client)` → (번호가 없을 때) `ratelimit.note_payment_lookup_failure(store, client)`, 지원 신청 요청 번호는 `ratelimit.check_application_challenge(store, client)`. 넘으면 `DemoError("TOO_MANY_ATTEMPTS", …, 429)`. 대기 1,000개 상한(`CHALLENGE_LIMIT`)은 `operator.new_nonce` 쪽 몫이다. — 반영됨(WP1b `enrollment`·`payments`).
+- [WP1a→WP3] 부록 A 에 `UNKNOWN_RESIDENT` · `UNKNOWN_ISSUER`·`UNKNOWN_PROGRAM`·`NOT_FOUND` · `BAD_REQUEST` 줄을 더했다 — 시민 API 가 낼 수 있어 `app/services/codes.py` 의 `CITIZEN_CODES` 에 들어 있고, `test_messages_cover_server_codes` 가 `messages.ko.json` 에 이 키들을 요구한다.
+- [WP1a→WP4·WP5] 로그인 잠금(429 `LOGIN_LOCKED`) 응답에 `Retry-After` 헤더와 `error.retry_after`(남은 초)가 있다 — 3.3 의 "잠금 남은 시간"에 쓴다. 사용자가 고른 역할이 없는 값이면 401 `BAD_LOGIN`, 담당자 이름 길이는 422 `BAD_REQUEST`.
+- [WP1b→WP1a] 5.5 역할별 `todo` 의 항목 키를 문서에 적어 주세요(WP4 의 `todo-<항목 키>` 선택자 계약): issuer `issuer.requests`(발급 신청)·`issuer.lost`(분실 신고) / operator `operator.review`(정지 권고 미결정)·`operator.appeals`(소명 접수 대기)·`operator.applications`(지원 신청 보류)·`operator.settlement`(30일 넘은 정산 대기) / city `city.issuers`(정지 중인 발급기관)·`city.budget`(예산 소진 90% 이상이면 1)·`city.aged`(30일 넘은 정산 대기 가맹점) / auditor `audit.exceptions`(X1–X5 합계). 구현은 `app/services/oversight.py` 의 `todo`.
+- [WP1b→WP1a] 3.3 부정 의심 검토 상세의 "결정 이력" 탭을 부를 경로가 5.5 에 없다. `oversight.decisions(world, shop_id)`(그 가맹점의 ReviewDecision 목록)를 만들어 두었으니 `GET /api/admin/operator/merchants/{shop_id}/decisions`(operator) 경로와 5.6 권한 표·4.7 줄을 더해 주세요.
+- [WP1b→WP1a] 5.3 구청 창구 번호의 "세션당 대기 5개"는 4.7 서명 `office_challenge(world, resident_id, purpose, request_id=None)` 에 세션 토큰이 없어 **주민 번호당** 5개로 센다(같은 주민을 고른 두 세션이 한도를 함께 쓴다). 문서를 "주민(구청 창구 세션)당"으로 고치거나, 세션별로 세야 하면 선택 인자 `session=None` 을 더해 라우터가 넘겨 주세요.
+- [WP1b→WP1a] 승인번호는 규칙("A" + receiptRef 앞 8자리 — 기존 `World.pay`)대로 9자다. 2.1·5.3·5.4 의 예시 `A9C1E2F0`·`A3B6F0C1`(8자)는 길이가 다르니 예시를 9자로 고쳐 주세요(WP3·WP5 화면이 길이를 가정하지 않게).
+- [WP1b→WP1a·WP5] 단말 `GET /api/pos/payment-requests/{id}` 의 대기(waiting) 응답에 `code`·`expires_at` 을 더했다 — 새로고침한 대기 화면이 번호와 남은 시간을 다시 그릴 수 있게. 승인 응답은 계약 그대로 `{request_id, status, amount, approval_no, at}`, 만료·취소·실패는 `{request_id, status, amount, reason}`.
+- [WP1b→WP1a] 증명 받기(`pickup`)에서 반려된 신청은 409 `NOT_READY` 로 낸다(시민 API 코드를 `CITIZEN_CODES` 안으로 두려고 `REQUEST_CLOSED` 를 쓰지 않았다) — 반려 사유는 `office/me` 의 신청 상태·`public_reason` 으로 알린다. 5.3 pickup 오류 목록에 "반려된 신청도 NOT_READY" 한 줄을 더해 주세요.
+- [WP1b→WP4] 부정 의심 검토 대기열 `queue[].reasons[]` 에 계약 키(`rule`·`value`·`category_median`) 말고 `feature`(규칙 키, 예 `at_limit_share`)를 더했고, `queue[]` 에 `type`·`simulated` 가 있다. 지원 신청 결과 행에는 `moved`(재연결로 옮긴 금액), 지급 내역 행에는 `moved_in` 이 있다. 모두 더한 키이고 계약 키는 그대로다.

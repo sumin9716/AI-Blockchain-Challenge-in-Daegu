@@ -53,10 +53,11 @@ _KIND_NAMES = {
 
 def collect(w3, registry_contract, voucher_contract, *, from_block: int = 0, to_block: Optional[int] = None,
             explorer: Optional[str] = None, network: str = "local", include_txs: Iterable[str] = (),
-            batch: int = DEFAULT_BATCH) -> dict:
+            batch: int = DEFAULT_BATCH, keep_events: bool = False) -> dict:
     """두 컨트랙트의 모든 이벤트(ABI 에서 발견)를 블록 범위로 나눠 읽고 트랜잭션별로 묶는다.
 
     include_txs: 이벤트가 없는 트랜잭션(컨트랙트 배포)도 표에 넣고 싶을 때 해시 목록.
+    keep_events: 행마다 이벤트 인자를 `event_details` 로 남긴다(감사 화면이 인자를 본다). 기본은 지금처럼 버린다.
     """
     contracts = [c for c in (registry_contract, voucher_contract) if c is not None]
     topics = _topic_map(contracts)
@@ -105,7 +106,11 @@ def collect(w3, registry_contract, voucher_contract, *, from_block: int = 0, to_
     rows.sort(key=lambda r: (r["block"], r["tx_index"]))
     _label_rows(rows)
     for r in rows:
-        r.pop("_events", None), r.pop("_deployed", None)
+        events = r.pop("_events", None)
+        r.pop("_deployed", None)
+        if keep_events:
+            r["event_details"] = [{"event": e["event"], "contract": e["contract"], "args": e["args"],
+                                   "types": e["types"], "log_index": e["log_index"]} for e in events or []]
 
     return {
         "summary": _summary(rows, network=network, chain_id=w3.eth.chain_id, registry=registry_contract,
