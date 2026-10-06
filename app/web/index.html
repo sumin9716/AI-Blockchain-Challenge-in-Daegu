@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- 입구(/) — 행선지 고르기(설계 3.6). 대시보드가 아니라 카드 세 장과 기존 통합 시연 화면 링크뿐이다.
+     /?present=… (녹화 모드 옛 주소)는 서버가 /demo?present=… 로 보낸다(app/main.py).
+     CSP(script-src 'self'; style-src 'self')를 지킨다: 스크립트가 없고, 인라인 style 도 쓰지 않는다. -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16202b">
+<meta name="color-scheme" content="light">
+<title>대구 증명지갑 · 아동급식 지원 시연</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/shared/base.css">
+<link rel="stylesheet" href="/static/entrance.css">
+</head>
+<body class="entrance">
+<main class="entrance-main">
+  <header class="entrance-head">
+    <p class="entrance-brand"><span class="brand-mark" aria-hidden="true"></span>대구 증명지갑 <span class="chip warn">시연</span></p>
+    <h1>어디로 갈까요?</h1>
+    <p class="lead">대구 아동급식 지원 시연입니다. 하는 일에 맞는 화면을 고르세요.</p>
+  </header>
+
+  <ul class="doors" aria-label="화면 고르기">
+    <li>
+      <a class="door" href="/app" data-testid="entry-app">
+        <span class="door-who">시민</span>
+        <strong class="door-title">시민 앱 열기</strong>
+        <span class="door-text">아동급식 지원을 신청하고, 지원금을 받아 가게에서 결제합니다.</span>
+        <span class="door-note">휴대폰 화면에 맞춰져 있습니다</span>
+        <span class="door-go" aria-hidden="true">열기 →</span>
+      </a>
+    </li>
+    <li>
+      <a class="door" href="/admin" data-testid="entry-admin">
+        <span class="door-who">기관 담당자</span>
+        <strong class="door-title">기관 담당자 로그인</strong>
+        <span class="door-text">서구청 발급 · iM뱅크 집행 · 대구시 사업 · 감사 담당자가 자기 업무를 처리합니다.</span>
+        <span class="door-note">역할과 비밀번호로 로그인합니다</span>
+        <span class="door-go" aria-hidden="true">로그인 →</span>
+      </a>
+    </li>
+    <li>
+      <a class="door" href="/pos" data-testid="entry-pos">
+        <span class="door-who">가맹점</span>
+        <strong class="door-title">가맹점 단말</strong>
+        <span class="door-text">금액을 입력해 결제를 요청하고, 오늘 매출과 정산 내역을 봅니다.</span>
+        <span class="door-note">가게를 고르고 단말 PIN 으로 엽니다</span>
+        <span class="door-go" aria-hidden="true">열기 →</span>
+      </a>
+    </li>
+  </ul>
+
+  <p class="entrance-foot">
+    <a href="/demo" data-testid="entry-demo">기존 통합 시연 화면(/demo)</a>
+    <span class="muted"> — 서버를 켠 컴퓨터에서만 동작합니다</span>
+  </p>
+</main>
+</body>
+</html>

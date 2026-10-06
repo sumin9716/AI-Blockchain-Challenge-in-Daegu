@@ -1,15 +1,31 @@
 <!doctype html>
-<!-- 빈 껍데기(구현 순서 단계 0) — WP5 가 이 파일을 덮어쓴다. 인라인 스크립트·style 속성을 쓰지 않는다(CSP). -->
+<!-- 가맹점 단말(/pos) — 태블릿 가로 1024×768 기준, 폭 768px·폰에서도 동작(설계 2.6, 3.4).
+     금액 입력 → 결제 번호 → 손님 승인 확인 → 오늘 매출·정산. 단말에는 손님 정보·자격 상태가 보이지 않는다.
+     CSP(script-src 'self'; style-src 'self')를 지킨다: 인라인 스크립트·onclick=""·style="" 를 쓰지 않는다. 화면은 pos.js 가 그린다. -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16202b">
+<meta name="color-scheme" content="light">
 <title>가맹점 단말 · 대구 증명지갑</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/shared/base.css">
+<link rel="stylesheet" href="/static/pos/style.css">
+<script src="/static/shared/ui.js" defer></script>
+<script src="/static/pos/pos.js" defer></script>
 </head>
-<body>
-<main>
-  <h1>가맹점 단말</h1>
-  <p>준비 중입니다. 기존 통합 시연 화면은 <a href="/demo">/demo</a> 에서 볼 수 있습니다.</p>
+<body class="pos">
+<a class="skip-link" href="#main">본문으로 건너뛰기</a>
+<header class="topbar" id="topbar">
+  <span class="brand">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <span class="brand-text"><strong>가맹점 단말</strong><span class="brand-sub">대구 아동급식 지원</span></span>
+  </span>
+</header>
+<main class="main" id="main" tabindex="-1">
+  <p class="boot muted" role="status"><span class="spinner" aria-hidden="true"></span> 단말을 여는 중입니다…</p>
+  <noscript><p class="banner warn">이 화면은 자바스크립트가 필요합니다.</p></noscript>
 </main>
 </body>
 </html>
