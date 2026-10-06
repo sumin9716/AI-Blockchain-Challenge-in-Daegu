@@ -30,7 +30,7 @@ CUSTOMER_NOTE = "고객 쪽에서 결제가 되지 않았습니다 — 고객 �
 # 단말에 보이는 말(설계 5.4 공개 사유 표). 여기 없는 체인 코드는 모두 고객 쪽 사유로 본다.
 POS_REASONS = {
     "MerchantNotAllowed": ("이 단말은 지금 결제를 받을 수 없습니다. iM뱅크에 문의해 주세요.", "failed"),
-    "ExceedsPerPaymentLimit": ("1회 한도 9,000원을 넘었습니다.", "failed"),
+    "ExceedsPerPaymentLimit": ("1회 한도를 넘었습니다.", "failed"),   # 금액은 설정값으로 채운다(_pos_reason)
     "ProgramEnded": ("지원 사업 기간이 끝났습니다.", "failed"),
     "SignatureExpired": ("시간이 지나 결제 요청을 닫았습니다.", "expired"),
     "PAYMENT_EXPIRED": ("시간이 지나 결제 요청을 닫았습니다.", "expired"),
@@ -39,6 +39,24 @@ POS_REASONS = {
 STATUS_REASONS = {"expired": "시간이 지나 결제 요청을 닫았습니다.", "declined": "고객이 결제를 취소했습니다.",
                   "cancelled": "단말에서 결제 요청을 취소했습니다."}
 SOURCE_TEXT = "공공데이터 2022-11-01 기준 — 실제 가맹 여부는 가게에 확인해 주세요."
+
+
+def _pos_reason(world, code: str) -> tuple:
+    """체인 코드 → (단말 공개 사유, 요청 상태). 1회 한도 문구는 설정값(PROGRAM_MAX_PER_PAYMENT)으로 만든다."""
+    if code == "ExceedsPerPaymentLimit":
+        return f"1회 한도 {world.settings.max_per_payment:,}원을 넘었습니다.", "failed"
+    return POS_REASONS.get(code, (CUSTOMER_NOTE, "waiting"))
+
+
+def _signature_bytes(signature) -> bytes:
+    """0x(또는 0X) 16진 서명을 바이트로. 형식이 틀리면 빈 바이트(→ BAD_SIGNATURE)."""
+    text = str(signature or "").strip()
+    if text[:2] in ("0x", "0X"):
+        text = text[2:]
+    try:
+        return bytes.fromhex(text)
+    except ValueError:
+        return b""
 
 
 def decline_message(code: str, request_id: str, address: str) -> str:
@@ -173,7 +191,11 @@ def cancel(world, shop_id: str, request_id: str) -> dict:
 
 
 def _by_code(world, code, client: Optional[str] = None) -> dict:
-    """결제 번호 → 요청. 없으면 404(속도 제한 실패 계수), 만료 410, 끝남 409."""
+    """결제 번호 → 요청. 없으면 404(속도 제한 실패 계수), 만료 410, 끝남 409.
+
+    조회·승인·취소가 모두 같은 번호를 풀므로 셋 다 `client` 를 넘겨 같은 한도(4.5)를 쓴다 — 승인·취소로 번호를
+    맞혀 보는 길(없는 번호 404 와 있는 번호 400·409 가 갈린다)이 조회 한도를 건너뛰지 못하게.
+    """
     st = world.store
     if client is not None:
         ratelimit.check_payment_lookup(st, client)
@@ -219,12 +241,12 @@ def _attempt(p: dict, public_reason: str) -> None:
     p["last_attempt"] = {"at": clock.wall(), "public_reason": public_reason}
 
 
-def approve(world, code: str, address: str, nonce, signature: str) -> dict:
+def approve(world, code: str, address: str, nonce, signature: str, client: Optional[str] = None) -> dict:
     """POST /api/citizen/pay/{code}/approve — 서명 확인(가스 없음) → 대납 제출. 고객 쪽 실패는 요청을 열어 둔다."""
     with world.lock:
         _sweep(world)
         address = _checksum(address)
-        p = _by_code(world, code)
+        p = _by_code(world, code, client)
         chain_nonce = int(world.chain.voucher.functions.nonces(address).call())
         if isinstance(nonce, bool) or not isinstance(nonce, int) or nonce != chain_nonce:
             _attempt(p, CUSTOMER_NOTE)
@@ -234,7 +256,7 @@ def approve(world, code: str, address: str, nonce, signature: str) -> dict:
             signer = recover_payment_signer(typed, signature)
         except ValueError:
             signer = None
-        sig = bytes.fromhex(str(signature).removeprefix("0x")) if signer == address else b""
+        sig = _signature_bytes(signature) if signer == address else b""
         if signer != address or len(sig) != 65:   # 65바이트 r‖s‖v 만 받는다(컨트랙트가 v·s 를 다시 검사한다)
             _attempt(p, CUSTOMER_NOTE)
             raise codes.error("BAD_SIGNATURE")
@@ -245,7 +267,7 @@ def approve(world, code: str, address: str, nonce, signature: str) -> dict:
             tx = world.submit_payment(beneficiary=address, shop_id=p["shop_id"], amount=p["amount"], deadline=p["deadline"],
                                       receipt_ref=p["receipt_ref"], v=v, r=r, s=s)
         except DemoError as exc:
-            reason, status = POS_REASONS.get(exc.code, (CUSTOMER_NOTE, "waiting"))
+            reason, status = _pos_reason(world, exc.code)
             if status == "waiting":
                 _attempt(p, reason)
             else:
@@ -260,12 +282,12 @@ def approve(world, code: str, address: str, nonce, signature: str) -> dict:
                 "balance": world.balance_of(address), "tx": _tx_view(tx)}
 
 
-def decline(world, code: str, address: str, signature: str) -> dict:
+def decline(world, code: str, address: str, signature: str, client: Optional[str] = None) -> dict:
     """POST /api/citizen/pay/{code}/decline — 고객 취소. 결제 키 서명 + 지원금이 연결된 수급자 주소여야 한다."""
     with world.lock:
         _sweep(world)
         address = _checksum(address)
-        p = _by_code(world, code)
+        p = _by_code(world, code, client)
         try:
             signer = Account.recover_message(encode_defunct(text=decline_message(p["code"], p["request_id"], address)),
                                              signature=signature)

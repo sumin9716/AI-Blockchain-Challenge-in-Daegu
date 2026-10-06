@@ -185,8 +185,9 @@ class ApproveBody(BaseModel):
 
 @router.post("/pay/{code}/approve")
 def pay_approve(request: Request, body: ApproveBody, code: str = _code()):
+    # 승인·취소도 조회와 같은 번호 조회 한도를 쓴다(4.5) — 클라이언트 키를 넘긴다
     return payments.approve(deps.get_world(request), code, deps.checksum_address(body.address, "address"), body.nonce,
-                            body.signature)
+                            body.signature, deps.client_key(request))
 
 
 class DeclineBody(BaseModel):
@@ -196,4 +197,5 @@ class DeclineBody(BaseModel):
 
 @router.post("/pay/{code}/decline")
 def pay_decline(request: Request, body: DeclineBody, code: str = _code()):
-    return payments.decline(deps.get_world(request), code, deps.checksum_address(body.address, "address"), body.signature)
+    return payments.decline(deps.get_world(request), code, deps.checksum_address(body.address, "address"), body.signature,
+                            deps.client_key(request))
