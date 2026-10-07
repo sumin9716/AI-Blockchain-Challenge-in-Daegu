@@ -18,7 +18,7 @@ import sys
 import time
 from datetime import date
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Union
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -217,7 +217,8 @@ def plot(rows: list, fig_path: Path, seeds: int, conv_cap: Optional[float] = Non
         ax.grid(axis="x", visible=False)
         if r["stat"] == "conv_merchant_share" and conv_cap is not None:
             ax.axhline(conv_cap * 100, color=P["muted"], linestyle=(0, (3, 3)), linewidth=1)
-            ax.text(-0.3, conv_cap * 100 + 0.8, f"권고 상한 {conv_cap:.0%}", fontsize=7.5, color=P["muted"], ha="left")
+            ax.text(-0.3, conv_cap * 100 + 0.8, f"권고 상한 {conv_cap:.0%}", fontsize=7.5, color=P["ink2"], ha="left", zorder=6,
+                    bbox={"facecolor": P["surface"], "edgecolor": "none", "pad": 1.2, "alpha": 0.9})
         if r["stat"] == "unspent_share":
             ax.text(0.5, -0.2, "1건 ≤ 9,000원 단위에서는 건수와\n동시에 맞출 수 없음(feasibility)", transform=ax.transAxes,
                     ha="center", va="top", fontsize=7.2, color=P["muted"])
@@ -240,7 +241,8 @@ def plot(rows: list, fig_path: Path, seeds: int, conv_cap: Optional[float] = Non
 
 
 def run(seeds: int = 30, n_boot: int = 1000, business: Optional[Path] = None, out: Optional[Path] = None,
-        fig: Optional[Path] = None, detection: bool = True) -> dict:
+        fig: Union[Path, bool, None] = None, detection: bool = True) -> dict:
+    """fig=False 면 그림을 그리지 않는다(matplotlib 이 없는 CI·테스트용)."""
     t0 = time.time()
     business = business or ROOT / "docs" / "business" / "사업화_수치.json"
     official = load_official(business)
@@ -315,7 +317,8 @@ def run(seeds: int = 30, n_boot: int = 1000, business: Optional[Path] = None, ou
     out = out or ROOT / "docs" / "ai" / "calibration.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
-    plot(rows, fig or ROOT / "docs" / "ai" / "fig" / "calibration.png", seeds, official["conv_merchant_cap"]["value"])
+    if fig is not False:
+        plot(rows, fig or ROOT / "docs" / "ai" / "fig" / "calibration.png", seeds, official["conv_merchant_cap"]["value"])
     return result
 
 
@@ -325,10 +328,10 @@ def main(argv=None) -> None:
     p.add_argument("--bootstrap", type=int, default=1000)
     p.add_argument("--business", default=str(ROOT / "docs" / "business" / "사업화_수치.json"))
     p.add_argument("--out", default=str(ROOT / "docs" / "ai" / "calibration.json"))
-    p.add_argument("--fig", default=str(ROOT / "docs" / "ai" / "fig" / "calibration.png"))
+    p.add_argument("--fig", default=str(ROOT / "docs" / "ai" / "fig" / "calibration.png"), help="그림 경로 (none 이면 그리지 않음)")
     p.add_argument("--no-detection", action="store_true", help="비교표만 (탐지 지표 생략)")
     a = p.parse_args(argv)
-    r = run(a.seeds, a.bootstrap, Path(a.business), Path(a.out), Path(a.fig), detection=not a.no_detection)
+    r = run(a.seeds, a.bootstrap, Path(a.business), Path(a.out), False if a.fig == "none" else Path(a.fig), detection=not a.no_detection)
     print(f"{r['seconds']}초 → {a.out}, {a.fig}")
     for row in r["rows"]:
         if row["comparable"]:

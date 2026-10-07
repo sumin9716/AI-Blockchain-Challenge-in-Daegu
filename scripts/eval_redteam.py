@@ -5,7 +5,13 @@ docs/ai/평가_설계.md 5절. 탐지기(app/fraud.py detect)는 바꾸지 않�
 레드팀이 결제를 MIN_TX 미만으로 흩는 수법을 내면 보류가 곧 놓침이기 때문이다.
 
   .venv/bin/python scripts/eval_redteam.py [--seeds 30] [--bootstrap 1000] [--sim scripts/redteam_sim.py]
-                                           [--postmortem docs/ai/redteam_postmortem.md] [--out docs/ai/redteam.json] [--fig docs/ai/fig/redteam.png]
+                                           [--postmortem docs/ai/redteam_postmortem.md] [--out docs/ai/redteam.json]
+                                           [--fig docs/ai/fig/redteam.png|none] [--no-reference]
+  .venv/bin/python scripts/eval_redteam.py --attach-postmortem    # 지표를 다시 계산하지 않고 사후 분석만 JSON 에 옮김
+
+JSON 에 넣는 것: 패턴 설명·작성자 선언·참고 파일·작성 보고(REPORT) 인용, 눈가림 순서의 git 증거(선커밋·파일 동일·
+탐지기 불변 — AST 비교), 평가자 장부 점검과 작성자 selfcheck 결과, 조건별(기본·위장 100%·위장 50%) 혼동행렬·ROC/PR AUC·
+패턴별 재현율·등급 분포·진단(어느 이유가 몇 번 나왔나), 같은 조건의 기존 3종 대비 지표, 사후 분석.
 
 표기: "블라인드 레드팀 라운드 1 — 패턴 설계자가 특징을 보지 않음 · 합성 데이터 기준".
 결과를 본 뒤 탐지기를 고치면 그것은 라운드 2 이며, 이 파일의 라운드 1 결과는 그대로 둔다.
@@ -76,7 +82,7 @@ def _git(*args: str) -> str:
     return subprocess.check_output(["git", *args], cwd=ROOT, text=True, stderr=subprocess.DEVNULL).strip()
 
 
-def blind_evidence(sim_path: Path, commit: Optional[str]) -> dict:
+def blind_evidence(sim_path: Path, commit: Optional[str], evaluated_at: Optional[str] = None) -> dict:
     """눈가림 순서를 git 으로 확인할 수 있는 만큼 확인한다: 패턴 파일이 선커밋과 바이트 단위로 같은가,
     그 커밋이 패턴 파일 하나만 바꿨는가, 커밋 시각이 이 평가보다 앞서는가, 탐지기 코드가 그 커밋 이후 바뀌지 않았는가."""
     out: dict = {"pattern_sha256": hashlib.sha256(sim_path.read_bytes()).hexdigest()}
@@ -94,7 +100,8 @@ def blind_evidence(sim_path: Path, commit: Optional[str]) -> dict:
         out["commit_subject"] = _git("show", "-s", "--format=%s", commit)
         out["commit_trailers"] = [x for x in _git("show", "-s", "--format=%b", commit).splitlines() if x.startswith(("Co-Authored-By", "Claude-Session"))]
         out["commit_parent"] = _git("rev-parse", "--short", f"{commit}^")
-        out["commit_parent_is_detector_head"] = _git("rev-parse", f"{commit}^") == _git("rev-parse", "HEAD")
+        if evaluated_at:
+            out["commit_before_evaluation"] = datetime.fromisoformat(out["commit_time"]) < datetime.fromisoformat(evaluated_at)
         out["detector_diff_vs_pattern_commit"] = detector_diff(_git("show", f"{commit}:app/fraud.py"))
     except Exception as e:  # noqa: BLE001
         out["note"] = f"git 확인 실패: {e}"
@@ -173,11 +180,15 @@ def ledger_violations(sim: fraud.Simulation, positives: set) -> list:
 def diagnostics(months: list, positives: set, order: list) -> dict:
     """패턴별로 탐지기가 무엇을 보았나 — 등급 분포, 이유(특징)로 나온 횟수, 순위, outlier 비율, 결제 수. 사후 분석의 재료(계산값)."""
     per: dict = {pat: {"levels": Counter(), "reasons": Counter(), "ranks": [], "n_scored_month": [], "outlier": 0, "n": 0,
-                       "n_tx": [], "unscored": 0, "households": []} for pat in order}
+                       "n_tx": [], "unscored": 0, "households": [], "hh_share_here": []} for pat in order}
     for _seed, sim, report in months:
         rows = {r["shop_id"]: r for r in report["rows"]}
         hh = defaultdict(set)
+        spend_total: dict = defaultdict(int)
+        spend_at: dict = defaultdict(int)
         for p in sim.payments:
+            spend_total[p.beneficiary] += p.amount
+            spend_at[(p.shop_id, p.beneficiary)] += p.amount
             if p.tx in sim.fraud_txs:
                 hh[p.shop_id].add(p.beneficiary)
         for shop, role in sim.truth.items():
@@ -186,6 +197,7 @@ def diagnostics(months: list, positives: set, order: list) -> dict:
             d = per[role]
             d["n"] += 1
             d["households"].append(len(hh[shop]))
+            d["hh_share_here"] += [spend_at[(shop, b)] / spend_total[b] for b in hh[shop] if spend_total[b]]
             r = rows.get(shop)
             if r is None:
                 d["unscored"] += 1
@@ -208,7 +220,10 @@ def diagnostics(months: list, positives: set, order: list) -> dict:
                     "rank_worst": max(d["ranks"]) if d["ranks"] else None,
                     "n_scored_per_month_median": statistics.median(d["n_scored_month"]) if d["n_scored_month"] else None,
                     "n_tx_median": statistics.median(d["n_tx"]) if d["n_tx"] else None,
-                    "fraud_households_median": statistics.median(d["households"]) if d["households"] else None}
+                    "fraud_households_median": statistics.median(d["households"]) if d["households"] else None,
+                    "household_share_here": {"median": round(statistics.median(d["hh_share_here"]), 4) if d["hh_share_here"] else None,
+                                             "max": round(max(d["hh_share_here"]), 4) if d["hh_share_here"] else None,
+                                             "note": "부정에 쓰인 가구의 한 달 결제 중 이 가맹점 비중 — 집중도 특징(70% 선)과 비교용"}}
     return out
 
 
@@ -242,10 +257,11 @@ def plot(result: dict, fig_path: Path) -> None:
     import numpy as np
     conds = result["conditions"]
     patterns = list(result["patterns"]) + list(result.get("variants", {}))
-    names = [result["pattern_short_names"].get(p, p) for p in patterns] + ["전체"]
+    import textwrap
+    names = [textwrap.fill(result["pattern_short_names"].get(p, p), 6) for p in patterns] + ["전체"]
     labels = [c["label"] for c in conds]
     cols = [P["s1"], P["s2"], P["s3"]][: len(conds)]
-    fig, axes = plt.subplots(1, 3, figsize=(15, 4.9), gridspec_kw={"width_ratios": [1.3, 1.3, 1]})
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4.7), gridspec_kw={"width_ratios": [1.3, 1.3, 1]})
     for ax, op, title in zip(axes[:2], ("review", "suspend"), ("확인 필요 이상(검토 대기열)에 오른 비율", "정지 권고된 비율")):
         x = np.arange(len(patterns) + 1)
         w = 0.8 / len(conds)
@@ -286,8 +302,7 @@ def plot(result: dict, fig_path: Path) -> None:
             ax.scatter([p_ for p_, v in zip(pos, rv) if v is not None], [v for v in rv if v is not None], marker="_", s=180,
                        color=P["ink"], linewidth=2, zorder=5, label="기존 3종(순환 평가) · 같은 지표" if j == 0 else None)
     prev = conds[0]["ap_random_baseline"]
-    ax.axhline(prev, color=P["muted"], linestyle=(0, (3, 3)), linewidth=1)
-    ax.text(-0.45, prev + 0.015, f"무작위 AP = 유병률 {prev:.3f}", fontsize=7.5, color=P["muted"], ha="left")
+    ax.axhline(prev, color=P["muted"], linestyle=(0, (3, 3)), linewidth=1, label=f"무작위 AP = 유병률 {prev:.3f}")
     ax.set_xticks(x)
     ax.set_xticklabels(labels, fontsize=8.5)
     ax.set_ylim(0, 1.3)
@@ -296,7 +311,7 @@ def plot(result: dict, fig_path: Path) -> None:
     ax.grid(axis="x", visible=False)
     ax.legend(fontsize=7.5, loc="upper right", ncol=1)
     fig.suptitle(f"{NOTE}\n모집단 B(전체 가맹점-월, 판정 보류 = 정상) · 한 달 4곳 양성 · 시드 {result['seeds']}개 · 탐지기 변경 없음", fontsize=10)
-    fig.tight_layout(rect=(0, 0, 1, 0.9))
+    fig.tight_layout(rect=(0, 0, 1, 0.92))
     fig_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(fig_path, dpi=160)
     plt.close(fig)
@@ -370,7 +385,7 @@ def run(seeds: int = 30, n_boot: int = 1000, sim_path: Optional[Path] = None, po
             "withheld_from_author": "app/fraud.py 소스(FEATURES·merchant_features·detect·_excess_z·_robust_z), ARCHITECTURE.md AI 절, 덱 8·B15~B17, docs/fraud_eval.json·exp_children.json, 평가_설계.md 2·3절, tests/test_fraud.py",
             "order": "레드팀이 패턴 코드를 별도 세션에서 작성·선언·커밋(pattern_commit) → 탐지기 담당이 이 스크립트로 탐지기를 그대로 실행 → 결과를 본 뒤에야 패턴 코드를 읽고 postmortem 작성",
             "enforcement": "눈가림은 코드로 강제할 수 없어 선언과 순서로 지킨다(설계 5.1). 아래 git_evidence 는 git 으로 확인할 수 있는 부분(선커밋·파일 동일·탐지기 불변)만 확인한다 — 작성자가 무엇을 읽었는지는 작성자의 선언(consulted_files·author_report)에 기댄다",
-            "git_evidence": blind_evidence(sim_path, pc.get("commit")),
+            "git_evidence": blind_evidence(sim_path, pc.get("commit"), evaluated_at),
             "detector_modified_after_results": False,
             "round": 1,
         },
@@ -414,6 +429,16 @@ def run(seeds: int = 30, n_boot: int = 1000, sim_path: Optional[Path] = None, po
     return result
 
 
+def attach_postmortem(out: Path, pm_path: Path) -> dict:
+    """지표는 그대로 두고 postmortem 필드만 채운다 — 사후 분석은 결과를 본 뒤에 쓰는 것이라 평가와 따로 붙인다."""
+    result = json.loads(out.read_text(encoding="utf-8"))
+    result["postmortem"] = pm_path.read_text(encoding="utf-8").strip()
+    result["postmortem_source"] = str(pm_path.relative_to(ROOT)) if pm_path.is_relative_to(ROOT) else str(pm_path)
+    result["postmortem_attached_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    out.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
+    return result
+
+
 def main(argv=None) -> None:
     p = argparse.ArgumentParser(description="블라인드 레드팀 라운드 1 평가 (탐지기 변경 없음)")
     p.add_argument("--seeds", type=int, default=30)
@@ -423,7 +448,13 @@ def main(argv=None) -> None:
     p.add_argument("--out", default=str(ROOT / "docs" / "ai" / "redteam.json"))
     p.add_argument("--fig", default=str(ROOT / "docs" / "ai" / "fig" / "redteam.png"), help="그림 경로 (none 이면 그리지 않음)")
     p.add_argument("--no-reference", action="store_true", help="기존 3종 대비 지표 생략")
+    p.add_argument("--attach-postmortem", action="store_true",
+                   help="평가를 다시 돌리지 않고 기존 --out JSON 에 --postmortem 파일 내용만 옮겨 넣는다(눈가림 해제 뒤 탐지기 담당이 쓴 사후 분석)")
     a = p.parse_args(argv)
+    if a.attach_postmortem:
+        attach_postmortem(Path(a.out), Path(a.postmortem))
+        print(f"사후 분석 {a.postmortem} → {a.out}")
+        return
     r = run(a.seeds, a.bootstrap, Path(a.sim), Path(a.postmortem), Path(a.out), False if a.fig == "none" else Path(a.fig),
             reference=not a.no_reference)
     print(f"{r['seconds']}초 → {a.out}, {a.fig}")

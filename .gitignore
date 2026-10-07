@@ -22,3 +22,6 @@ docs/forms/*
 docs/presentation/대구증명지갑_발표_15분.pptx
 docs/presentation/대구증명지갑_발표_15분.pdf
 docs/presentation/발표대본_15분.md
+
+# 외부 라벨 벤치마크 데이터(scripts/eval_external.py --data-dir / EXTDATA_DIR) — 저장소에 넣지 않는다
+extdata/

@@ -58,7 +58,12 @@
 # 반출본으로
 REAL_PSEUDONYM_KEY=$(openssl rand -hex 32) \
 .venv/bin/python scripts/eval_fraud.py --real /경로/대구로_아동급식.csv --map /경로/mapping.json --out docs/fraud_real.json [--names]
+
+# 합성 평가(docs/ai/AI_평가.md)와 같은 정의의 가맹점-월 지표 — 라벨 없으면 검토 부담만, 담당자 확인 결과가 있으면 --labels 로 ROC·PR AUC·혼동행렬
+.venv/bin/python scripts/eval_real_metrics.py --real /경로/대구로_아동급식.csv --map /경로/mapping.json [--labels 확인결과.csv] --out docs/ai/real_metrics.json
 ```
+
+`eval_real_metrics.py` 는 결제를 달력월(한국 시간)로 나눠 가맹점-월 단위로 판정하고, 점수 (a)(b)(c)·운영점(정지 권고 · 확인 필요 이상 · 참고 이상 · IF 상위 10%)은 `scripts/eval_metrics.py` 의 정의를 그대로 씁니다. 라벨 파일은 `shop_id,label[,month]`(label 1 = 부정 확인, 0 = 정상 확인, month = `YYYY-MM`)이고, 확인은 탐지기가 올린 가맹점 위주로 이루어지므로(확인 편향) 놓친 부정이 보이지 않는다는 주의가 결과 JSON 에 함께 적힙니다. 결과에는 가맹점 ID 없이 집계만 남습니다.
 
 출력: 등급별 가맹점 수(정지 권고 · 확인 필요 · 참고 · 정상), 판정 대상·데이터 부족 가맹점 수, 자주 나온 이유. 1회 한도·월 지원액은 `app/config.py` 설정값(`.env` 의 `PROGRAM_MAX_PER_PAYMENT`, `PROGRAM_MONTHLY_AMOUNT`)을 쓰므로 실제 사업 단가에 맞춰 바꿔야 한도 특징이 뜻을 가집니다. 탐지 창의 끝은 파일의 마지막 결제 시각입니다(월말 특징 기준).
 
@@ -91,6 +96,7 @@ REAL_PSEUDONYM_KEY=…                      # 없으면 서버 기동마다 난�
 | `data/samples/real_payments.sample.csv` | DIP 추정 레이아웃의 **합성** 샘플 120행(지저분한 행 6개 포함). 실제 인물·업소 없음 |
 | `data/samples/real_payments.map.json` | 샘플용 매핑 = 추정 기본값 |
 | `scripts/eval_fraud.py --real` | 실데이터 실행 · 집계 JSON |
+| `scripts/eval_real_metrics.py` | 합성 평가와 같은 정의의 가맹점-월 지표(검토 부담 · 라벨이 있으면 ROC/PR AUC · 혼동행렬) — `tests/test_ai_report.py` |
 | `tests/test_realdata.py` | 버림 집계 · 원본 유출 없음 · 키별 가명 · cp949 · 탐지 연결 · 매핑 오류 메시지 |
 
 ## 알려진 한계

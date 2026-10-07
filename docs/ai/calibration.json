@@ -1,7 +1,7 @@
 {
  "note": "합성 데이터 기준 — 공식 집계는 전국 평균(182개 지자체) 2025.1~8월 취합이며 결제 단위가 달라 '건당 금액'은 비교하지 않는다",
  "generated": "2026-10-07",
- "git": "1811c4c",
+ "git": "339fd97",
  "git_dirty": true,
  "args": {
   "seeds": 30,
@@ -37,7 +37,7 @@
    "unit": "원/카드·월"
   },
   "night_amount_share": {
-   "value": 0.044,
+   "value": 0.044000000000000004,
    "formula": "D-F08 '92억원(전체 집행액의 4.4%)' — 금액 기준",
    "unit": "비율"
   },
@@ -253,7 +253,18 @@
       "all": 10.4886,
       "normal": 8.9611
      }
-    }
+    },
+    "gap_all": {
+     "default": {
+      "abs": 4.2087,
+      "rel": 0.4256
+     },
+     "official_2025": {
+      "abs": 0.5994,
+      "rel": 0.0606
+     }
+    },
+    "closer_than_default": true
    },
    "unspent_share": {
     "knob": "normal_floor",
@@ -268,11 +279,22 @@
       "all": 0.511,
       "normal": 0.601
      }
-    }
+    },
+    "gap_all": {
+     "default": {
+      "abs": 0.2793,
+      "rel": 3.5988
+     },
+     "official_2025": {
+      "abs": 0.4334,
+      "rel": 5.5851
+     }
+    },
+    "closer_than_default": false
    },
    "night_amount_share": {
     "knob": "conv_late_night_prob",
-    "target": 0.044,
+    "target": 0.044000000000000004,
     "source": "D-F08",
     "achieved": {
      "default": {
@@ -283,7 +305,18 @@
       "all": 0.0543,
       "normal": 0.0144
      }
-    }
+    },
+    "gap_all": {
+     "default": {
+      "abs": -0.0113,
+      "rel": -0.2577
+     },
+     "official_2025": {
+      "abs": 0.0103,
+      "rel": 0.2345
+     }
+    },
+    "closer_than_default": true
    }
   },
   "feasibility": "시연 장부 규칙(1건 ≤ 9,000원 · 아동 1명 월 150,000원)에서는 아동당 월 결제 9.9건을 맞추면 월 집행액이 최대 89,002원이라 미사용 비율이 40.7% 아래로 내려갈 수 없다 — 결제 건수(D-F07)와 미집행 비율(D-F06)은 결제 단위가 달라 동시에 맞출 수 없는 목표이며, 보정 프로필은 건수·심야 비율을 맞추고 미사용 비율은 맞추지 않는다(4.1 한계 ②)."
@@ -409,7 +442,7 @@
    "label": "아동당 월 집행액",
    "synthetic_formula": "Σ amount / Σ children",
    "comparable": true,
-   "comparability": "같음 · 시연은 월 150,000원이 상한이라 공식(약 167,000원)에 닿을 수 없음",
+   "comparability": "같음 · 시연은 아동 1명 월 150,000원이 상한이라 공식(약 167,374원)에 닿을 수 없음",
    "synthetic": {
     "default": {
      "all": {
@@ -753,6 +786,40 @@
     "formula": "D-F07-IMPROPER (금액 기준)",
     "unit": "비율"
    }
+  },
+  {
+   "stat": "fraud_amount_share",
+   "label": "심은 부정 결제의 금액 비중",
+   "synthetic_formula": "fraud_txs 금액 / 전체 금액",
+   "comparable": false,
+   "comparability": "출처 없음 — 공식 '허위 결제 55명 약 1.7억 원'(D-F08)은 적발분이라 비중을 비교하지 않음. 합성 한 달에는 평가용으로 부정 가맹점 4곳을 일부러 심으므로 '전체'와 '정상만' 열의 차이(특히 심야 비율)는 이 비중에서 온다",
+   "synthetic": {
+    "default": {
+     "all": {
+      "mean": 0.1185,
+      "min": 0.0935,
+      "max": 0.1358
+     },
+     "normal": {
+      "mean": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     }
+    },
+    "official_2025": {
+     "all": {
+      "mean": 0.1836,
+      "min": 0.1473,
+      "max": 0.225
+     },
+     "normal": {
+      "mean": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     }
+    }
+   },
+   "official": null
   }
  ],
  "detection": {
@@ -1281,8 +1348,8 @@
       "normal": 0.0
      }
     },
-    "seconds": 16.8,
-    "seconds_total": 28.2
+    "seconds": 15.1,
+    "seconds_total": 25.7
    },
    {
     "id": "camo_50",
@@ -1763,8 +1830,8 @@
       "normal": 0.0
      }
     },
-    "seconds": 16.1,
-    "seconds_total": 26.2
+    "seconds": 15.7,
+    "seconds_total": 25.0
    },
    {
     "id": "profile_official",
@@ -2253,8 +2320,8 @@
       "normal": 0.0
      }
     },
-    "seconds": 16.4,
-    "seconds_total": 26.0
+    "seconds": 14.6,
+    "seconds_total": 23.8
    },
    {
     "id": "profile_official_camo_50",
@@ -2739,10 +2806,10 @@
       "normal": 0.0
      }
     },
-    "seconds": 16.3,
-    "seconds_total": 25.9
+    "seconds": 15.2,
+    "seconds_total": 23.9
    }
   ]
  },
- "seconds": 107.8
+ "seconds": 99.7
 }
