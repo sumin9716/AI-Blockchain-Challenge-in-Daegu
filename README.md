@@ -28,7 +28,7 @@ py -3 -m venv .venv
 
 브라우저에서 **http://127.0.0.1:8700** 을 엽니다. 서버를 켤 때마다 컨트랙트를 새로 배포하고, 대구 서구 아동급식카드 가맹점 259곳을 온체인 화이트리스트에 등록합니다(약 3초). 8700 포트가 이미 쓰이고 있으면 서버가 한 줄로 알리고 종료합니다(`PORT=8701` 로 다시).
 
-테스트: `.venv/bin/python -m pytest` (124개 — 표준 구현체 교차 검증 3개는 `pip install -r requirements-dev.txt` 후 함께 돌아갑니다)
+테스트: `.venv/bin/python -m pytest` (126개 — 표준 구현체 교차 검증 3개는 `pip install -r requirements-dev.txt` 후 함께 돌아갑니다)
 
 검증한 환경: macOS에서 Python 3.9 · 3.12 · 3.14 설치·테스트·서버 실행, 한국어 윈도우와 같은 EUC-KR 기본 인코딩에서 전체 테스트. 윈도우 실기기에서는 아직 확인하지 못했지만, `.github/workflows/tests.yml` 이 ubuntu · windows · macOS × Python 3.9 · 3.12(ubuntu 는 3.14 도)에서 같은 테스트를 돌려 전부 통과했고, `contracts/build/` 가 `.sol` 원본을 다시 컴파일한 결과와 일치하는지 검사합니다.
 
