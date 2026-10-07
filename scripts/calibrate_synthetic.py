@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import statistics
 import sys
 import time
@@ -58,8 +59,15 @@ def load_official(business_path: Path) -> dict:
         if not isinstance(items[i]["value"], (int, float)):
             raise SystemExit(f"{i} 의 value 가 숫자가 아니다: {items[i]['value']!r}")
     count, amount, cards = items["D-F07-COUNT"]["value"], items["D-F07-AMOUNT"]["value"], items["D-F07-CARDS"]["value"]
-    unspent, charged = 171.3, 2207.4  # D-F06 quote 확인 뒤에만 쓰는 상수 (억 원)
-    night_share = 0.044               # D-F08 quote "4.4%" 확인 뒤에만 쓰는 상수 (전체 집행액 대비 금액)
+    # D-F06·D-F08 은 값이 문자열이다 — 값에서 숫자를 뽑고, 그 숫자가 원문 인용에도 있는지 확인한 뒤에만 쓴다(손으로 적은 상수 없음)
+    f06 = [x.strip() for x in str(items["D-F06"]["value"]).split("/")]
+    if len(f06) != 3:
+        raise SystemExit(f"D-F06 값의 꼴이 '충전 / 집행 / 미집행' 이 아니다: {items['D-F06']['value']!r}")
+    charged, _spent, unspent = (float(x.replace(",", "")) for x in f06)  # 억 원
+    m08 = re.search(r"([0-9.]+)억원\(([0-9.]+)%\)", str(items["D-F08"]["value"]))
+    if not m08 or f"{m08.group(2)}%" not in str(items["D-F08"].get("quote", "")):
+        raise SystemExit(f"D-F08 값에서 심야 비율을 읽지 못했거나 원문 인용과 다르다: {items['D-F08']['value']!r}")
+    night_share = float(m08.group(2)) / 100  # 전체 집행액 대비 금액
     return {
         "source_ids": {i: {"label": items[i]["label"], "value": items[i]["value"], "source_title": items[i].get("source_title"),
                            "published": items[i].get("published")} for i in REQUIRED_IDS},
@@ -67,10 +75,10 @@ def load_official(business_path: Path) -> dict:
         "per_tx_meals": {"value": amount / count / items["D-F14"]["value"], "formula": "(D-F07-AMOUNT / D-F07-COUNT) / D-F14(10,000원)", "unit": "식/건"},
         "tx_per_card_month": {"value": count / cards / OFFICIAL_MONTHS, "formula": f"D-F07-COUNT / D-F07-CARDS / {OFFICIAL_MONTHS}", "unit": "건/카드·월"},
         "amount_per_card_month": {"value": amount / cards / OFFICIAL_MONTHS, "formula": f"D-F07-AMOUNT / D-F07-CARDS / {OFFICIAL_MONTHS}", "unit": "원/카드·월"},
-        "night_amount_share": {"value": night_share, "formula": "D-F08 '92억원(전체 집행액의 4.4%)' — 금액 기준", "unit": "비율"},
-        "unspent_share": {"value": unspent / charged, "formula": "D-F06 미집행 171.3 / 충전 2,207.4 (억 원)", "unit": "비율"},
+        "night_amount_share": {"value": night_share, "formula": f"D-F08 '{m08.group(1)}억원(전체 집행액의 {m08.group(2)}%)' — 금액 기준", "unit": "비율"},
+        "unspent_share": {"value": unspent / charged, "formula": f"D-F06 미집행 {unspent:,} / 충전 {charged:,} (억 원)", "unit": "비율"},
         "conv_merchant_share": {"value": items["CONV-SHARE"]["value"] / 100, "formula": "CONV-SHARE (대구 가맹점 1,681 / 4,659)", "unit": "비율"},
-        "conv_merchant_cap": {"value": items["D-F31"]["value"] / 100, "formula": "D-F31 복지부 권고 상한 20%", "unit": "비율"},
+        "conv_merchant_cap": {"value": items["D-F31"]["value"] / 100, "formula": f"D-F31 복지부 권고 상한 {items['D-F31']['value']}%", "unit": "비율"},
         "improper_share": {"value": items["D-F07-IMPROPER"]["value"] / 100, "formula": "D-F07-IMPROPER (금액 기준)", "unit": "비율"},
         "false_claims": {"value": "55명 약 1.7억 원", "formula": "D-F08 정성 인용 — 월말 소진·카드깡 패턴의 현실 근거", "unit": "명·원"},
         "meal_price": {"daegu_2024": items["D-F11"]["value"], "daegu_2026": items["D-F14"]["value"]},
@@ -108,6 +116,7 @@ def month_stats(sim: fraud.Simulation) -> dict:
             "conv_tx_share_amount": sum(p.amount for p, x in zip(pays, conv) if x) / amt,
             "at_limit_share": sum(1 for p in pays if p.amount >= C.LIMIT) / n,
             "improper_share": 0.0,
+            "fraud_amount_share": sum(p.amount for p in pays if p.tx in sim.fraud_txs) / amt,
         }
     return out
 
@@ -128,24 +137,29 @@ ROW_SPECS = [
     # (stat, label, synthetic formula, official key, comparability text, comparable?)
     ("per_tx_amount", "건당 결제 금액", "Σ amount / n_tx (전체 · 정상만)", "per_tx_amount",
      "불가 — 시연은 1건 ≤ 9,000원. 보조 지표 '건당 ÷ 1식 단가'(공식 ÷ 10,000, 합성 ÷ 9,000)로만 참고", False),
-    ("per_tx_meals", "건당 결제 ÷ 1식 단가", "per_tx_amount / 9,000", "per_tx_meals", "보조 지표 — 공식 1건이 몇 끼인지(약 1.7식)", False),
+    ("per_tx_meals", "건당 결제 ÷ 1식 단가", "per_tx_amount / 9,000", "per_tx_meals", "보조 지표 — 공식 1건이 몇 끼인지(약 {o:.1f}식)", False),
     ("tx_per_child_month", "아동당 월 결제 건수", "n_tx / Σ children", "tx_per_card_month", "카드 ≈ 아동 가정 하에 비교 가능", True),
-    ("amount_per_child_month", "아동당 월 집행액", "Σ amount / Σ children", "amount_per_card_month", "같음 · 시연은 월 150,000원이 상한이라 공식(약 167,000원)에 닿을 수 없음", True),
+    ("amount_per_child_month", "아동당 월 집행액", "Σ amount / Σ children", "amount_per_card_month", "같음 · 시연은 아동 1명 월 {monthly:,}원이 상한이라 공식(약 {o:,.0f}원)에 닿을 수 없음", True),
     ("night_amount_share", "심야(22~06시) 결제 비율 — 금액", "심야 결제 금액 / 전체 금액", "night_amount_share", "비교 가능 · 공식도 금액 기준", True),
     ("night_count_share", "심야 결제 비율 — 건수", "심야 결제 건수 / 전체", None, "출처 없음(공식은 금액 기준만)", False),
     ("meal_window_share", "식사 시간대 결제 비율", "MEAL_WINDOWS 안 결제 건수 / 전체", None, "출처 없음 — 내부 가정값", False),
     ("unspent_share", "미사용(미집행) 비율", "1 − Σ amount / Σ(150,000 × children)", "unspent_share", "부분 비교 — 공식은 기간 누적·미사용 카드 포함, 합성은 한 달", True),
-    ("conv_merchant_share", "편의점 비중 — 가맹점 수", "40 / 120 (설계값)", "conv_merchant_share", "비교 가능(가맹점 수 기준) · 권고 상한 20%(D-F31)", True),
+    ("conv_merchant_share", "편의점 비중 — 가맹점 수", "40 / 120 (설계값)", "conv_merchant_share", "비교 가능(가맹점 수 기준) · 권고 상한 {cap:.0%}(D-F31)", True),
     ("conv_tx_share_count", "편의점 비중 — 결제 건수", "편의점 결제 건수 / 전체", None, "출처 없음", False),
     ("conv_tx_share_amount", "편의점 비중 — 결제 금액", "편의점 결제 금액 / 전체", None, "출처 없음", False),
     ("at_limit_share", "한도 금액(9,000원) 결제 비율", "amount ≥ 9,000 건수 / 전체", None, "출처 없음", False),
     ("improper_share", "부적정 업종 결제 비율", "설계로 0 (허용 목록 밖 결제는 컨트랙트가 거부)", "improper_share", "해당 없음 — 비교하지 않음", False),
+    ("fraud_amount_share", "심은 부정 결제의 금액 비중", "fraud_txs 금액 / 전체 금액", None,
+     "출처 없음 — 공식 '허위 결제 55명 약 1.7억 원'(D-F08)은 적발분이라 비중을 비교하지 않음. 합성 한 달에는 평가용으로 부정 가맹점 4곳을 "
+     "일부러 심으므로 '전체'와 '정상만' 열의 차이(특히 심야 비율)는 이 비중에서 온다", False),
 ]
 
 
 def build_rows(synth: dict, official: dict) -> list:
     rows = []
     for stat, label, formula, okey, comp, comparable in ROW_SPECS:
+        comp = comp.format(o=official[okey]["value"] if okey and isinstance(official[okey]["value"], (int, float)) else 0,
+                           monthly=C.MONTHLY, limit=C.LIMIT, cap=official["conv_merchant_cap"]["value"])
         row = {"stat": stat, "label": label, "synthetic_formula": formula, "comparable": comparable, "comparability": comp,
                "synthetic": {}}
         for prof, agg in synth.items():
@@ -165,42 +179,58 @@ def build_rows(synth: dict, official: dict) -> list:
 # ── 그림 ───────────────────────────────────────────────
 
 
-def plot(rows: list, fig_path: Path, seeds: int) -> None:
+def plot(rows: list, fig_path: Path, seeds: int, conv_cap: Optional[float] = None) -> None:
     plt = C.plot_setup()
     P = C.PALETTE
     comparable = [r for r in rows if r["comparable"]]
-    fig, axes = plt.subplots(1, len(comparable), figsize=(2.6 * len(comparable) + 1.5, 3.9))
+    fig, axes = plt.subplots(1, len(comparable), figsize=(2.6 * len(comparable) + 1.5, 4.1))
     profs = [("default", "합성 · 기본", P["s1"]), ("official_2025", "합성 · 보정 프로필", P["s2"])]
     for ax, r in zip(axes, comparable):
         pct = r["official"]["unit"] == "비율"
         scale = 100 if pct else 1
-        xs, hs, cols, errs, labels = [], [], [], [], []
-        for i, (prof, lab, col) in enumerate(profs):
+        xs, hs, cols, errs, normals = [], [], [], [], []
+        for i, (prof, _lab, col) in enumerate(profs):
             s = r["synthetic"][prof]["all"]
             xs.append(i); hs.append(s["mean"] * scale); cols.append(col)
-            errs.append([(s["mean"] - s["min"]) * scale, (s["max"] - s["mean"]) * scale]); labels.append(lab)
-        xs.append(len(profs)); hs.append(r["official"]["value"] * scale); cols.append(P["s3"]); errs.append([0, 0]); labels.append("공식 집계")
+            errs.append([(s["mean"] - s["min"]) * scale, (s["max"] - s["mean"]) * scale])
+            nrm = r["synthetic"][prof].get("normal")
+            normals.append(nrm["mean"] * scale if nrm else None)
+        xs.append(len(profs)); hs.append(r["official"]["value"] * scale); cols.append(P["s3"]); errs.append([0, 0])
         bars = ax.bar(xs, hs, width=0.62, color=cols, linewidth=0)
         ax.errorbar(xs[:-1], hs[:-1], yerr=list(zip(*errs[:-1])), fmt="none", ecolor=P["ink2"], elinewidth=1, capsize=3)
-        tops = [h + e[1] for h, e in zip(hs, errs)]
-        for b, h, top in zip(bars, hs, tops):
+        # 정상 결제만(심은 부정 제외)의 값 — 공식과 비교하는 것은 막대(전체)이고, 마름모는 프로필 손잡이가 바꾼 정상 분포
+        nx = [x for x, v in zip(xs, normals) if v is not None and r["stat"] != "conv_merchant_share"]
+        nv = [v for v in normals if v is not None][: len(nx)]
+        if nx:
+            ax.scatter(nx, nv, marker="D", s=26, facecolor=P["surface"], edgecolor=P["ink"], linewidth=1.1, zorder=5)
+        bar_tops = [h + e[1] for h, e in zip(hs, errs)]
+        tops = [max(t, (n or 0)) for t, n in zip(bar_tops, normals + [None])]
+        for b, h, t, top in zip(bars, hs, bar_tops, tops):
             txt = f"{h:.1f}%" if pct else (f"{h:,.0f}" if h >= 100 else f"{h:.1f}")
-            ax.text(b.get_x() + b.get_width() / 2, top + max(tops) * 0.02, txt, ha="center", va="bottom", fontsize=8.5, color=P["ink2"])
+            pad = max(tops) * (0.07 if top > t else 0.02)  # 마름모가 막대 위에 있으면 글자를 더 띄운다
+            ax.text(b.get_x() + b.get_width() / 2, top + pad, txt, ha="center", va="bottom", fontsize=8.5, color=P["ink2"])
         ax.set_xticks(xs)
         ax.set_xticklabels(["기본", "보정", "공식"], fontsize=9)
         ax.set_title(r["label"], fontsize=9.5, color=P["ink"])
         ax.set_ylabel("%" if pct else r["official"]["unit"].replace("카드", "아동(≈카드)"), fontsize=8.5)
         ax.set_ylim(0, max(tops) * 1.3)
         ax.grid(axis="x", visible=False)
-        if r["stat"] == "conv_merchant_share":
-            ax.axhline(20, color=P["muted"], linestyle=(0, (3, 3)), linewidth=1)
-            ax.text(-0.3, 20.8, "권고 상한 20%", fontsize=7.5, color=P["muted"], ha="left")
+        if r["stat"] == "conv_merchant_share" and conv_cap is not None:
+            ax.axhline(conv_cap * 100, color=P["muted"], linestyle=(0, (3, 3)), linewidth=1)
+            ax.text(-0.3, conv_cap * 100 + 0.8, f"권고 상한 {conv_cap:.0%}", fontsize=7.5, color=P["muted"], ha="left")
+        if r["stat"] == "unspent_share":
+            ax.text(0.5, -0.2, "1건 ≤ 9,000원 단위에서는 건수와\n동시에 맞출 수 없음(feasibility)", transform=ax.transAxes,
+                    ha="center", va="top", fontsize=7.2, color=P["muted"])
+    from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
-    fig.legend(handles=[Patch(color=c, label=l) for _, l, c in profs] + [Patch(color=P["s3"], label="공식 집계(전국 2025.1~8, 출처 D-F06·D-F07·D-F08·CONV-SHARE)")],
-               loc="lower center", ncol=3, fontsize=8.5, bbox_to_anchor=(0.5, -0.02))
+    handles = [Patch(color=c, label=l + "(전체 결제)") for _, l, c in profs]
+    handles.append(Line2D([], [], marker="D", linestyle="none", markersize=5.5, markerfacecolor=P["surface"], markeredgecolor=P["ink"],
+                          label="합성 · 정상 결제만(심은 부정 제외)"))
+    handles.append(Patch(color=P["s3"], label="공식 집계(전국, 출처 D-F06·D-F07·D-F08·CONV-SHARE)"))
+    fig.legend(handles=handles, loc="lower center", ncol=4, fontsize=8.3, bbox_to_anchor=(0.5, -0.01))
     fig.suptitle(f"합성 데이터 vs 공식 집계 — 비교 가능한 항목만 · 합성은 시드 {seeds}개 평균(오차 막대 = 최소~최대) · 합성 데이터 기준",
                  fontsize=10, color=P["ink"])
-    fig.tight_layout(rect=(0, 0.07, 1, 0.94))
+    fig.tight_layout(rect=(0, 0.1, 1, 0.94))
     fig_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(fig_path, dpi=160)
     plt.close(fig)
@@ -236,6 +266,10 @@ def run(seeds: int = 30, n_boot: int = 1000, business: Optional[Path] = None, ou
     }
     for stat, t in targets.items():
         t["achieved"] = {prof: {lab: round(synth[prof][lab][stat]["mean"], 4) for lab in ("all", "normal")} for prof in PROFILE_NAMES}
+        # 목표 대비 차이(전체 열 기준 — 설계 4.2: 공식 집계에는 부정이 섞여 있으므로 '전체'가 비교 대상)
+        t["gap_all"] = {prof: {"abs": round(synth[prof]["all"][stat]["mean"] - t["target"], 4),
+                               "rel": round(synth[prof]["all"][stat]["mean"] / t["target"] - 1, 4)} for prof in PROFILE_NAMES}
+        t["closer_than_default"] = abs(t["gap_all"]["official_2025"]["abs"]) < abs(t["gap_all"]["default"]["abs"])
     max_spend_at_target_tx = official["tx_per_card_month"]["value"] * C.LIMIT
     feasibility = (f"시연 장부 규칙(1건 ≤ {C.LIMIT:,}원 · 아동 1명 월 {C.MONTHLY:,}원)에서는 아동당 월 결제 {official['tx_per_card_month']['value']:.1f}건을 맞추면 "
                    f"월 집행액이 최대 {max_spend_at_target_tx:,.0f}원이라 미사용 비율이 {1 - max_spend_at_target_tx / C.MONTHLY:.1%} 아래로 내려갈 수 없다 — "
@@ -281,7 +315,7 @@ def run(seeds: int = 30, n_boot: int = 1000, business: Optional[Path] = None, ou
     out = out or ROOT / "docs" / "ai" / "calibration.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
-    plot(rows, fig or ROOT / "docs" / "ai" / "fig" / "calibration.png", seeds)
+    plot(rows, fig or ROOT / "docs" / "ai" / "fig" / "calibration.png", seeds, official["conv_merchant_cap"]["value"])
     return result
 
 
