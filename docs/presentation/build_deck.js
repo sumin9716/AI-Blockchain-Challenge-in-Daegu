@@ -9,7 +9,7 @@
  *   SHOW_HIDDEN=1 ...                                       # 숨김 보조 슬라이드도 보이게 (QA 렌더용)
  *
  * 두 판은 같은 이야기를 같은 순서로 한다. 10분판은 15분판 슬라이드를 합치거나 말을 줄인 축약판이다.
- * 숨김 보조 슬라이드 B1~B19 는 두 판이 같고 본편 뒤에 둔다(덱 번호: 15분판 15+n, 10분판 10+n).
+ * 숨김 보조 슬라이드 B1~B22 는 두 판이 같고 본편 뒤에 둔다(덱 번호: 15분판 16+n, 10분판 10+n).
  *
  * 출력: docs/presentation/대구증명지갑_발표_15분.pptx · 대구증명지갑_발표_10분.pptx
  *       docs/presentation/발표대본_15분.md · 발표대본_10분.md · 발표대본.md(두 대본 색인)
@@ -18,6 +18,7 @@
  * 숫자는 손으로 박지 않고 파일에서 읽는다:
  *   docs/proposal/제안요약서_본문.txt · docs/fraud_eval.json · docs/exp_children.json · docs/deck/testnet_evidence.js
  *   app/world.py(증명 항목 수) · app/fraud.py(가상 가게·가구 수) · app/config.py(금액) · app/web/app.js(시연 사연)
+ *   docs/business/사업화_수치.json(사업화 — 출처 수치·계산 시나리오·가정; 출처 URL·원문은 docs/business/출처.md)
  * 예외: 영상 회차의 블록·가스(영상 프레임에서 읽은 값)와 자동 테스트 수(pytest --collect-only)는 아래 상수로 둔다.
  */
 'use strict';
@@ -193,6 +194,65 @@ const GAS_PER_SHOP = SEOGU_REG_GAS / SEOGU_SHOPS;
 const DAEGU_REG_GAS = GAS_PER_SHOP * parseInt(DAEGU_SHOPS.replace(/,/g, ''), 10);
 must(SEOGU_SHOPS === parseInt(grab(/서구 가맹점 (\d+)곳/, PROP, '제안요약서 서구 가맹점')[1], 10), '서구 가맹점 수가 제안요약서와 같다');
 
+// ---------------------------------------------------------------- 사업화 수치 (docs/business/사업화_수치.json)
+// kind: source(출처 있는 공개 수치) · computed(출처 수치에서 계산한 시나리오 — 식·입력 id) · assumption(가정).
+// 슬라이드는 display(반올림 문자열)와 items 를 읽고, 아래에서 둘이 서로 맞는지, 저장소 실측과 같은지 검사한다.
+const BIZ = JSON.parse(read('docs/business/사업화_수치.json'));
+const BD = BIZ.display;
+function biz(id) { const it = BIZ.items[id]; if (!it) throw new Error(`사업화_수치.json 에 ${id} 가 없습니다`); return it; }
+function bizv(id) { const v = biz(id).value; if (typeof v !== 'number') throw new Error(`사업화_수치.json ${id} 는 숫자가 아닙니다: ${v}`); return v; }
+function bizs(id) { return String(biz(id).value); }
+const near = (a, b, tol) => Math.abs(a - b) <= tol;
+const D1 = (v) => v.toFixed(1);
+const eok = (v, d) => `${Number((v / 1e8).toFixed(d == null ? 1 : d)).toLocaleString('en-US')}억`; // 3,678,900,000 → 36.8억
+const jo = (v) => `${Number((v / 1e12).toFixed(1))}조`;
+const manw = (v) => `${fmt(Math.round(v / 1e4))}만`; // 2,167,627 → 217만
+const GWEI = bizv('K-F05'); // 255.928 (base + priority)
+const POL_KRW = bizv('K-F01'); // 146
+const PRICE_DATE = biz('K-F01').published; // 2026-10-06
+const chainKrw = (gas) => gas * GWEI * 1e-9 * POL_KRW;
+const FEE_BASE = bizv('ASSUME-FEE-RATE-BASE'); // 0.001
+const FEE_PCT = `${FEE_BASE * 100}%`; // 0.1%
+const FEE_HI_PCT = `${grab(/~([\d.]+)/, bizs('C-F13'), '운영대행 수수료 상한')[1]}%`; // 1.1%
+const CARD86 = bizv('C-F14-CARD'); // 86
+const M_C14 = grab(/지류 ([\d,]+) \/ 모바일 ([\d,]+) \/ 카드형 ([\d,]+)/, bizs('C-F14'), '지역사랑상품권 10만 원당 운영수수료');
+const MERCHANT_FEE_LO = grab(/가맹점 ([\d,]+)~([\d,]+)/, bizs('C-F15'), '가맹점 카드수수료 범위');
+const DRP_BASE_CHEON = `${Math.round(bizv('C-F24-2026') / 1e11)}천억`; // 3천억
+const GJ = { budget: eok(bizv('D-F28-BUDGET'), 0), kids: fmt(bizv('D-F28-KIDS')), shops: fmt(bizv('D-F28-SHOPS')) }; // 광주 참조 — 대구 수치 아님
+const SOM2 = eok(bizv('GJ-FEE-0_1') + bizv('DRP-FEE-0_1')); // 3.2억
+const DONGBAEK_BID = grab(/낙찰 ([\d.]+억)/, biz('C-F18').label, '동백전 낙찰가')[1];
+// 저장소 실측·설정과 같은가
+must(bizv('REPO-GAS-PAY') === PAY_GAS && bizv('REPO-GAS-GRANT') === GRANT_GAS && bizv('REPO-GAS-REVOKE') === REVOKE_GAS && bizv('REPO-GAS-REBIND') === REBIND_GAS, '사업화_수치.json 의 가스 실측이 testnet_evidence 와 같다');
+must(bizv('REPO-GAS-SEOGU-REG') === SEOGU_REG_GAS && bizv('REPO-SEOGU-SHOPS') === SEOGU_SHOPS, '사업화_수치.json 의 서구 등록 가스·가맹점 수가 testnet_evidence 와 같다');
+must(bizv('REPO-DEMO-MONTHLY') === MONTHLY && bizv('REPO-DEMO-PER-PAY') === PER_PAY && bizv('D-F18') === parseInt(DAEGU_SHOPS.replace(/,/g, ''), 10), '사업화_수치.json 의 시연 설정·가맹점 수가 앱·제안요약서와 같다');
+// 계산값이 식대로인가 (가스 × 단가 × 시세, 운영료율, 합계)
+[['REPO-GAS-PAY', 'CHAIN-PAY-KRW'], ['REPO-GAS-GRANT', 'CHAIN-GRANT-KRW'], ['REPO-GAS-REVOKE', 'CHAIN-REVOKE-KRW'], ['REPO-GAS-REBIND', 'CHAIN-REBIND-KRW'],
+  ['REPO-GAS-SEOGU-REG', 'CHAIN-SEOGU-REG-KRW'], ['REPO-GAS-DEPLOY', 'CHAIN-DEPLOY-KRW'], ['REPO-GAS-ISSUER', 'CHAIN-ISSUER-KRW']]
+  .forEach(([g, k]) => must(near(chainKrw(bizv(g)), bizv(k), 0.02), `${k} = ${g} × ${GWEI} gwei × ${POL_KRW}원`));
+must(near(bizv('CHAIN-SETUP-ONE-PROGRAM'), bizv('CHAIN-DEPLOY-KRW') + bizv('CHAIN-ISSUER-KRW') + bizv('CHAIN-SEOGU-REG-KRW'), 0.05), '사업 1개 신규 설정 = 배포 + 발급기관 + 가맹점 등록');
+must(near(bizv('CHAIN-PER-SHOP-KRW'), bizv('CHAIN-SEOGU-REG-KRW') / SEOGU_SHOPS, 0.01), '가맹점 1곳 = 259곳 등록 ÷ 259');
+must(near(bizv('SEOGU-MEALS-HI'), bizv('D-F23') / bizv('D-F14'), 1) && near(bizv('SEOGU-KIDS'), bizv('D-F23') / (MONTHLY * 12), 1), '서구 결제 건수·아동 수 시나리오');
+must(near(bizv('SEOGU-CHAIN-TOTAL'), bizv('SEOGU-MEALS-HI') * bizv('CHAIN-PAY-KRW') + bizv('SEOGU-GRANTS') * bizv('CHAIN-GRANT-KRW') + bizv('CHAIN-SEOGU-REG-KRW'), 5), '서구 연 체인 비용 = 결제 + 지급 + 등록');
+must(near(bizv('CHAIN-PER-100K-KRW'), bizv('SEOGU-CHAIN-TOTAL') / bizv('D-F23') * 1e5, 0.1) && near(bizv('SEOGU-CHAIN-PCT'), bizv('SEOGU-CHAIN-TOTAL') / bizv('D-F23') * 100, 0.001), '10만 원당 체인 비용 = 서구 연 체인비 ÷ 예산');
+must(near(bizv('SEOGU-FEE-0_1'), bizv('D-F23') * FEE_BASE, 1) && near(bizv('DRP-FEE-0_1'), bizv('C-F24-2026') * FEE_BASE, 1) && near(bizv('TAM-MEAL-0_1'), bizv('D-F06-CHARGE') * FEE_BASE, 1)
+  && near(bizv('TAM-LOCAL-0_1'), bizv('C-F12') * FEE_BASE, 1) && near(bizv('GJ-FEE-0_1'), bizv('D-F28-BUDGET') * FEE_BASE, 1) && near(bizv('TAM-MEAL-1_1'), bizv('D-F06-CHARGE') * 0.011, 1), '운영료 0.1%·1.1% 계산');
+must(near(bizv('PAY-CARD-FEE-AVG'), bizv('NAT-AVG-PAY') * bizv('C-F01') / 100, 0.1), '가맹점 체크카드 수수료 = 평균 결제액 × 0.15%');
+must(near(bizv('CHAIN-GWANGJU-REG-KRW'), bizv('CHAIN-PER-SHOP-KRW') * bizv('D-F28-SHOPS') + bizv('CHAIN-DEPLOY-KRW'), 20) && bizv('CHAIN-GWANGJU-REG-KRW') < 1e5, '광역시 1곳 추가 체인 고정비 10만 원 미만');
+must(['D-F23', 'D-F14', 'D-F06-CHARGE', 'C-F24-2026', 'C-F12', 'C-F14-CARD', 'C-F18', 'C-F13', 'K-F05', 'K-F01', 'D-F28-BUDGET'].every((id) => biz(id).kind === 'source' && biz(id).source_url), '슬라이드에 올리는 출처 수치는 모두 URL 이 있는 source');
+// 화면 문자열(display)이 items 와 맞는가
+must(BD.pay_krw === `${D1(bizv('CHAIN-PAY-KRW'))}원` && BD.grant_krw === `${D1(bizv('CHAIN-GRANT-KRW'))}원` && BD.revoke_krw === `${D1(bizv('CHAIN-REVOKE-KRW'))}원`, 'display 건당 체인 비용');
+must(BD.pay_krw_spoken === `약 ${Math.round(bizv('CHAIN-PAY-KRW'))}원` && BD.per_100k === `약 ${Math.round(bizv('CHAIN-PER-100K-KRW'))}원`, 'display 말로 하는 건당·10만 원당');
+must(BD.seogu_year_chain === `약 ${manw(bizv('SEOGU-CHAIN-TOTAL'))} 원` && BD.seogu_chain_pct === `${bizv('SEOGU-CHAIN-PCT').toFixed(2)}%` && BD.seogu_budget === `${eok(bizv('D-F23'))} 원`, 'display 서구 1년');
+must(BD.seogu_fee_0_1 === `연 ${manw(bizv('SEOGU-FEE-0_1'))} 원` && BD.seogu_fee_1_1 === `연 ${manw(bizv('SEOGU-FEE-1_1'))} 원`, 'display 서구 운영료');
+must(BD.setup_one_program === `${Math.round(bizv('CHAIN-SETUP-ONE-PROGRAM'))}원` && BD.per_shop === `${bizv('CHAIN-PER-SHOP-KRW').toFixed(2)}원` && BD.city_add === '10만 원 미만', 'display 복제 고정비');
+must(BD.drp_fee_0_1 === `연 ${eok(bizv('DRP-FEE-0_1'), 0)} 원` && BD.drp_base === `${eok(bizv('C-F24-2026'), 0)} 원`, 'display 대구로페이');
+must(BD.tam_meal === `${eok(bizv('TAM-MEAL-0_1'))}~${eok(bizv('TAM-MEAL-1_1'))} 원` && BD.tam_local_0_1 === `${eok(bizv('TAM-LOCAL-0_1'), 0)} 원`, 'display 시장');
+must(BD.pay_range === `${D1(bizv('CHAIN-PAY-LOW'))}~${D1(bizv('CHAIN-PAY-SEP'))}원` && BD.seogu_chain_range === `${manw(bizv('SEOGU-CHAIN-GAS-LOW'))}~${manw(bizv('SEOGU-CHAIN-GAS-SEP'))} 원`, 'display 가스 변동 범위');
+must(BD.price_basis.includes(PRICE_DATE) && BD.price_basis.includes(`${D1(GWEI)} gwei`) && BD.price_basis.includes(`POL ${POL_KRW}원`), 'display 단가 기준');
+const PER_100K = `${Math.round(bizv('CHAIN-PER-100K-KRW'))}원`; // 59원
+const BIZ_NOT_COUNTED = '서버·인건비·정산 송금 미산정';
+const BIZ_CAVEAT = `${BIZ_NOT_COUNTED} · 은행·대구시와 합의 전 · 선불·가상자산·개인정보 규제는 법률 검토 전 · 1회 ${fmt(PER_PAY)}원·월 ${fmt(MONTHLY)}원은 시연 설정(2026 대구 단가 ${fmt(bizv('D-F14'))}원)`;
+
 // 저장소 파일에 없는 값 — 출처를 적어 둔다
 const TESTS = 126; // pytest --collect-only (2026-10-05 재확인)
 const CONTRACT_TESTS = 28; // tests/test_contracts.py
@@ -269,15 +329,16 @@ const SAY = {
   scene1: "첫 장면은 신청 창구입니다. 김보호 님은 어떤 지원이 있는지부터 스스로 찾아야 하고, 몰라서 놓치는 지원도 생깁니다. 찾고 나면 신청할 때마다 소득과 가족관계 서류를 새로 뗍니다. 기관이 정말 알고 싶은 건 '이 가정은 지원 대상이 맞다'는 한 줄입니다. 그런데 그 한 줄을 위해 소득이 얼마인지, 가족이 어떻게 이루어졌는지까지 통째로 넘깁니다.",
   scene2: "두 번째 장면은 계산대입니다. 아이가 급식카드로 밥값을 냅니다. 지금 방식에서는 자격 증명과 지원금이 카드 한 장에 붙어 있습니다. 그래서 카드를 내미는 순간, 가게와 주변 사람들에게 이 아이가 지원 대상이라는 사실이 드러납니다. 밥값을 내는 일과 '나는 지원 대상'이라고 밝히는 일이 한 동작으로 묶여 있습니다.",
   scene3: '세 번째는 형편이 바뀐 날입니다. 예를 들어 아빠가 다시 일을 시작해 더는 지원 대상이 아니게 됐다고 해 보겠습니다. 구청은 자격을 끝냅니다. 그런데 자격을 정하는 곳은 구청, 돈을 내주는 곳은 은행, 사업을 관리하는 곳은 대구시로 서로 다릅니다. 기관마다 장부가 따로라면, 구청의 결정은 통보와 카드 정지 절차를 거쳐야 계산대에 닿습니다. 언제 반영됐는지, 기록이 나중에 바뀌지 않았는지도 다른 기관이 직접 확인하기 어렵습니다.',
-  scene4: `마지막은 계산대 뒤편, 담당자의 고민입니다. 어떤 가게는 밥을 팔지 않고 결제만 일으켜 현금으로 바꿔 줍니다. 카드깡입니다. 한도를 넘는 금액을 여러 번 쪼개 결제하기도 합니다. 그 돈은 원래 아이들 밥값입니다. 이런 일은 결제가 끝난 뒤 기록에서만 드러나는데, ${SHOP_YEAR}년 공공데이터 기준 대구 급식카드 가맹점은 ${DAEGU_SHOPS}곳이라 담당자가 일일이 살펴볼 수 없습니다.`,
+  scene4: `마지막은 계산대 뒤편, 담당자의 고민입니다. 어떤 가게는 밥을 팔지 않고 결제만 일으켜 현금으로 바꿔 줍니다. 카드깡입니다. 한도를 넘는 금액을 여러 번 쪼개 결제하기도 합니다. 그 돈은 원래 아이들 밥값입니다. 이런 일은 결제가 끝난 뒤 기록에서만 드러나는데, ${SHOP_YEAR}년 공공데이터 기준 대구 급식카드 가맹점은 ${DAEGU_SHOPS}곳이라 담당자가 다 살펴볼 수 없습니다.`,
   after15: `같은 하루를 증명지갑으로 다시 보겠습니다. 창구에서는 AI가 사정을 읽고 받을 수 있는 지원과 보여 줄 최소한의 사실을 알려 줍니다. 구청은 서류 대신 전자 증명을 지갑에 넣어 줍니다. 보호자 이름, 아이 이름, 소득 구간, 한부모 여부까지 ${kor(N_CLAIMS)} 가지가 들어 있지만, 은행에는 ${kor(N_SHOWN)} 가지만 보여 줍니다. 계산대에서는 지정 가게에서만 쓰이는 디지털 지원금으로 내고, 단말에는 금액과 승인번호만 뜹니다. 형편이 바뀐 날, 구청이 은행·대구시와 함께 보는 장부에 '끝났다'고 표시하면 다음 결제부터 멈춥니다. 계산대 뒤편은 AI가 가게 결제를 살펴, 수상한 곳을 이유와 함께 담당자에게 알립니다.`,
-  why15: "그럼 왜 블록체인일까요. 솔직히 말씀드리면 방금 본 기능 대부분은 은행 서버 하나로도 만들 수 있습니다. 필요한 것만 보여 주기, 단말에 금액만 띄우기, 같은 가정에 한 달 두 번 주지 않기, 수상한 가게 찾기는 블록체인 덕이 아닙니다. 블록체인이 하는 일은 두 가지입니다. 첫째, 여러 기관이 같은 장부를 봅니다. 장부가 따로면 통보로 맞춰야 하지만, 함께 보는 장부에는 규칙을 프로그램으로 올려 둘 수 있어서, 결제 때마다 그 규칙이 구청의 '끝났다' 표시를 직접 확인합니다. 둘째, 한 번 남긴 지급, 결제, 자격 종료 기록은 은행도 몰래 고치거나 지울 수 없고, 감사기관이 원본을 직접 봅니다. 대신 기록마다 수수료가 들고, 규칙을 고치기 어렵습니다. 기관이 하나뿐이거나 모두가 믿는 운영자가 있다면 은행 서버로 충분합니다. 은행 혼자 되돌릴 수 있는 지금의 구멍은 뒤에서 말씀드립니다.",
-  ai1: `다시 계산대 뒤편입니다. 장부의 규칙은 지원금을 남에게 넘기는 것은 막지만, 가게와 짜고 결제만 일으키는 카드깡은 못 막습니다. AI는 가정이 아니라 가게를 판정하고, 정지는 사람이 누릅니다. 시험은 가짜 데이터로 했습니다. 실제 결제 데이터가 아직 없고, 실존 가게에 의심 딱지를 붙일 수 없고, 채점하려면 정답이 필요하기 때문입니다. 불을 어디 놓았는지 아는 소방 훈련용 건물과 같습니다. 가상 가게 ${N_SIM_SHOPS}곳의 한 달 결제를 만들고, 그중 ${kor(FRAUD_PER_MONTH)} 곳에 카드깡, 한도 쪼개기, 남은 돈을 월말에 한 가게에서 털어 쓰는 몰아 쓰기를 심었습니다. 정상인데 수상해 보이는 학교 앞 분식집과 24시 편의점도 넣었습니다.`,
-  ai2: `이런 한 달을 ${SEEDS}번 새로 만들었습니다. 심은 부정 ${FR_ALL}건을 모두 정지 권고했고, 정상 가게를 ${fmt(NON_FRAUD_EVALS)}번 판정하는 동안 잘못된 정지 권고는 없었습니다. 하지만 문제를 낸 저희가 답을 맞힌 셈이라 실제 성능은 아닙니다. 그래서 숨겨 봤습니다. 부정 가게에 정상 손님을 섞고 부정을 절반으로 줄이면 ${FR_ALL}건 중 정지 권고가 ${num(ST50.fraud_recommended)}건, 10분의 1이면 ${ST10_REC}건으로 떨어집니다. 10분의 1에서 카드깡과 쪼개기는 정지 권고가 한 건도 없었고, 남은 ${ST10_REC}건은 남은 돈을 다 쓰게 심은 월말 몰아 쓰기입니다. 그래서 자동 차단이 아니라 담당자가 볼 목록으로만 씁니다.`,
-  limits15: '부족한 점도 말씀드립니다. 첫째, 장부에 이름과 소득은 없지만, 이름 대신 쓰는 지갑 번호의 지원 금액과 결제한 가게, 시각은 남습니다. 가게 주인이 자기 손님의 기록을 따라갈 수 있습니다. 둘째, 지금은 은행이 혼자 남은 지원금을 다른 증명에 옮겨 붙이면, 구청이 끝낸 가정도 다시 결제할 수 있습니다. 시험용 블록체인에서는 세 기관의 서명 열쇠를 하나로 썼습니다. 셋째, AI 수치는 가짜 데이터 기준입니다. 넷째, 자격 판정과 금액은 시연용이고, 아이 혼자 결제하는 방식은 설계 전입니다. 가게 정산과 종료 뒤 잔액 회수는 시험용 블록체인에서 돌리지 않았습니다.',
-  effects: `정리하면 이렇게 달라집니다. 김보호 님은 서류 뭉치 대신 ${kor(N_CLAIMS)} 가지 중 ${kor(N_SHOWN)} 가지만 보여 주고 신청합니다. 계산대에서는 급식카드 대신 금액만 뜨는 결제로 밥값을 냅니다. 다만 가게는 지원금 결제인 줄 압니다. 구청의 결정은 다음 결제부터 적용되고, 그 기록은 누구도 몰래 고칠 수 없습니다. 담당자는 모든 가게 대신 이유가 붙은 몇 곳부터 봅니다. 가짜 데이터 기준으로, 목록에 오르는 정상 가게는 한 달 두 곳이 안 됩니다.`,
-  next: '다음 단계는 셋입니다. 은행 혼자 되돌리는 구멍을 구청 승인과 기관별 열쇠로 막아 장부를 새로 올리고, 실제 결제 데이터로 AI를 다시 검증하고, 같은 가정의 결제가 이어지는 단서를 줄이며 법률 검토를 받겠습니다. 대구시 블록체인인 대구체인으로 옮길 준비는 해 두었지만, 되는지는 접속 정보를 받아야 확인됩니다. 증명 종류와 가게 목록만 바꾸면 다른 사업과 지자체에도 쓸 수 있고, 지역화폐와 한 지갑으로 쓰면 가게에서도 지원금 결제인지 알아보기 어려워집니다.',
-  closing15: '김보호 님의 사연은 아이가 점심을 거른다는 이야기로 시작했습니다. 저희가 만들고 싶은 건, 아이가 끼니를 거르지 않으면서 그 사실이 계산대에서 드러나지 않는 하루입니다. 덜 보여주고, 더 받는다. 감사합니다.',
+  why15: "왜 블록체인일까요. 방금 본 기능 대부분은 은행 서버 하나로도 만들 수 있습니다. 필요한 것만 보여 주기, 단말에 금액만 띄우기, 같은 가정에 한 달 두 번 주지 않기, 수상한 가게 찾기는 블록체인 덕이 아닙니다. 블록체인이 하는 일은 두 가지입니다. 첫째, 여러 기관이 같은 장부를 봅니다. 함께 보는 장부에는 규칙을 프로그램으로 올려 둘 수 있어서, 결제 때마다 그 규칙이 구청의 '끝났다' 표시를 직접 확인합니다. 둘째, 남긴 지급, 결제, 자격 종료 기록은 은행도 몰래 고치거나 지울 수 없고, 감사기관이 원본을 직접 봅니다. 대신 기록마다 수수료가 들고, 규칙을 고치기 어렵습니다. 기관이 하나뿐이거나 모두가 믿는 운영자가 있다면 은행 서버로 충분합니다. 은행 혼자 되돌릴 수 있는 지금의 구멍은 뒤에서 말씀드립니다.",
+  ai1: `다시 계산대 뒤편입니다. 장부의 규칙은 지원금을 남에게 넘기는 것은 막지만, 가게와 짜고 결제만 일으키는 카드깡은 못 막습니다. AI는 가정이 아니라 가게를 판정하고, 정지는 사람이 누릅니다. 시험은 가짜 데이터로 했습니다. 실제 결제 데이터가 아직 없고, 실존 가게에 의심 딱지를 붙일 수 없기 때문입니다. 불을 어디 놓았는지 아는 소방 훈련용 건물과 같습니다. 가상 가게 ${N_SIM_SHOPS}곳의 한 달 결제를 만들고, 그중 ${kor(FRAUD_PER_MONTH)} 곳에 카드깡, 한도 쪼개기, 월말 몰아 쓰기를 심었습니다. 정상인데 수상해 보이는 학교 앞 분식집과 24시 편의점도 넣었습니다.`,
+  ai2: `이런 한 달을 ${SEEDS}번 새로 만들었습니다. 심은 부정 ${FR_ALL}건을 모두 정지 권고했고, 정상 가게를 ${fmt(NON_FRAUD_EVALS)}번 판정하는 동안 잘못된 정지 권고는 없었습니다. 하지만 문제를 낸 저희가 답을 맞힌 셈이라 실제 성능은 아닙니다. 부정 가게에 정상 손님을 섞고 부정을 절반으로 줄이면 ${FR_ALL}건 중 정지 권고가 ${num(ST50.fraud_recommended)}건, 10분의 1이면 ${ST10_REC}건으로 떨어집니다. 10분의 1에서 카드깡과 쪼개기는 한 건도 없었고, 남은 ${ST10_REC}건은 남은 돈을 다 쓰게 심은 월말 몰아 쓰기입니다. 그래서 자동 차단이 아니라 담당자가 볼 목록으로만 씁니다.`,
+  limits15: '부족한 점입니다. 첫째, 장부에 이름과 소득은 없지만, 이름 대신 쓰는 지갑 번호의 지원 금액과 결제한 가게, 시각은 남습니다. 가게 주인이 손님 기록을 따라갈 수 있습니다. 둘째, 은행이 혼자 남은 지원금을 다른 증명에 옮겨 붙이면, 구청이 끝낸 가정도 다시 결제할 수 있습니다. 시험용 블록체인에서는 세 기관의 서명 열쇠를 하나로 썼습니다. 셋째, AI 수치는 가짜 데이터 기준입니다. 넷째, 자격 판정과 금액은 시연용이고, 아이 혼자 결제는 설계 전이며, 가게 정산과 잔액 회수는 시험용 블록체인에서 돌리지 않았습니다.',
+  effects: `정리하면 이렇게 달라집니다. 김보호 님은 서류 뭉치 대신 ${kor(N_CLAIMS)} 가지 중 ${kor(N_SHOWN)} 가지만 보여 주고 신청합니다. 계산대에서는 급식카드 대신 금액만 뜨는 결제로 밥값을 냅니다. 다만 가게는 지원금 결제인 줄 압니다. 구청의 결정은 다음 결제부터 적용되고, 그 기록은 누구도 몰래 고칠 수 없습니다. 담당자는 모든 가게 대신 이유가 붙은 몇 곳부터 봅니다. 가짜 데이터 기준, 목록에 오르는 정상 가게는 한 달 두 곳이 안 됩니다.`,
+  next: '다음 단계는 셋입니다. 은행 혼자 되돌리는 구멍을 구청 승인과 기관별 열쇠로 막아 장부를 새로 올리고, 실제 결제 데이터로 AI를 다시 검증하고, 결제가 이어지는 단서를 줄이며 법률 검토를 받겠습니다. 대구체인으로 옮길 준비는 했지만 접속 정보를 받아야 확인됩니다. 증명 종류와 가게 목록만 바꾸면 다른 사업과 지자체에도 쓸 수 있고, 지역화폐와 한 지갑으로 쓰는 것도 계획입니다.',
+  biz15: `지원금은 지금처럼 지방비이고, 지자체가 구축비와 연 운영료를, 은행이 블록체인 수수료를 냅니다. 시민과 가게는 0원입니다. 결제 한 건 ${BD.pay_krw_spoken}, 지원금 10만 원당 ${PER_100K}이라, 서구 1년 급식예산 ${BD.seogu_budget}을 집행하면 ${BD.seogu_year_chain}입니다. 서구 급식 하나로는 운영료가 ${BD.seogu_fee_0_1}이라 사업이 아닙니다. 사업 하나를 더 얹는 비용은 ${BD.setup_one_program}이니, 대구로페이 ${DRP_BASE_CHEON} 원을 한 지갑에 올리면 ${FEE_PCT}로 ${BD.drp_fee_0_1}이 됩니다. 서버·인건비와 규제 검토, 은행·대구시와의 합의는 아직입니다.`,
+  closing15: '저희가 만들고 싶은 건, 아이가 끼니를 거르지 않으면서 그 사실이 계산대에서 드러나지 않는 하루입니다. 급식 하나가 아니라 대구의 지원금을 한 지갑에 담을 때, 이 하루는 사업이 됩니다. 덜 보여주고, 더 받는다. 감사합니다.',
   // 10분판
   cover10: '안녕하세요, 대구 증명지갑 팀 김수민입니다. 시연을 위해 만든 가상의 보호자 김보호 님은, 애 아빠가 다쳐 수입이 끊겼고 아이들이 점심을 거를 때가 많다고 적었습니다. 이 가정의 하루를 따라가겠습니다.',
   scenes12: "첫 장면은 신청 창구입니다. 기관이 알고 싶은 건 '지원 대상이 맞다'는 한 줄인데, 그걸 위해 소득과 가족관계 서류를 통째로 넘깁니다. 어떤 지원이 있는지도 스스로 찾아야 합니다. 두 번째는 계산대입니다. 자격과 지원금이 카드 한 장에 붙어 있어, 아이가 카드를 내미는 순간 가게와 주변에 지원 대상임이 드러납니다.",
@@ -286,12 +347,12 @@ const SAY = {
   why10: "왜 블록체인일까요. 방금 본 기능 대부분은 은행 서버 하나로도 됩니다. 필요한 것만 보여 주기, 금액만 띄우기, 두 번 지급 막기, 수상한 가게 찾기는 블록체인 덕이 아닙니다. 블록체인이 하는 일은 둘입니다. 첫째, 여러 기관이 같은 장부를 보고, 장부에 올려 둔 규칙 프로그램이 결제 때마다 구청의 '끝났다' 표시를 직접 확인합니다. 둘째, 남긴 기록은 은행도 몰래 못 고치고 감사기관이 원본을 봅니다. 대신 수수료가 들고 규칙을 고치기 어렵습니다. 기관이 하나이거나 모두가 믿는 운영자가 있으면 은행 서버로 충분합니다. 은행 혼자 되돌릴 수 있는 구멍은 뒤에서 말씀드립니다.",
   ai10: `카드깡은 장부의 규칙으로 못 막아 AI가 맡습니다. 가정이 아니라 가게를 판정하고, 정지는 사람이 누릅니다. 실제 결제 데이터가 아직 없고 실존 가게를 의심할 수 없어, 가상 가게 ${N_SIM_SHOPS}곳의 한 달을 만들고 그중 ${kor(FRAUD_PER_MONTH)} 곳에 카드깡, 쪼개기, 월말 몰아 쓰기를 심었습니다. ${SEEDS}번 반복해 심은 부정 ${FR_ALL}건을 모두 정지 권고했고 정상 가게를 잘못 짚은 권고는 없었지만, 저희가 낸 문제라 실제 성능은 아닙니다. 정상 손님 속에 숨기고 부정을 10분의 1로 줄이면 ${FR_ALL}건 중 ${ST10_REC}건만 정지 권고되고, 그것도 모두 월말 몰아 쓰기입니다. 그래서 담당자가 볼 목록으로만 씁니다.`,
   limits10: '부족한 점입니다. 장부에 이름과 소득은 없지만, 이름 대신 쓰는 지갑 번호의 지원 금액, 결제한 가게, 시각은 남습니다. 지금은 은행이 혼자 남은 지원금을 다른 증명에 옮겨 붙이면, 구청이 끝낸 가정도 다시 결제됩니다. 시험용 블록체인은 세 기관 열쇠를 하나로 썼습니다. AI 수치는 가짜 데이터 기준이고, 금액과 자격 판정은 시연용입니다. 아이 혼자 결제하는 방식은 설계 전이고, 가게 정산과 잔액 회수는 시험용 블록체인에서 돌리지 않았습니다.',
-  effectsNext10: '정리하면, 보호자는 네 가지만 보여 주고, 계산대 단말에는 금액만 뜨고, 구청의 결정은 다음 결제부터 닿으며, 담당자는 이유가 붙은 몇 곳부터 봅니다. 다음은 구청 승인과 기관별 열쇠로 구멍을 막고, 실제 결제 데이터로 AI를 다시 검증하고, 같은 가정의 결제가 이어지는 단서를 줄이는 것입니다. 지역화폐와 한 지갑으로 써서 지원금 결제인지 알아보기 어렵게 하는 것도 계획입니다.',
-  closing10: '아이가 끼니를 거르지 않으면서, 그 사실이 계산대에서 드러나지 않는 하루. 저희가 만들고 싶은 하루입니다. 덜 보여주고, 더 받는다. 감사합니다.',
+  effectsNext10: `보호자는 ${kor(N_SHOWN)} 가지만 보여 주고, 계산대 단말에는 금액만 뜨고, 구청의 결정은 다음 결제부터 닿으며, 담당자는 이유가 붙은 몇 곳부터 봅니다. 돈은 지자체가 구축비와 운영료를 내고 은행이 수수료를 냅니다. 결제 한 건 ${BD.pay_krw_spoken}, 서구 1년 ${BD.seogu_year_chain}입니다. 급식만으론 ${BD.seogu_fee_0_1}이라 사업이 아니고, 대구로페이를 한 지갑에 올려야 ${BD.drp_fee_0_1}이 됩니다. 인건비와 규제는 아직입니다. 다음은 구청 승인과 기관별 열쇠로 구멍을 막고, 실제 결제 데이터로 AI를 다시 검증하고, 결제가 이어지는 단서를 줄이는 것입니다.`,
+  closing10: '아이가 끼니를 거르지 않으면서, 그 사실이 계산대에서 드러나지 않는 하루. 급식 하나가 아니라 대구의 지원금을 한 지갑에 담을 때 사업이 됩니다. 덜 보여주고, 더 받는다. 감사합니다.',
 };
 // 시연 슬라이드 재생 전후 말
 const VIDEO_TALK = {
-  15: { pre: '공개 시험용 블록체인에서 실제로 돌린 녹화입니다.', post: `이 기록은 누구나 조회할 수 있습니다. 장부는 ${DEPLOY_MD}에 올렸고, 서구 가맹점 ${SEOGU_SHOPS}곳이 실제 허용 목록에 있습니다.` },
+  15: { pre: '공개 시험용 블록체인에서 실제로 돌린 녹화입니다.', post: `기록은 누구나 조회할 수 있고, 서구 가맹점 ${SEOGU_SHOPS}곳이 허용 목록에 있습니다.` },
   10: { pre: '공개 시험용 블록체인에서 돌린 녹화입니다.', post: '기록은 누구나 조회할 수 있습니다.' },
 };
 
@@ -301,36 +362,37 @@ const EDITION = {
   15: {
     total: 900,
     slides: [
-      { key: 'cover15', title: '표지', sec: 22 },
-      { key: 'family', title: '오늘 따라갈 한 가정', sec: 29 },
-      { key: 'scene1', title: '장면 1 · 신청 창구 — 서류 뭉치', sec: 40 },
-      { key: 'scene2', title: '장면 2 · 계산대 — 카드를 내미는 순간', sec: 36 },
-      { key: 'scene3', title: '장면 3 · 형편이 바뀐 날 — 장부가 셋', sec: 50 },
-      { key: 'scene4', title: '장면 4 · 계산대 뒤편 — 새는 밥값', sec: 40 },
-      { key: 'after15', title: '같은 하루, 증명지갑으로', sec: 68 },
-      { key: 'why15', title: '왜 블록체인인가 — 장부가 따로일 때, 은행 서버 하나, 함께 보는 장부', sec: 85 },
-      { key: 'video', title: '시연 영상 — 같은 하루, 실제 화면', sec: 225 },
-      { key: 'ai1', title: 'AI 부정탐지 ① — 가게를 보고, 가짜 한 달로 시험', sec: 66 },
-      { key: 'ai2', title: 'AI 부정탐지 ② — 숨기면 어디까지 잡히나', sec: 60 },
-      { key: 'limits15', title: '아직 부족한 점', sec: 61 },
-      { key: 'effects', title: '하루가 이렇게 달라집니다', sec: 44 },
-      { key: 'next', title: '다음 단계와 넓히기', sec: 50 },
+      { key: 'cover15', title: '표지', sec: 21 },
+      { key: 'family', title: '오늘 따라갈 한 가정', sec: 28 },
+      { key: 'scene1', title: '장면 1 · 신청 창구 — 서류 뭉치', sec: 38 },
+      { key: 'scene2', title: '장면 2 · 계산대 — 카드를 내미는 순간', sec: 34 },
+      { key: 'scene3', title: '장면 3 · 형편이 바뀐 날 — 장부가 셋', sec: 47 },
+      { key: 'scene4', title: '장면 4 · 계산대 뒤편 — 새는 밥값', sec: 39 },
+      { key: 'after15', title: '같은 하루, 증명지갑으로', sec: 64 },
+      { key: 'why15', title: '왜 블록체인인가 — 장부가 따로일 때, 은행 서버 하나, 함께 보는 장부', sec: 77 },
+      { key: 'video', title: '시연 영상 — 같은 하루, 실제 화면', sec: 219 },
+      { key: 'ai1', title: 'AI 부정탐지 ① — 가게를 보고, 가짜 한 달로 시험', sec: 58 },
+      { key: 'ai2', title: 'AI 부정탐지 ② — 숨기면 어디까지 잡히나', sec: 56 },
+      { key: 'limits15', title: '아직 부족한 점', sec: 56 },
+      { key: 'effects', title: '하루가 이렇게 달라집니다', sec: 43 },
+      { key: 'next', title: '다음 단계와 넓히기', sec: 42 },
+      { key: 'biz15', title: '수익화와 사업화 — 누가 내고, 얼마가 남나', sec: 54 },
       { key: 'closing15', title: '마무리', sec: 24 },
     ],
   },
   10: {
     total: 600,
     slides: [
-      { key: 'cover10', title: '표지 · 오늘 따라갈 한 가정', sec: 24, src: '1 + 2' },
-      { key: 'scenes12', title: '장면 1·2 · 신청 창구와 계산대', sec: 42, src: '3 + 4' },
-      { key: 'scenes34', title: '장면 3·4 · 형편이 바뀐 날과 계산대 뒤편', sec: 45, src: '5 + 6' },
-      { key: 'after10', title: '같은 하루, 증명지갑으로', sec: 40, src: '7' },
-      { key: 'why10', title: '왜 블록체인인가', sec: 65, src: '8' },
+      { key: 'cover10', title: '표지 · 오늘 따라갈 한 가정', sec: 23, src: '1 + 2' },
+      { key: 'scenes12', title: '장면 1·2 · 신청 창구와 계산대', sec: 35, src: '3 + 4' },
+      { key: 'scenes34', title: '장면 3·4 · 형편이 바뀐 날과 계산대 뒤편', sec: 42, src: '5 + 6' },
+      { key: 'after10', title: '같은 하루, 증명지갑으로', sec: 39, src: '7' },
+      { key: 'why10', title: '왜 블록체인인가', sec: 62, src: '8' },
       { key: 'video', title: '시연 영상 — 같은 하루, 실제 화면', sec: 213, src: '9' },
       { key: 'ai10', title: 'AI 부정탐지 — 가짜 한 달로 시험하고, 숨겨 보기', sec: 62, src: '10 + 11' },
       { key: 'limits10', title: '아직 부족한 점', sec: 48, src: '12' },
-      { key: 'effectsNext10', title: '달라지는 하루와 다음 단계', sec: 43, src: '13 + 14' },
-      { key: 'closing10', title: '마무리', sec: 18, src: '15' },
+      { key: 'effectsNext10', title: '달라지는 하루 · 사업화 · 다음 단계', sec: 56, src: '13 + 14 + 15' },
+      { key: 'closing10', title: '마무리', sec: 20, src: '16' },
     ],
   },
 };
@@ -362,7 +424,7 @@ const QA = [
   { q: "은행 DB에 '끝났다' 칸 하나 두면 되지 않나요? 왜 블록체인입니까?", a: '기관이 하나라면 맞습니다. 자격을 끝내는 구청과 돈을 내주는 은행이 달라, 결제 때마다 장부의 규칙이 구청의 표시를 직접 보고, 그 기록은 은행도 몰래 못 고칩니다. 은행이 다른 증명에 옮겨 붙여 우회하는 구멍은 구청 승인으로 막겠습니다. 나머지 기능은 은행 서버로도 됩니다.', b: ['B2', 'B3'] },
   { q: '은행이 혼자 되돌릴 수 있다면 블록체인 의미가 있습니까? 탈중앙입니까?', a: '탈중앙이라고 주장하지 않습니다. 지금 확실한 건 남긴 기록을 아무도 몰래 못 고친다는 점이고, 은행 혼자 되돌리는 구멍은 사실입니다. 은행이 지원금을 주거나 옮겨 붙일 때 구청 승인을 받게 하고, 기관마다 열쇠를 따로 쓰게 고쳐 한 기관이 혼자 못 하게 하겠습니다.', b: ['B5', 'B4', 'B6'] },
   { q: '공개 장부면 누가 어디서 밥을 먹었는지 보이지 않습니까?', a: '이름, 소득, 아이 정보는 없지만 이름 대신 쓰는 지갑 번호의 지원 금액, 결제한 가게, 시각은 보입니다. 가명정보라서 개인정보가 없다고 말하지 않습니다. 기간마다 지갑 번호 바꾸기, 장부에 남는 번호 줄이기, 허가받은 기관만 보는 장부를 검토하고 법률 검토를 받겠습니다.', b: ['B7', 'B9'] },
-  { q: '운영 비용은 얼마이고, 누가 냅니까? 사업성은 있습니까?', a: `블록체인 기록 수수료는 '가스'라는 단위로 매기는데, 시험에서 결제 한 건 약 ${man(PAY_GAS)} 가스, 지급 약 ${man(GRANT_GAS)} 가스였습니다. 원화 금액과 카드 수수료 비교는 아직입니다. 수수료는 보호자가 아니라 은행이 내고, 은행은 집행과 정산을 맡아 지자체 사업과 손님을 얻을 수 있다고 봅니다.`, b: ['B11', 'B10', 'B19'], memo: '마지막 문장은 제안요약서의 사업 가설이다(금융기관과 합의한 것 아님).' },
+  { q: '운영 비용은 얼마이고, 누가 냅니까? 사업성은 있습니까?', a: `결제 한 건 ${BD.pay_krw_spoken}, 지원금 10만 원당 ${PER_100K}이고 은행이 냅니다. 서구 급식만으론 운영료가 ${BD.seogu_fee_0_1}이라 사업이 아니고, 대구로페이를 한 지갑에 올리면 ${FEE_PCT}로 ${BD.drp_fee_0_1}입니다. 인건비와 규제는 미산정입니다.`, b: ['B20', 'B21', 'B11'], memo: `운영료율 ${FEE_PCT}는 부산 동백전 2022 조건, 대구로페이 ${BD.drp_base}은 2026 발행 계획. iM뱅크·대구시와 합의 전. 체인 비용은 ${PRICE_DATE} 단가 스냅샷.` },
   { q: `부정을 직접 심고 직접 잡았으니 ${FR_ALL}건 모두 잡은 건 당연하지 않습니까?`, a: `맞습니다. 문제를 낸 저희가 답을 맞힌 시험이라 실제 성능이 아닙니다. 그래서 정상 손님 속에 숨기고 부정을 줄여 어디서부터 놓치는지 쟀고, 10분의 1에서는 ${FR_ALL}건 중 ${ST10_REC}건까지 떨어졌습니다. 외부인이 낸 문제와 실제 결제 데이터로 다시 검증하겠습니다.`, b: ['B16', 'B13', 'B14'] },
   { q: '그게 AI입니까? 이상치 모델을 빼면 무엇이 달라집니까?', a: '정지 권고는 같은 업종 가게와 비교하는, 사람이 읽을 수 있는 규칙이 정합니다. 평소와 다른 정도를 점수로 매기는 AI 모델은 순서를 정하고, 점수 상위 10% 조건도 겁니다. 그 조건을 빼고 다시 돌려도 권고는 같았고, 결과 파일은 곧 저장소에 올립니다.', b: ['B15'], memo: "'AI 모델' = Isolation Forest. 결과 파일 docs/exp_ablation.json 을 올렸으면 마지막 구절을 뺀다." },
   { q: '부정업자가 탐지 기준을 알면 피해 가지 않습니까?', a: `피해 갑니다. 한도보다 조금 적은 8천 원대로 쪼개면 처음엔 ${frac(EVA_OLD.split_reviewed)[1]}번 중 한 번도 못 잡았습니다. 그래서 한 자리에서 아이 수에 비해 너무 많이 결제하면 보게 했더니 ${num(EVA_NEW.split_reviewed)}번 모두 검토 목록에 올랐지만, 숨기면 다시 떨어집니다. 그래서 자동 차단이 아니라 사람이 볼 목록으로 씁니다.`, b: ['B17', 'B16'] },
@@ -371,6 +433,8 @@ const QA = [
   { q: '정말 낙인이 없어집니까? 그 지갑을 꺼내는 것 자체가 표시 아닙니까?', a: '완전히는 아닙니다. 단말에 급식카드 같은 표시는 없지만, 지금은 지원금 전용 결제라 가게는 알 수 있고, 지원 가정만 쓰는 지갑이면 지갑이 곧 표시입니다. 지역화폐와 한 지갑으로 묶는 건 계획이고, 아이가 혼자 결제하는 방식도 아직 설계 전입니다.', b: ['B19', 'B7', 'B18'] },
   { q: '시연은 정말 블록체인 위에서 돈 겁니까? 지금 확인할 수 있습니까?', a: '네. 공개 시험용 블록체인에 남은 기록을 지금 조회 사이트에서 열어 보여 드릴 수 있습니다. 다만 세 기관 역할을 열쇠 하나로 돌렸고, 거절 장면은 장부에 보내기 전에 미리 걸러 화면에만 있고 장부 기록에는 없습니다.', b: ['B10'], memo: '영상 회차 해시의 Polygonscan 링크와 docs/deck/testnet_evidence.md 링크를 미리 열어 둔다. 계약 소스를 검증·공개하지 않아 조회 사이트에는 함수 이름이 풀리지 않은 원시 값이 보일 수 있다 — 열기 전에 그렇게 말한다.' },
   { q: '기관 사이 반영이 늦다는 근거가 있습니까? 실제로 적용하려면 무엇이 남았습니까?', a: '현행 급식카드에서 기관끼리 정보를 주고받는 방식은 아직 조사하지 못했습니다. 저희 주장은 장부가 따로일 때의 구조에 대한 것이고, 대구시와 은행 확인이 첫 단계입니다. 대구체인 접속 정보와 실제 결제 데이터도 기다리는 중이고, 블록체인이 멈추면 지금은 결제가 안 됩니다.', b: ['B4', 'B18', 'B9'] },
+  { q: '현행 급식카드보다 정말 쌉니까? 대구시가 지금 얼마를 내는지 아십니까?', a: `모릅니다. 대구시와 신한카드 계약 조건은 비공개라 '현행보다 싸다'고 말하지 않습니다. 저희 수치는 지자체가 새로 낼 돈의 참조치로, 지역화폐 운영대행 ${FEE_PCT}~${FEE_HI_PCT}와 카드형 10만 원당 ${CARD86}원입니다. 가게 수수료는 0원이 목표입니다.`, b: ['B20', 'B21'], memo: '비교는 변동비(체인) vs 총 운영비라 자릿수 참고만. 가맹점 수수료 0원은 원화 정산 설계 전이라 목표.' },
+  { q: '토큰이 선불전자지급수단이나 가상자산이면 사업 구조가 바뀌지 않습니까?', a: '바뀝니다. 선불이면 전자금융거래법 등록과 충전금 별도관리가 붙고, 발행 주체가 은행인지에 따라 면제 여부가 갈립니다. 가상자산 해당 여부와 은행의 가스용 코인 보유도 쟁점이라, 허가형 대구체인으로 옮기는 게 답일 수 있습니다.', b: ['B22', 'B9'], memo: '조문은 전자금융거래법 2조 14호·28조 2·3항, 가상자산이용자보호법 2조 1호·시행령 2조, 개인정보보호법 2조 1호·21조·22조의2. 모두 법률 검토 전.' },
 ];
 
 // 정오표 (report ch5 표 5-6 + 학습자료) — 대본 부록
@@ -608,9 +672,10 @@ const NOTE_EXTRA = {
   limits15: (ed) => `(자세히 — 말하지 않음) 보조 ${['B5', 'B6', 'B7', 'B18'].map((id) => `${id}(${ed.N + parseInt(id.slice(1), 10)}번)`).join(' · ')}. 금액은 월 ${fmt(MONTHLY)}원 · 1회 ${fmt(PER_PAY)}원(시연 설정값), 보호자 지갑 열쇠는 서버가 대신 보관(시연용).`,
   effects: () => `(화면에서 뺀 단서) 목록에 오르는 정상 가게 월 ${REVIEWS_PER_MONTH}곳은 판정 대상 약 ${SCORED_PER_MONTH}곳 중, 가짜 데이터 기준. 은행 혼자 되돌리는 구멍은 고칠 예정(12번).`,
   next: () => `(화면에서 뺀 단서) 시험용 블록체인에 다시 올리는 것은 수수료용 시험 코인을 받은 뒤이고, 그 전엔 팀 컴퓨터에서 시험한다(B11). AI 결과는 '담당자가 한 달에 살펴볼 가게 수'로 보고한다. 다른 구청은 대구시가 신뢰 목록에 발급기관으로 추가한다. D마일(대구체인 마일리지)은 흉내 낸 장부로만 만들었고 시연에는 연결하지 않았다.`,
+  biz15: (ed) => `(화면에서 뺀 단서 — 말하지 않음) 수치는 docs/business/사업화_수치.json(출처 URL·원문은 docs/business/출처.md). 체인 비용은 ${BD.price_basis} 스냅샷이고 가스 변동 시 결제 1건 ${BD.pay_range}, 서구 연 ${BD.seogu_chain_range}. 운영료 ${FEE_PCT}는 부산 동백전 2022 재선정 조건, 상한 ${FEE_HI_PCT}는 국회예산정책처(2025-11). 현행 대구시-신한카드 계약 조건은 비공개라 '현행보다 싸다'고 하지 않는다. 가맹점 수수료 0원은 원화 정산 설계 전이라 목표. 광주 ${GJ.budget}은 대구 수치가 아니다. 보조 B20(${ed.N + 20}번) 단위 경제성 · B21(${ed.N + 21}번) 시장 · B22(${ed.N + 22}번) 조달·규제.`,
 };
 NOTE_EXTRA.limits10 = NOTE_EXTRA.limits15;
-NOTE_EXTRA.effectsNext10 = (ed) => `${NOTE_EXTRA.effects(ed)} ${NOTE_EXTRA.next(ed)}`;
+NOTE_EXTRA.effectsNext10 = (ed) => `${NOTE_EXTRA.effects(ed)} ${NOTE_EXTRA.next(ed)} ${NOTE_EXTRA.biz15(ed)}`;
 function notes(s, ed, t) {
   const head = `[${t.sec}초] ${slideSay(ed, t)}`;
   const extra = NOTE_EXTRA[t.key] ? NOTE_EXTRA[t.key](ed) : '';
@@ -1092,38 +1157,102 @@ DRAW.next = (s) => {
   });
 };
 
-DRAW.effectsNext10 = (s) => {
-  header(s, '달라지는 하루와 다음 단계', '네 자리에서 달라지고, 남은 구멍부터 막습니다');
+// 수익화와 사업화 — 수치는 docs/business/사업화_수치.json. 숫자마다 「출처」(URL 있는 공개 수치) 또는 「가정」(출처 수치에 가정을 얹어 계산한 시나리오) 표시
+const BIZ_TAG = { 출처: [C.gray, C.muted], 가정: [C.soft, C.accent] };
+function bizTag(s, x, y, tag) { chip(s, x, y, 0.5, 0.24, tag, BIZ_TAG[tag][0], BIZ_TAG[tag][1], { fontSize: 9.5 }); }
+// 세 칸의 내용 — big(굵은 한 줄) · small(근거 한 줄) · tag
+const BIZ_COLS = () => [
+  { h: '누가 내나', sub: '정성 — 누가 왜 사나', color: C.ink, rows: [
+    { big: '지원금 본체 — 지방비 그대로', small: '국비 0원 · 정부 합동 조사 2026-06', tag: '출처' },
+    { big: '구축비 + 연 운영료 — 지자체', small: `참조: 지역화폐 운영대행 ${FEE_PCT}~${FEE_HI_PCT}(출처)`, tag: '가정' },
+    { big: '수수료·집행·정산 — 지역 은행', small: 'iM뱅크 역할 — 합의 전 사업 가설', tag: '가정' },
+    { big: '시민·가게 — 0원', small: '가맹점 수수료·이자·낙전 수입 없음', tag: '가정' },
+  ] },
+  { h: '얼마 드나', sub: '단위 경제성 — 블록체인 기록 비용', color: C.blue, rows: [
+    { big: `결제 1건 ${BD.pay_krw} · 지급 ${BD.grant_krw}`, small: `가스 실측 × ${PRICE_DATE} 단가 · POL ${POL_KRW}원`, tag: '가정' },
+    { big: `지원금 10만 원당 ${BD.per_100k}`, small: `서구 2026 급식예산 ${BD.seogu_budget}(출처) 기준`, tag: '가정' },
+    { big: `서구 1년 집행 시 ${BD.seogu_year_chain}`, small: `예산의 ${BD.seogu_chain_pct} · 가스 변동 ${BD.seogu_chain_range}`, tag: '가정' },
+    { big: `지역화폐 카드형 10만 원당 ${CARD86}원`, small: '지자체 부담 참조치 · 가맹점 수수료 → 0원 목표', tag: '출처' },
+  ] },
+  { h: '얼마 되나', sub: '연간 시나리오와 시장 — 운영료 수입', color: C.ok, rows: [
+    { big: `서구 급식만 — ${BD.seogu_fee_0_1}`, small: `운영료 ${FEE_PCT}(부산 동백전 2022, 출처) — 사업 아님`, tag: '가정' },
+    { big: `대구로페이 한 지갑 — ${BD.drp_fee_0_1}`, small: `2026 발행 계획 ${BD.drp_base}(출처) × ${FEE_PCT}`, tag: '가정' },
+    { big: `전국 급식카드 — 연 ${BD.tam_meal}`, small: `충전액 ${eok(bizv('D-F06-CHARGE'))}(2024, 출처) × ${FEE_PCT}~${FEE_HI_PCT}`, tag: '가정' },
+    { big: `사업 하나 더 얹기 ${BD.setup_one_program}`, small: `지자체 한 곳 통째로 ${BD.city_add} · 가스 실측`, tag: '가정' },
+  ] },
+];
+DRAW.biz15 = (s, ed) => {
+  header(s, '수익화와 사업화', '사업성 — 누가 내고, 얼마가 남나', '급식 하나로는 사업이 아니고, 한 지갑에 더 얹을 때 사업이 됩니다');
+  const w = (12.23 - 2 * 0.15) / 3, y0 = 1.72, h = 4.18;
+  BIZ_COLS().forEach((col, i) => {
+    const x = 0.55 + i * (w + 0.15);
+    card(s, x, y0, w, h);
+    text(s, col.h, { x: x + 0.2, y: y0 + 0.12, w: w - 0.4, h: 0.4, fontSize: 18, bold: true, color: col.color, valign: 'middle' });
+    text(s, col.sub, { x: x + 0.2, y: y0 + 0.5, w: w - 0.4, h: 0.28, fontSize: 11.5, color: C.muted });
+    rect(s, x + 0.2, y0 + 0.82, w - 0.4, 0.015, C.line);
+    col.rows.forEach((r, j) => {
+      const ry = y0 + 0.9 + j * 0.81;
+      text(s, r.big, { x: x + 0.2, y: ry, w: w - 0.9, h: 0.5, fontSize: 13, bold: true, color: C.ink, lineSpacingMultiple: 1.05 });
+      bizTag(s, x + w - 0.7, ry + 0.03, r.tag);
+      text(s, r.small, { x: x + 0.2, y: ry + 0.5, w: w - 0.35, h: 0.3, fontSize: 10.5, color: C.muted });
+    });
+  });
+  card(s, 0.55, 6.02, 12.23, 0.88, { fill: { color: C.paper }, line: { color: C.line, width: 0.75 } });
+  text(s, [
+    { text: '아직  ', options: { bold: true, color: C.accent } },
+    { text: BIZ_CAVEAT, options: { color: C.ink, breakLine: true } },
+    { text: '가정  ', options: { bold: true, color: C.accent } },
+    { text: `출처 수치에 가정을 얹어 계산한 시나리오(${PRICE_DATE} 단가 스냅샷) — 식과 출처는 보조 B20·B21(${ed.N + 20}·${ed.N + 21}번), 규제는 B22(${ed.N + 22}번)`, options: { color: C.ink } },
+  ], { x: 0.75, y: 6.02, w: 11.85, h: 0.88, fontSize: 11.5, valign: 'middle', lineSpacingMultiple: 1.15 });
+};
+
+// 10분판 반 장 — 사업화 네 칸(위 세 칸의 요약 + 아직)
+const BIZ_MINI = () => [
+  { h: '누가 내나', color: C.ink, b: ['지원금 본체 지방비', '구축비·운영료 지자체', '블록체인 수수료 은행', '시민·가게 0원'] },
+  { h: '얼마 드나', color: C.blue, b: [`결제 1건 ${BD.pay_krw_spoken}`, `지원금 10만 원당 ${BD.per_100k}`, `서구 1년 ${BD.seogu_year_chain}`] },
+  { h: '얼마 되나', color: C.ok, b: [`급식만 ${BD.seogu_fee_0_1} — 사업 아님`, `대구로페이 한 지갑 ${BD.drp_fee_0_1}(${FEE_PCT})`, `사업 하나 더 얹기 ${BD.setup_one_program}`] },
+  { h: '아직', color: C.accent, b: ['인건비·정산 미산정', '은행·대구시와 합의 전', '선불·가상자산·개인정보 법률 검토 전'] },
+];
+DRAW.effectsNext10 = (s, ed) => {
+  header(s, '달라지는 하루 · 사업화 · 다음 단계', '네 자리에서 달라지고, 돈은 이렇게 돌고, 남은 구멍부터 막습니다');
   const w = 2.93, gap = 0.167;
   EFFECTS.forEach((e, i) => {
-    const x = 0.55 + i * (w + gap), y = 1.45, h = 2.3;
+    const x = 0.55 + i * (w + gap), y = 1.42, h = 1.98;
     card(s, x, y, w, h);
-    effectIcon(pad(s, x + 0.22, y + 0.2, 0.62), e.icon);
-    text(s, e.who10 || e.who, { x: x + 1.2, y: y + 0.18, w: w - 1.28, h: 0.62, fontSize: 16, bold: true, valign: 'middle' });
-    text(s, e.before10 || e.before, { x: x + 0.22, y: y + 0.92, w: w - 0.4, h: 0.36, fontSize: 15, color: C.muted, strike: 'sngStrike' });
-    text(s, e.after10 || e.after, { x: x + 0.22, y: y + 1.32, w: w - 0.32, h: 0.92, fontSize: 17, bold: true, color: C.blue, lineSpacingMultiple: 1.12 });
+    effectIcon(pad(s, x + 0.2, y + 0.16, 0.55), e.icon);
+    text(s, e.who10 || e.who, { x: x + 1.1, y: y + 0.12, w: w - 1.18, h: 0.56, fontSize: 15.5, bold: true, valign: 'middle' });
+    text(s, e.before10 || e.before, { x: x + 0.2, y: y + 0.78, w: w - 0.36, h: 0.34, fontSize: 14, color: C.muted, strike: 'sngStrike' });
+    text(s, e.after10 || e.after, { x: x + 0.2, y: y + 1.12, w: w - 0.3, h: 0.82, fontSize: 15.5, bold: true, color: C.blue, lineSpacingMultiple: 1.1 });
   });
-  text(s, '다음 단계', { x: 0.55, y: 3.92, w: 3, h: 0.4, fontSize: 18, bold: true, color: C.blue });
+  // 사업화 띠 — 수치는 사업화_수치.json
+  const by = 3.52, bh = 2.0;
+  card(s, 0.55, by, 12.23, bh, { fill: { color: C.paper }, line: { color: C.line, width: 0.75 } });
+  text(s, '사업화', { x: 0.75, y: by + 0.1, w: 1.3, h: 0.4, fontSize: 17, bold: true, color: C.accent, valign: 'middle' });
+  text(s, `숫자는 출처 수치에 가정을 얹은 시나리오 — 식·출처는 보조 B20~B22(${ed.N + 20}~${ed.N + 22}번)`, { x: 2.0, y: by + 0.1, w: 10.5, h: 0.4, fontSize: 11.5, color: C.muted, valign: 'middle' });
+  const mw = (12.23 - 0.4 - 3 * 0.15) / 4;
+  BIZ_MINI().forEach((m, i) => {
+    const x = 0.75 + i * (mw + 0.15), y = by + 0.55;
+    text(s, m.h, { x, y, w: mw, h: 0.34, fontSize: 14.5, bold: true, color: m.color });
+    text(s, lines(m.b), { x, y: y + 0.36, w: mw, h: bh - 0.98, fontSize: 13, color: C.ink, lineSpacingMultiple: 1.12 });
+  });
+  text(s, '다음 단계', { x: 0.55, y: 5.66, w: 1.4, h: 1.0, fontSize: 17, bold: true, color: C.blue, valign: 'middle' });
+  const nw = (12.78 - 1.95 - 2 * 0.12) / 3;
   NEXT_STEPS.forEach((it, i) => {
-    const x = 0.55 + i * 4.13;
-    card(s, x, 4.38, 3.97, 1.05, { fill: { color: C.blueSoft }, line: { color: C.blueSoft, width: 0 } });
-    circleGlyph(s, x + 0.18, 4.66, 0.48, String(i + 1), C.blue, C.white, 15);
-    text(s, it.short || it.h, { x: x + 0.78, y: 4.38, w: 3.12, h: 1.05, fontSize: 17, bold: true, valign: 'middle', lineSpacingMultiple: 1.1 });
+    const x = 1.95 + i * (nw + 0.12);
+    card(s, x, 5.66, nw, 1.0, { fill: { color: C.blueSoft }, line: { color: C.blueSoft, width: 0 } });
+    circleGlyph(s, x + 0.15, 5.92, 0.46, String(i + 1), C.blue, C.white, 14);
+    text(s, it.short || it.h, { x: x + 0.72, y: 5.66, w: nw - 0.8, h: 1.0, fontSize: 15, bold: true, valign: 'middle', lineSpacingMultiple: 1.1 });
   });
-  card(s, 0.55, 5.6, 12.23, 1.25, { fill: { color: C.okSoft }, line: { color: C.okSoft, width: 0 } });
-  text(s, [
-    { text: '넓히기  ', options: { bold: true, color: C.ok } },
-    { text: '증명 종류와 가게 목록만 바꿔 다른 사업·지자체로', options: { color: C.ink, breakLine: true } },
-    { text: '            지역화폐와 한 지갑으로 지원금 결제인지 알아보기 어렵게(계획)', options: { color: C.ink } },
-  ], { x: 0.8, y: 5.6, w: 11.8, h: 1.25, fontSize: 17, valign: 'middle', lineSpacingMultiple: 1.25 });
+  text(s, `단서: ${EFFECTS_CAVEAT} · 금액은 시연 설정 · 합의 전·법률 검토 전`, { x: 0.55, y: 6.74, w: 12.23, h: 0.3, fontSize: 10.5, color: C.muted });
 };
 
 function drawClosing(s) {
   s.background = { color: C.ink };
   seal(s, 0.9, 0.9, 0.9);
-  text(s, '저희가 만들고 싶은 하루', { x: 0.9, y: 2.0, w: 11.5, h: 0.4, fontSize: 18, color: 'B9C2CB' });
-  text(s, '아이가 끼니를 거르지 않으면서,\n그 사실이 계산대에서 드러나지 않는 하루.', { x: 0.9, y: 2.45, w: 11.5, h: 1.75, fontSize: 34, bold: true, color: C.white, lineSpacingMultiple: 1.25 });
-  text(s, '덜 보여주고, 더 받는다.', { x: 0.9, y: 4.4, w: 11.5, h: 0.6, fontSize: 24, italic: true, color: 'F0C9C2' });
+  text(s, '저희가 만들고 싶은 하루', { x: 0.9, y: 1.95, w: 11.5, h: 0.4, fontSize: 18, color: 'B9C2CB' });
+  text(s, '아이가 끼니를 거르지 않으면서,\n그 사실이 계산대에서 드러나지 않는 하루.', { x: 0.9, y: 2.4, w: 11.5, h: 1.75, fontSize: 34, bold: true, color: C.white, lineSpacingMultiple: 1.25 });
+  text(s, '급식 하나가 아니라 대구의 지원금을 한 지갑에 담을 때, 이 하루는 사업이 됩니다.', { x: 0.9, y: 4.25, w: 11.5, h: 0.5, fontSize: 19, color: 'DDE3E8' });
+  text(s, '덜 보여주고, 더 받는다.', { x: 0.9, y: 4.95, w: 11.5, h: 0.6, fontSize: 24, italic: true, color: 'F0C9C2' });
   rect(s, 0.9, 6.15, 0.06, 0.65, C.accent);
   text(s, [{ text: `저장소  ${REPO}`, options: { fontFace: MONO } }, { text: '   (비공개 — 요청 시 접근 권한 제공)', options: { fontFace: KO } }], { x: 1.15, y: 6.12, w: 11, h: 0.32, fontSize: 13, color: 'B9C2CB' });
   text(s, '팀 김수민 · 공모주제 ⑤ 블록체인 기반 신뢰 인프라', { x: 1.15, y: 6.47, w: 8, h: 0.32, fontSize: 13, color: 'B9C2CB' });
@@ -1131,7 +1260,7 @@ function drawClosing(s) {
 DRAW.closing15 = (s) => drawClosing(s);
 DRAW.closing10 = (s) => drawClosing(s);
 
-// ---------------------------------------------------------------- 숨김 보조 슬라이드 B1~B19 (두 판 공통)
+// ---------------------------------------------------------------- 숨김 보조 슬라이드 B1~B22 (두 판 공통)
 function smallTable(s, rows, o) {
   const hdr = (t) => ({ text: t, options: { bold: true, color: C.muted, fontSize: o.hfs || 10.5, fontFace: KO, fill: { color: C.paper }, valign: 'middle' } });
   const data = rows.map((r, ri) => r.map((c, ci) => {
@@ -1592,11 +1721,109 @@ const HIDDEN = [
       ], { x: 8.25, y: 4.15, w: 4.4, h: 1.25, fontSize: 10.5, fontFace: MONO, lineSpacingMultiple: 1.3 });
       text(s, '브라우저에서 http://127.0.0.1:8700', { x: 8.25, y: 5.45, w: 4.4, h: 0.3, fontSize: 10.5, color: 'DDE3E8' });
       text(s, [{ text: `저장소  ${REPO}`, options: { fontFace: MONO } }, { text: '  (비공개 — 요청 시 접근 권한 제공)', options: { fontFace: KO } }], { x: 0.55, y: 6.55, w: 7.5, h: 0.3, fontSize: 10.5, color: C.muted });
-      text(s, '근거: 제안요약서 4쪽(사업화 확장) · README.md', { x: 8.05, y: 6.05, w: 4.73, h: 0.3, fontSize: 10.5, color: C.muted });
+      text(s, '근거: 제안요약서 4쪽(사업화 확장) · README.md · 수익 수치는 B20·B21', { x: 8.05, y: 6.05, w: 4.73, h: 0.3, fontSize: 10.5, color: C.muted });
+    },
+  },
+  // ---- 사업화 보조 B20~B22 — 수치는 docs/business/사업화_수치.json, 출처 URL·원문은 docs/business/출처.md
+  {
+    id: 'B20', answer: `결제 1건 ${BD.pay_krw}·지급 10만 원당 ${PER_100K}(${PRICE_DATE} 단가) — ${BIZ_NOT_COUNTED}`, title: '단위 경제성 — 가스 × 단가 × 시세, 그리고 빠진 것', when: 'Q4 "운영 비용은 얼마이고 누가 내나" · Q13 "카드 수수료보다 싼가" · "가스가 오르면"',
+    note: `모든 원화 값은 ${BD.price_basis} 스냅샷이다. 현행 대구시-신한카드 계약 조건은 비공개(0원일 수 있음)라 '현행보다 싸다'고 말하지 않는다. 체인 비용은 변동비 일부이고 지자체 운영수수료는 인건비·서버·콜센터를 포함한 총액이라 자릿수 참고만. 시연 설정(1회 ${fmt(PER_PAY)}원·월 ${fmt(MONTHLY)}원) 기준 아동 1명·월 ${bizv('DEMO-PER-CHILD-MONTH')}원은 실제 단가(${fmt(bizv('D-F14'))}원)와 분리해 말한다.`,
+    draw(s) {
+      text(s, [
+        { text: `비용 = 가스(테스트넷 실측) × ${GWEI} gwei × POL ${POL_KRW}원`, options: { bold: true, color: C.blue, breakLine: true } },
+        { text: `기본료 ${D1(GWEI - bizv('K-F06'))} + 우선순위 ${bizv('K-F06')} gwei · Polygon Gas Station v2 · 업비트 종가 ${PRICE_DATE} (출처)`, options: { color: C.muted } },
+      ], { x: 0.55, y: 1.68, w: 6.1, h: 0.52, fontSize: 10.5, lineSpacingMultiple: 1.1 });
+      const rows = [['항목 (건당)', '가스', '원']];
+      [['결제 1건 (시험망 8번, 8,000원 결제)', 'REPO-GAS-PAY', 'CHAIN-PAY-KRW'], ['지급 1건', 'REPO-GAS-GRANT', 'CHAIN-GRANT-KRW'], ['증명 폐기 1건', 'REPO-GAS-REVOKE', 'CHAIN-REVOKE-KRW'], ['재발급 잔액 연결 1건', 'REPO-GAS-REBIND', 'CHAIN-REBIND-KRW'],
+        [`가맹점 ${SEOGU_SHOPS}곳 등록 (사업당 1회)`, 'REPO-GAS-SEOGU-REG', 'CHAIN-SEOGU-REG-KRW'], [`가맹점 1곳 (÷ ${SEOGU_SHOPS})`, 'CHAIN-PER-SHOP-GAS', 'CHAIN-PER-SHOP-KRW'], ['장부 계약 배포 2건', 'REPO-GAS-DEPLOY', 'CHAIN-DEPLOY-KRW'], ['발급기관 1곳 등록', 'REPO-GAS-ISSUER', 'CHAIN-ISSUER-KRW']]
+        .forEach(([n, g, k]) => rows.push([n, { t: fmt(bizv(g)), o: { align: 'right' } }, { t: bizv(k).toFixed(2), o: { align: 'right', bold: true } }]));
+      rows.push([{ t: `사업 1개 신규 설정 (배포 + 발급기관 1 + 가맹점 ${SEOGU_SHOPS}곳)`, o: { bold: true } }, { t: '합계', o: { align: 'right', color: C.muted } }, { t: bizv('CHAIN-SETUP-ONE-PROGRAM').toFixed(0), o: { align: 'right', bold: true, color: C.accent } }]);
+      smallTable(s, rows, { fs: 10, hfs: 10, table: { x: 0.55, y: 2.28, w: 6.1, colW: [3.9, 1.2, 1.0], rowH: 0.32 } });
+      box(s, 0.55, 5.62, 6.1, 1.25, null, [
+        { text: '변동 범위(결제 1건)  ', options: { bold: true, color: C.blue } },
+        { text: `가스 단가 하한 ${bizv('K-F06')} gwei(기본료 0 가정)면 ${D1(bizv('CHAIN-PAY-LOW'))}원 · 공개 RPC 실측 ${D1(bizv('K-F09'))} gwei면 ${chainKrw(PAY_GAS * bizv('K-F09') / GWEI).toFixed(2)}원 · 2026-09 월평균 ${bizv('K-F11')} gwei(비공식 집계)면 ${D1(bizv('CHAIN-PAY-SEP'))}원 · Polygon 블로그는 우선순위 수수료 ${fmt(bizv('K-F08'))} gwei 스파이크 관측 · 모두 POL 시세(${POL_KRW}원)에 연동`, options: { color: C.ink } },
+      ], { fs: 10, ls: 1.1 });
+      box(s, 6.85, 1.68, 5.93, 2.0, `서구 1년 — 2026 본예산 ${BD.seogu_budget} · 1식 ${fmt(bizv('D-F14'))}원 (출처)`, lines([
+        `결제 ${fmt(bizv('SEOGU-MEALS-HI'))}건 × ${BD.pay_krw} = ${manw(bizv('SEOGU-CHAIN-PAY'))} + 지급 ${fmt(bizv('SEOGU-KIDS'))}명 × 12회 × ${BD.grant_krw} = ${manw(bizv('SEOGU-CHAIN-GRANT'))} + 등록 ${bizv('CHAIN-SEOGU-REG-KRW').toFixed(0)}원`,
+        ['', `= ${BD.seogu_year_chain} = 예산의 ${bizv('SEOGU-CHAIN-PCT')}% = 지급 10만 원당 ${PER_100K}`],
+        `결제 하한(평균 ${fmt(bizv('NAT-AVG-PAY'))}원) ${fmt(bizv('SEOGU-MEALS-LO'))}건이면 ${manw(bizv('SEOGU-CHAIN-TOTAL-LO'))} 원 · 가스 ${bizv('K-F06')}~${bizv('K-F11')} gwei면 ${BD.seogu_chain_range}`,
+        `가정: 예산 전액 카드형 1식 결제(상한) · 아동 ${fmt(bizv('SEOGU-KIDS'))}명 = 예산 ÷ (월 ${fmt(MONTHLY)}원 × 12) · 메인넷 가스량 = 테스트넷 실측`,
+      ]), { fs: 10, tfs: 12, ls: 1.08 });
+      const rows2 = [['비교 (부담 주체 표기)', '현행', '증명지갑'],
+        ['가맹점 수수료 1건', `체크카드 ${bizv('C-F01')}% × 평균 ${fmt(bizv('NAT-AVG-PAY'))}원 = ${bizv('PAY-CARD-FEE-AVG')}원 (가맹점)`, { t: `0원(가맹점) · 체인 ${BD.pay_krw}은 은행`, o: { bold: true } }],
+        ['지자체 운영수수료 · 10만 원당', `지역화폐 카드형 ${CARD86} · 모바일 ${M_C14[2]} · 지류 ${M_C14[1]}원 (총 운영비)`, { t: `체인 ${PER_100K} (변동비 일부)`, o: { bold: true } }],
+        ['가맹점 카드수수료 · 10만 원당', `${MERCHANT_FEE_LO[1]}~${MERCHANT_FEE_LO[2]}원 (QR이면 0)`, { t: '0원 목표 (원화 정산 설계 전)', o: { bold: true } }],
+        ['현행 급식카드 운영비(대구시)', '비공개 — 0원일 수 있음', { t: "'현행 대비 절감' 주장 안 함", o: { color: C.accent } }]];
+      smallTable(s, rows2, { fs: 9.5, hfs: 9.5, colOpts: { 0: { bold: true } }, table: { x: 6.85, y: 3.78, w: 5.93, colW: [1.6, 2.5, 1.83], rowH: 0.4 } });
+      box(s, 6.85, 6.08, 5.93, 0.8, null, [
+        { text: '미산정(출처 없음)  ', options: { bold: true, color: C.accent } },
+        { text: '지갑·검증 서버 · 고객센터 · 인건비 · 토큰→원화 정산 송금(펌뱅킹 — 건당 체인비보다 클 수 있어 일·주 합산 정산 설계) · POL 매입·보유 · 신한카드 계약 조건', options: { color: C.ink } },
+      ], { fs: 9.5, ls: 1.08, fill: C.soft });
+    },
+  },
+  {
+    id: 'B21', answer: `급식만으론 수백만 원 — 대구로페이 한 지갑이면 ${BD.drp_fee_0_1}, 사업 추가는 ${BD.setup_one_program}`, title: '시장과 확장 — 전국·대구·단계, 그리고 곱셈 구조', when: 'Q4 "사업성은?" · "시장이 얼마나 큰가" · "다른 곳에도 쓸 수 있나" · "왜 대구체인인가"',
+    note: `운영료율 ${FEE_PCT}는 부산 동백전 2022 재선정 조건(3년 3조6,400억의 0.1%), 상한 ${FEE_HI_PCT}는 국회예산정책처 2025-11. 광주 ${GJ.budget}·${GJ.kids}명·${GJ.shops}곳은 광역시 1곳의 참조 규모이지 대구 수치가 아니다(대구 전체 아동급식 예산·아동 수는 공개 자료에 없음). 대구로페이 체인비는 건당 ${fmt(bizv('ASSUME-DRP-AVG-PAY'))}원·충전 ${fmt(bizv('C-F24-USERS'))}명 × 12회 가정의 상한이고 운영대행 수수료율은 미확인. 매출 = (지자체 수 × 사업 수) × 지급액 × 운영료율 — 운영료율은 내려가는 추세라 앞항(지자체 × 사업)을 늘리는 것이 본질.`,
+    draw(s) {
+      const rows = [['시장', '분모 (출처)', `운영료 ${FEE_PCT} (계산)`, '비고'],
+        [{ t: '전국 급식카드', o: { bold: true } }, `충전액 ${eok(bizv('D-F06-CHARGE'))} (2024, 국무조정실·복지부)`, `${eok(bizv('TAM-MEAL-0_1'))} (${FEE_HI_PCT}면 ${eok(bizv('TAM-MEAL-1_1'))})`, `예산 전체 ${eok(bizv('D-F04'), 0)}은 단체급식 포함 — 상한만 · 전부 온체인 시 체인비 ${eok(bizv('NAT-CHAIN-TOTAL'), 2)}`],
+        [{ t: '지역사랑상품권', o: { bold: true } }, `2024 발행 ${jo(bizv('C-F12'))} (국회예산정책처)`, eok(bizv('TAM-LOCAL-0_1'), 0), `2024 지자체 운영비 ${eok(bizv('C-F14-OPEX'))}이 대체 대상`],
+        [{ t: '광역시 1곳 급식', o: { bold: true } }, `광주 2026 ${GJ.budget} · ${GJ.kids}명 · ${GJ.shops}곳 — 대구 수치 아님`, `${manw(bizv('GJ-FEE-0_1'))} (체인비 ${manw(bizv('GJ-CHAIN-TOTAL'))})`, `지자체당 평균 충전액 ${eok(bizv('TAM-MEAL-PER-GOV'))} → ${FEE_PCT}면 ${manw(bizv('TAM-MEAL-PER-GOV') * FEE_BASE)} 원`],
+        [{ t: '대구로페이 한 지갑', o: { bold: true, color: C.blue } }, `2026 계획 ${BD.drp_base} (2025 실적 ${eok(bizv('C-F24-2025'), 0)})`, { t: `${eok(bizv('DRP-FEE-0_1'))} (체인비 상한 ${eok(bizv('DRP-CHAIN-TOTAL-UPPER'), 2)})`, o: { bold: true, color: C.blue } }, `공개 체인 +${eok(bizv('DRP-NET-0_1-PUBLIC'), 2)} / 대구체인(수수료 0) +${eok(bizv('DRP-NET-0_1-DAEGUCHAIN'))} — 시 예산 의존`],
+        [{ t: '서구 급식만', o: { bold: true } }, `2026 본예산 ${BD.seogu_budget}`, `${manw(bizv('SEOGU-FEE-0_1'))} (체인비 ${manw(bizv('SEOGU-CHAIN-TOTAL'))})`, '실증 — 사업 아님']];
+      smallTable(s, rows, { fs: 10, hfs: 10, table: { x: 0.55, y: 1.68, w: 7.75, colW: [1.35, 2.35, 1.65, 2.4], rowH: 0.5 } });
+      // 단계
+      const som = [['① 2027 서구 급식', `${manw(bizv('SEOGU-FEE-0_1'))} 원`], ['② 2028 대구 전체 + 대구로페이', `약 ${SOM2} 원`], ['③ 2029~ 광역시 1곳 추가', `+${manw(bizv('GJ-FEE-0_1'))} 원 · 설정 ${(bizv('CHAIN-GWANGJU-REG-KRW') / 1e4).toFixed(1)}만 원 1회`]];
+      text(s, `단계 (연 운영료 ${FEE_PCT} 기준)`, { x: 0.55, y: 5.05, w: 7.75, h: 0.28, fontSize: 11, bold: true, color: C.blue });
+      som.forEach(([h, b], i) => {
+        const x = 0.55 + i * 2.62;
+        s.addShape(i === 0 ? 'homePlate' : 'chevron', { x, y: 5.35, w: 2.58, h: 0.66, fill: { color: i === 1 ? C.blue : C.blueSoft }, line: { color: C.white, width: 1.5 } });
+        text(s, [{ text: h + '\n', options: { bold: true } }, { text: b, options: {} }], { x: x + (i === 0 ? 0.12 : 0.42), y: 5.35, w: 2.1, h: 0.66, fontSize: 10, color: i === 1 ? C.white : C.ink, valign: 'middle', lineSpacingMultiple: 1.05 });
+      });
+      box(s, 8.5, 1.68, 4.28, 2.5, '운영료 앵커 — 지자체가 실제 낸 가격', lines([
+        `부산 동백전 ${bizs('C-F18')} (2020 KT → 2021 → 2022 재선정, 3년)`,
+        `서울 협약업체 ${bizs('C-F13-SEOUL')}% · 국회예산정책처 상한 ${FEE_HI_PCT}`,
+        `카드형 10만 원당 ${CARD86}원 (0.086%) · 청주 정액 연 ${eok(parseInt(grab(/청주 정액 ([\d,]+)원/, bizs('C-F17'), '청주 정액')[1].replace(/,/g, ''), 10))}`,
+        `인천e음 ${bizv('C-F19')}원 (가맹점 카드수수료로 수익 — 저희는 택하지 않음) · 하락 추세`,
+      ]), { fs: 10.5, ls: 1.15 });
+      box(s, 8.5, 4.3, 4.28, 1.7, '복제 고정비 (체인, 1회)', `사업 1개 ${BD.setup_one_program} · 가맹점 1곳 ${BD.per_shop} · 발급기관 1곳 ${bizv('CHAIN-ISSUER-KRW')}원 · 광역시 1곳(${GJ.shops}곳) 약 ${(bizv('CHAIN-GWANGJU-REG-KRW') / 1e4).toFixed(1)}만 원 — 코드 1벌, 어댑터 프로필만 교체`, { fs: 10.5, ls: 1.12, fill: C.blueSoft });
+      card(s, 0.55, 6.12, 12.23, 0.76, { fill: { color: C.soft }, line: { color: C.soft, width: 0 } });
+      text(s, `매출 = (지자체 수 × 사업 수) × 지급액 × 운영료율 — 운영료율은 내려가는 추세라 앞항을 늘리는 것이 본질 · 모두 ${PRICE_DATE} 단가 스냅샷 · ${BIZ_NOT_COUNTED} · 합의된 제휴 없음 · 광주는 참조 규모`, { x: 0.75, y: 6.12, w: 11.85, h: 0.76, fontSize: 10.5, color: C.ink, valign: 'middle', lineSpacingMultiple: 1.1 });
+    },
+  },
+  {
+    id: 'B22', answer: '정보화 발주 → 운영대행 3년 협약 → 복제 — 선불·가상자산·개인정보는 법률 검토 전', title: '조달과 규제 — 어떻게 들어가고, 무엇이 결론을 바꾸나', when: 'Q14 "선불전자지급수단 아닌가" · "누가 발주하나" · "은행이 코인을 들고 있어도 되나" · "조례를 바꿔야 하나"',
+    note: '합의된 것은 없다 — iM뱅크·대구시·구청·대구테크노파크 어느 곳과도 제휴·수주·접속 정보가 합의되지 않았고, 대구 급식카드는 2022-11부터 신한카드가 운영 중이며 계약 주기는 비공개다. 조문 호·목 번호는 법률 검토 때 확인한다(가상자산법 제외 목록의 목 번호는 미확인).',
+    draw(s) {
+      const rows = [['조달 사례 (발주 규모의 자릿수)', '규모', '비고'],
+        ['대구 비대면 급식플랫폼 (2022~23)', eok(bizv('D-F21')), '과기정통부·NIA 공모 · 재원 미기재'],
+        ['대구체인 메인넷 구축 (2023)', `시비 ${eok(bizv('K-F21'), 0)}`, '루트랩·소셜인프라테크'],
+        ['대구 블록체인·AI 융합 사업 (2026)', eok(bizv('K-F20'), 0), '국비·시비 각 24억'],
+        ['부산 동백전 운영대행 (2021 낙찰)', DONGBAEK_BID, `2022 재선정은 발행액의 ${FEE_PCT}`],
+        ['서울페이 판매대행 (2026~28)', '비예산', '판매액 비례 수수료 · 3년'],
+        [{ t: '증명지갑 구축비 제안가', o: { bold: true, color: C.accent } }, { t: '없음', o: { bold: true, color: C.accent } }, '출처 없는 수치는 넣지 않음']];
+      smallTable(s, rows, { fs: 10, hfs: 10, table: { x: 0.55, y: 1.68, w: 6.3, colW: [2.75, 0.85, 2.7], rowH: 0.33 } });
+      const plan = [['2026-Q4 ~ 2027', '서구 시범 — 아동급식 1개 사업, 발급기관 서구청', '지자체 정보화 발주 또는 대구 블록체인·AI 사업 내 실증'], ['2027 ~ 2028', '대구 전역 + 대구로페이 한 지갑', `운영대행 공모(3년 협약 관행) — 대구로 민간위탁 협약 ${grab(/(\d{4}-\d{2}-\d{2}) 종료/, biz('C-F11').label, '대구로 협약 종료일')[1]} 종료`], ['2029 ~', '타 광역시 복제', '발급기관 추가·가맹점 목록 교체·어댑터 프로필']];
+      plan.forEach(([t, h, b], i) => {
+        const y = 1.68 + i * 0.66;
+        card(s, 7.05, y, 5.73, 0.6);
+        text(s, t, { x: 7.2, y, w: 1.35, h: 0.6, fontSize: 11, bold: true, color: C.blue, valign: 'middle' });
+        text(s, [{ text: h + '\n', options: { bold: true } }, { text: b, options: { color: C.muted } }], { x: 8.6, y, w: 4.1, h: 0.6, fontSize: 10.5, valign: 'middle', lineSpacingMultiple: 1.05 });
+      });
+      box(s, 7.05, 3.68, 5.73, 0.56, null, [{ text: '필요한 합의(모두 합의 전)  ', options: { bold: true, color: C.accent } }, { text: '대구시 교육청소년과·반도체소프트웨어과 · 서구청 아동보육과 · 대구테크노파크(대구체인) · iM뱅크 · 조례(아동복지법 제35조 제5항)', options: { color: C.ink } }], { fs: 10, ls: 1.05, fill: C.soft });
+      const reg = [['법 (모두 법률 검토 전)', '쟁점 조문', '무엇이 쟁점인가 → 결론에 따라 바뀌는 것'],
+        ['전자금융거래법', '제2조 14호 · 제28조 2항·3항 · 소액 선불 면제(시행령)', "'선불'인지 — 은행이면 3항(면제 여부), 지자체·수탁사면 2항 등록·충전금 별도관리"],
+        ['가상자산이용자보호법', '제2조 1호(제외 목록) · 시행령 제2조(용도 제한 증표)', '용도 제한 토큰이 제외되는지 + 은행의 가스용 POL 보유 → 허가형 대구체인 이식의 근거'],
+        ['개인정보보호법', '제2조 1호 · 제21조(파기) · 제22조의2(14세 미만)', '가명 지갑번호 결합 용이성 · 온체인 불변성 vs 파기 의무 · 아동 법정대리인 동의'],
+        ['아동복지법 · 조례', `제35조 3항·5항 — 단가 매년 인상(2026 ${fmt(bizv('D-F14'))}원)`, "한도는 조례 연동 값이어야 함 · 지원 '방법' 변경에 조례 개정이 필요한지"],
+        ['지역사랑상품권법', '발행 · 운영대행 · 환전', '지역화폐 한 지갑 확장의 1차 접점 — 운영대행 자격·환전 절차']];
+      smallTable(s, reg, { fs: 9.5, hfs: 9.5, colOpts: { 0: { bold: true } }, table: { x: 0.55, y: 4.36, w: 12.23, colW: [1.55, 3.9, 6.78], rowH: 0.31 } });
+      text(s, `수익 귀속 원칙: 운영료만 — 가맹점 수수료·충전금 이자·낙전 수입 없음(지역화폐 충전금 ${bizv('C-F21')}%가 민간 대행사 계좌에 있던 문제 회피) · 정산·소각은 시험망 미실행이라 설계 목표`, { x: 0.55, y: 6.58, w: 12.23, h: 0.28, fontSize: 10, color: C.muted });
     },
   },
 ];
-must(HIDDEN.length === 19 && HIDDEN.every((b, i) => b.id === `B${i + 1}`), '숨김 보조 슬라이드는 B1~B19');
+must(HIDDEN.length === 22 && HIDDEN.every((b, i) => b.id === `B${i + 1}`), '숨김 보조 슬라이드는 B1~B22');
+const B_RANGE = `B1~B${HIDDEN.length}`;
 
 // ---------------------------------------------------------------- 덱 만들기
 function buildDeck(ed) {
@@ -1640,7 +1867,7 @@ function buildScript(ed) {
   L.push(`- 덱: \`docs/presentation/대구증명지갑_발표_${ed.minutes}분.pptx\` (본편 ${ed.N}장 + 숨김 보조 ${HIDDEN.length}장 = ${ed.N + HIDDEN.length}장). 인쇄본: \`대구증명지갑_발표_${ed.minutes}분.pdf\`(숨김 슬라이드 빠짐).`);
   L.push(`- 다른 판: \`발표대본_${other.minutes}분.md\` — 같은 이야기, 같은 순서, 같은 숨김 보조 슬라이드. ${isB ? '10분판은 15분판 슬라이드를 합치거나 말을 줄인 축약판입니다.' : '10분판은 이 판의 슬라이드를 합치거나 말을 줄인 축약판입니다.'}`);
   L.push(`- 말하기 속도: 1초에 ${RATE_LIMIT}글자(공백 제외) 이하. 슬라이드 노트에도 같은 대본이 "[N초]"로 들어 있습니다. 합계 ${ed.total}초.`);
-  L.push('- 본편 화면과 대본은 쉬운 말로 씁니다. 기술(검증 6단계, 장부 규칙, 가스 표, AI 판정 규칙, 위장 실험, 한계 상세)은 숨김 보조 슬라이드 B1~B19에 있고 질의응답·멘토링에서 꺼냅니다.');
+  L.push(`- 본편 화면과 대본은 쉬운 말로 씁니다. 기술(검증 6단계, 장부 규칙, 가스 표, AI 판정 규칙, 위장 실험, 한계 상세, 사업화 수치)은 숨김 보조 슬라이드 ${B_RANGE}에 있고 질의응답·멘토링에서 꺼냅니다.`);
   L.push('');
   L.push('## 타이밍');
   L.push('');
@@ -1688,7 +1915,7 @@ function buildScript(ed) {
   L.push('');
   L.push(`운영 메모(말하지 않음): 영상은 별도 회차입니다(${DEPLOY_DATE} ${VIDEO_RUN.time}, 블록 ${VIDEO_RUN.blocks} — 영상 프레임 기준). 대표 기록 ${SUM.tx_count}건 표(${EV_FIRST}~${EV_LAST} KST)에는 없습니다. 영상 속 결제 가스는 ${fmt(VIDEO_RUN.payGas)}, 표의 결제는 ${fmt(PAY_GAS)}입니다. ③ 구간 기록은 새 지급이 아니라 '재발급된 증명에 기존 지원금 연결(추가 지급 없음)'입니다 — 같은 가구가 같은 달에 이미 받았기 때문입니다(app/world.py:440-455). 녹화 모드의 정지 버튼은 1순위 정지 권고 가게를 자동으로 고릅니다.`);
   L.push('');
-  L.push('## 숨김 보조 슬라이드 (B1~B19, 두 판 공통)');
+  L.push(`## 숨김 보조 슬라이드 (${B_RANGE}, 두 판 공통)`);
   L.push('');
   L.push(`- 모두 숨김이라 쇼 모드에서 차례로 넘어가지 않습니다. PowerPoint 쇼 모드에서 **덱 번호를 누르고 Enter**를 치면 바로 갑니다(이 판: B n = ${ed.N} + n번).`);
   L.push("- 보조 슬라이드는 기술 용어를 씁니다. 처음 나올 때 괄호로 풀이되어 있습니다. 화면 맨 위 18pt '한 줄 답'을 먼저 말하고, 아래는 근거 자료로 씁니다.");
@@ -1709,9 +1936,9 @@ function buildScript(ed) {
   L.push(`- [ ] 말하기 속도: 위 타이밍 표의 글자/초가 모두 ${RATE_LIMIT} 이하인지 — 리허설에서 슬라이드별 초를 잰다.`);
   L.push('- [ ] 발표 화면 비율 16:9 (13.33 × 7.5 in). 4:3 프로젝터면 PDF로 대체하고 영상은 별도 창에서 재생.');
   L.push('- [ ] 글꼴: Malgun Gothic 이 없는 PC면 PDF 사용.');
-  if (isB) L.push('- [ ] 질의응답 5분이 평가 시간이다. 아래 12문항의 답을 30초 안에 말하는 연습을 하고, 보조 슬라이드는 묻는 사람이 원할 때만 띄운다.');
+  if (isB) L.push(`- [ ] 질의응답 5분이 평가 시간이다. 아래 ${QA.length}문항의 답을 30초 안에 말하는 연습을 하고, 보조 슬라이드는 묻는 사람이 원할 때만 띄운다.`);
   L.push('');
-  L.push('## 질의응답 대비 (심사위원 예상 질문 12개)');
+  L.push(`## 질의응답 대비 (심사위원 예상 질문 ${QA.length}개)`);
   L.push('');
   L.push(`- 답은 30초 안(약 120자 이하)입니다. '보조'의 굵은 번호가 이 판의 덱 번호입니다(괄호는 ${other.minutes}분판).`);
   if (isB) L.push('- B안에서는 이 표가 곧 평가 시간 대본입니다. 답한 뒤 보조 슬라이드는 묻는 사람이 원할 때만 띄웁니다.');
@@ -1738,16 +1965,16 @@ function buildIndex() {
   const L = [];
   L.push('# 발표대본 — 색인');
   L.push('');
-  L.push('최종(본선) 발표가 15분으로 바뀌었고, 질의응답 포함 여부가 아직 정해지지 않아 두 판을 준비했습니다. 같은 이야기를 같은 순서로 하고, 같은 숨김 보조 슬라이드(B1~B19)를 씁니다.');
+  L.push(`최종(본선) 발표가 15분으로 바뀌었고, 질의응답 포함 여부가 아직 정해지지 않아 두 판을 준비했습니다. 같은 이야기를 같은 순서로 하고, 같은 숨김 보조 슬라이드(${B_RANGE})를 씁니다.`);
   L.push('');
   L.push('| 경우 | 판 | 대본 | 덱 | 본편 | 숨김 보조 |');
   L.push('|---|---|---|---|---|---|');
   for (const m of [15, 10]) {
     const ed = EDITION[m];
-    L.push(`| ${m === 15 ? 'A안 — 15분이 발표만' : 'B안 — 15분에 질의응답 5분 포함(발표 10분 + 질의응답 5분)'} | ${m}분판 | [\`발표대본_${m}분.md\`](발표대본_${m}분.md) | \`대구증명지갑_발표_${m}분.pptx\` · \`.pdf\` | ${ed.N}장 · ${ed.total}초 | B1~B19 (덱 ${ed.N + 1}~${ed.N + HIDDEN.length}번) |`);
+    L.push(`| ${m === 15 ? 'A안 — 15분이 발표만' : 'B안 — 15분에 질의응답 5분 포함(발표 10분 + 질의응답 5분)'} | ${m}분판 | [\`발표대본_${m}분.md\`](발표대본_${m}분.md) | \`대구증명지갑_발표_${m}분.pptx\` · \`.pdf\` | ${ed.N}장 · ${ed.total}초 | ${B_RANGE} (덱 ${ed.N + 1}~${ed.N + HIDDEN.length}번) |`);
   }
   L.push('');
-  L.push('두 대본 모두 끝에 질의응답 대비 12문항(30초 답, 꺼낼 보조 슬라이드 번호)이 있습니다. B안에서는 질의응답 5분이 곧 평가 시간입니다.');
+  L.push(`두 대본 모두 끝에 질의응답 대비 ${QA.length}문항(30초 답, 꺼낼 보조 슬라이드 번호)이 있습니다. B안에서는 질의응답 5분이 곧 평가 시간입니다.`);
   L.push('');
   L.push('대본과 덱은 `node docs/presentation/build_deck.js` 가 함께 만듭니다(`DECK_MINUTES=15` 또는 `10` 으로 한 판만). 자세한 내용은 `README.md`.');
   L.push('');

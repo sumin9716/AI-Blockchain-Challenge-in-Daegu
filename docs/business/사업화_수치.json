@@ -1,0 +1,2258 @@
+{
+  "meta": {
+    "title": "대구 증명지갑 — 사업화 수치",
+    "generated": "2026-10-07",
+    "price_snapshot": "2026-10-06 (Polygon Gas Station v2 23:10 UTC · 업비트 KRW-POL 일봉 종가)",
+    "kinds": {
+      "source": "출처가 있는 공개 수치 (URL·발행일·원문 인용)",
+      "computed": "출처 수치에서 계산한 시나리오 (계산식·입력 id)",
+      "assumption": "계산에 쓴 가정 (근거와 한계)"
+    },
+    "rule": "source 와 computed 를 섞어 쓰지 않는다. 출처 없는 수치는 넣지 않았다(ASSUME-NOT-COUNTED).",
+    "id_prefix": {
+      "D-": "대구·전국 규모(daegu-scale)",
+      "C-": "비용 기준(cost-benchmark)",
+      "K-": "체인 비용(chain-cost)",
+      "REPO-": "저장소 실측·설정",
+      "ASSUME-": "가정",
+      "그 외": "계산"
+    }
+  },
+  "display": {
+    "pay_krw": "5.3원",
+    "pay_krw_spoken": "약 5원",
+    "grant_krw": "8.3원",
+    "revoke_krw": "2.3원",
+    "per_100k": "약 59원",
+    "seogu_year_chain": "약 217만 원",
+    "seogu_chain_pct": "0.06%",
+    "seogu_budget": "36.8억 원",
+    "seogu_fee_0_1": "연 368만 원",
+    "seogu_fee_1_1": "연 4,047만 원",
+    "setup_one_program": "613원",
+    "per_shop": "1.97원",
+    "city_add": "10만 원 미만",
+    "drp_fee_0_1": "연 3억 원",
+    "drp_base": "3,000억 원",
+    "tam_meal": "2.2억~24.3억 원",
+    "tam_local_0_1": "176억 원",
+    "pay_range": "0.5~8.2원",
+    "seogu_chain_range": "21만~333만 원",
+    "price_basis": "2026-10-06 Polygon 메인넷 단가 255.9 gwei · POL 146원"
+  },
+  "items": {
+    "REPO-GAS-PAY": {
+      "label": "결제 1건 가스 (Amoy 실측, 8번 거래 — 8,000원 결제)",
+      "value": 142848,
+      "unit": "gas",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "docs/deck/testnet_evidence.md",
+      "source_title": "온체인 기록 — amoy (트랜잭션 15건)",
+      "source_org": "본 저장소",
+      "published": "2026-10-01",
+      "quote": "| 8 | 결제 8,000원 … | 142,848 |",
+      "confidence": "high",
+      "note": "시연 설정은 1회 9,000원이지만 테스트넷 8번 거래는 8,000원 결제다 — \"9,000원 결제를 기록했다\"고 쓰지 않는다."
+    },
+    "REPO-GAS-GRANT": {
+      "label": "지급 1건 가스 (7번 거래)",
+      "value": 221134,
+      "unit": "gas",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "docs/deck/testnet_evidence.md",
+      "source_title": "온체인 기록 — amoy",
+      "source_org": "본 저장소",
+      "published": "2026-10-01",
+      "quote": "| 7 | 지원금 지급 … | 221,134 |",
+      "confidence": "high"
+    },
+    "REPO-GAS-REVOKE": {
+      "label": "증명 폐기 1건 가스 (9번 거래)",
+      "value": 60478,
+      "unit": "gas",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "docs/deck/testnet_evidence.md",
+      "source_title": "온체인 기록 — amoy",
+      "source_org": "본 저장소",
+      "published": "2026-10-01",
+      "quote": "| 9 | 증명 폐기 … | 60,478 |",
+      "confidence": "high"
+    },
+    "REPO-GAS-SEOGU-REG": {
+      "label": "서구 가맹점 259곳 등록 가스 (4~6번 거래 합계, 사업당 1회)",
+      "value": 13645606,
+      "unit": "gas",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "docs/deck/testnet_evidence.md",
+      "source_title": "온체인 기록 — amoy",
+      "source_org": "본 저장소",
+      "published": "2026-10-01",
+      "quote": "5,264,877 + 5,264,829 + 3,115,900 (가맹점 화이트리스트 반영 100·100·59곳)",
+      "confidence": "high"
+    },
+    "REPO-GAS-DEPLOY": {
+      "label": "컨트랙트 배포 2건 가스 합계",
+      "value": 2601934,
+      "unit": "gas",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "docs/deck/testnet_evidence.md",
+      "source_title": "온체인 기록 — amoy (종류별 가스)",
+      "source_org": "본 저장소",
+      "published": "2026-10-01",
+      "quote": "| 컨트랙트 배포 | 2 | 2,601,934 |",
+      "confidence": "high"
+    },
+    "REPO-GAS-ISSUER": {
+      "label": "발급기관 등록 1건 가스 (3번 거래)",
+      "value": 152641,
+      "unit": "gas",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "docs/deck/testnet_evidence.md",
+      "source_title": "온체인 기록 — amoy",
+      "source_org": "본 저장소",
+      "published": "2026-10-01",
+      "quote": "| 3 | 발급기관 등록 … | 152,641 |",
+      "confidence": "high"
+    },
+    "REPO-GAS-REBIND": {
+      "label": "재발급 증명에 잔액 연결 1건 가스",
+      "value": 190330,
+      "unit": "gas",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "docs/deck/testnet_evidence.md",
+      "source_title": "온체인 기록 — amoy",
+      "source_org": "본 저장소",
+      "published": "2026-10-01",
+      "quote": "| 11 | 재발급 증명에 잔액 연결 … | 190,330 |",
+      "confidence": "high"
+    },
+    "REPO-SEOGU-SHOPS": {
+      "label": "서구 지정 가맹점(시연 허용 목록)",
+      "value": 259,
+      "unit": "곳",
+      "year": 2022,
+      "kind": "source",
+      "source_url": "docs/proposal/제안요약서_본문.txt",
+      "source_title": "제안요약서 (서구 가맹점 259곳)",
+      "source_org": "본 저장소",
+      "published": "2026",
+      "quote": "서구 가맹점 259곳",
+      "confidence": "high",
+      "note": "2022-11-01 공공데이터 기준"
+    },
+    "REPO-DAEGU-CONV": {
+      "label": "대구 급식카드 가맹점 중 편의점 (공공데이터 2022-11-01)",
+      "value": 1681,
+      "unit": "곳",
+      "year": 2022,
+      "kind": "source",
+      "source_url": "docs/proposal/제안요약서_본문.txt",
+      "source_title": "제안요약서",
+      "source_org": "본 저장소",
+      "published": "2026",
+      "quote": "급식카드 가맹점 4,659곳 중 편의점이 1,681곳(36.1%)",
+      "confidence": "high"
+    },
+    "REPO-DEMO-MONTHLY": {
+      "label": "시연 설정 — 아동 1명당 월 지원액",
+      "value": 150000,
+      "unit": "원/아동·월",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "app/config.py",
+      "source_title": "PROGRAM_MONTHLY_AMOUNT",
+      "source_org": "본 저장소",
+      "published": "2026",
+      "quote": "PROGRAM_MONTHLY_AMOUNT = 150000",
+      "confidence": "high",
+      "note": "시연 설정값이며 실제 제도 수치가 아니다."
+    },
+    "REPO-DEMO-PER-PAY": {
+      "label": "시연 설정 — 1회 결제 한도",
+      "value": 9000,
+      "unit": "원/회",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "app/config.py",
+      "source_title": "PROGRAM_MAX_PER_PAYMENT",
+      "source_org": "본 저장소",
+      "published": "2026",
+      "quote": "PROGRAM_MAX_PER_PAYMENT = 9000",
+      "confidence": "high",
+      "note": "2024년 대구 단가(9,000원)에 해당. 2026년 대구 단가는 10,000원(D-F14)."
+    },
+    "D-F01": {
+      "label": "전국 아동급식 지원 대상 아동 (2025.12 기준)",
+      "value": 272646,
+      "unit": "명",
+      "year": 2025,
+      "kind": "source",
+      "source_url": "https://www.index.go.kr/unity/potal/main/EachDtlPageDetail.do?idx_cd=2707",
+      "source_title": "e-나라지표 아동급식 지원현황",
+      "source_org": "보건복지부 아동보호자립과",
+      "published": "2026-02-02",
+      "quote": "'24년 272,400명 → '25년 272,646명으로 246명 증가",
+      "confidence": "high",
+      "note": "2024년 대비 +246명(0.09%) — 보합. \"반등\"이라 쓰지 않는다."
+    },
+    "D-F04": {
+      "label": "전국 결식아동 급식지원 예산 (지방비 100%, 단체급식·도시락 포함)",
+      "value": 562100000000,
+      "unit": "원/년",
+      "year": 2025,
+      "kind": "source",
+      "source_url": "https://www.opm.go.kr/opm/news/press-release.do?mode=download&articleNo=162622&attachNo=154734",
+      "source_title": "『결식아동 급식카드 운영실태 조사결과』 발표 보도자료",
+      "source_org": "국무조정실 정부합동 부패예방추진단·보건복지부",
+      "published": "2026-06-24",
+      "quote": "(예산현황) ’25년 기준 5,621억원(지방비 100%)",
+      "confidence": "high",
+      "note": "급식카드 외 단체급식·도시락을 모두 합한 금액 — 운영료 시장의 분모로 쓰지 않고 \"예산 절대 상한\"으로만 쓴다."
+    },
+    "D-F05": {
+      "label": "급식카드 운영 지방정부 수 / 급식카드 이용 아동",
+      "value": "182개 / 약 150,000명",
+      "unit": "개·명",
+      "year": 2025,
+      "kind": "source",
+      "source_url": "https://www.mohw.go.kr/board.es?mid=a10503010100&bid=0027&act=view&list_no=1490994",
+      "source_title": "『결식아동 급식카드 운영실태 조사결과』 발표",
+      "source_org": "보건복지부",
+      "published": "2026-06-24",
+      "quote": "2025년 기준 182개 지방정부에서 급식카드를 발급·운영 중이며 약 15만명의 아동이 급식카드를 이용하고 있다.",
+      "confidence": "high"
+    },
+    "D-F06": {
+      "label": "전국 급식카드 충전액 / 집행액 / 미집행(소멸)액",
+      "value": "2,207.4 / 2,036.1 / 171.3",
+      "unit": "억원",
+      "year": "2024(본문)·2025.1~8(표)",
+      "kind": "source",
+      "source_url": "https://www.opm.go.kr/opm/news/press-release.do?mode=download&articleNo=162622&attachNo=154734",
+      "source_title": "『결식아동 급식카드 운영실태 조사결과』 발표 보도자료 (참고2)",
+      "source_org": "국무조정실 정부합동 부패예방추진단·보건복지부",
+      "published": "2026-06-24",
+      "quote": "총 발급카드 160,877개 충전금액 2,207.4억원 집행금액 2,036.1억원 미집행액 171.3억원 … (92.2%) (7.8%)",
+      "confidence": "high",
+      "note": "본문은 ’24년 기준으로 서술, 표 제목은 ’25.1~8월 취합. 인용 시 둘 다 적는다. 미사용 원인: 낙인감 우려·사용방법 미숙지."
+    },
+    "D-F06-CHARGE": {
+      "label": "전국 급식카드 충전액 (운영료 시장 분모)",
+      "value": 220740000000,
+      "unit": "원",
+      "year": 2024,
+      "kind": "source",
+      "source_url": "https://www.opm.go.kr/opm/news/press-release.do?mode=download&articleNo=162622&attachNo=154734",
+      "source_title": "『결식아동 급식카드 운영실태 조사결과』 발표 보도자료 (참고2)",
+      "source_org": "국무조정실 정부합동 부패예방추진단·보건복지부",
+      "published": "2026-06-24",
+      "quote": "충전금액 2,207.4억원",
+      "confidence": "high"
+    },
+    "D-F07": {
+      "label": "전국 급식카드 결제 (2025.1~8월) — 카드·건수·금액",
+      "value": "156,548장 / 12,385,017건 / 209,616,326천원",
+      "unit": "장·건·천원",
+      "year": 2025,
+      "kind": "source",
+      "source_url": "https://www.opm.go.kr/opm/news/press-release.do?mode=download&articleNo=162622&attachNo=154734",
+      "source_title": "『결식아동 급식카드 운영실태 조사결과』 발표 보도자료 (참고2 부적정 업종 사용 현황)",
+      "source_org": "국무조정실 정부합동 부패예방추진단·보건복지부",
+      "published": "2026-06-24",
+      "quote": "전체 사용 (A) 156,548 12,385,017 209,616,326 / 부적정 업종 사용 (B) 21,958 90,420 1,247,623 / 비율 (B/A, %) 14.0 0.7 0.6",
+      "confidence": "high"
+    },
+    "D-F07-COUNT": {
+      "label": "전국 급식카드 결제 건수 (2025.1~8월)",
+      "value": 12385017,
+      "unit": "건",
+      "year": 2025,
+      "kind": "source",
+      "source_url": "https://www.opm.go.kr/opm/news/press-release.do?mode=download&articleNo=162622&attachNo=154734",
+      "source_title": "『결식아동 급식카드 운영실태 조사결과』 발표 보도자료 (참고2)",
+      "source_org": "국무조정실 정부합동 부패예방추진단·보건복지부",
+      "published": "2026-06-24",
+      "quote": "12,385,017",
+      "confidence": "high"
+    },
+    "D-F07-AMOUNT": {
+      "label": "전국 급식카드 결제 금액 (2025.1~8월)",
+      "value": 209616326000,
+      "unit": "원",
+      "year": 2025,
+      "kind": "source",
+      "source_url": "https://www.opm.go.kr/opm/news/press-release.do?mode=download&articleNo=162622&attachNo=154734",
+      "source_title": "『결식아동 급식카드 운영실태 조사결과』 발표 보도자료 (참고2)",
+      "source_org": "국무조정실 정부합동 부패예방추진단·보건복지부",
+      "published": "2026-06-24",
+      "quote": "209,616,326 (천원)",
+      "confidence": "high"
+    },
+    "D-F07-CARDS": {
+      "label": "전국 급식카드 사용 카드 수 (2025.1~8월)",
+      "value": 156548,
+      "unit": "장",
+      "year": 2025,
+      "kind": "source",
+      "source_url": "https://www.opm.go.kr/opm/news/press-release.do?mode=download&articleNo=162622&attachNo=154734",
+      "source_title": "『결식아동 급식카드 운영실태 조사결과』 발표 보도자료 (참고2)",
+      "source_org": "국무조정실 정부합동 부패예방추진단·보건복지부",
+      "published": "2026-06-24",
+      "quote": "156,548",
+      "confidence": "high"
+    },
+    "D-F07-IMPROPER": {
+      "label": "부적정 업종 결제 비율 (금액 기준)",
+      "value": 0.6,
+      "unit": "%",
+      "year": 2025,
+      "kind": "source",
+      "source_url": "https://www.opm.go.kr/opm/news/press-release.do?mode=download&articleNo=162622&attachNo=154734",
+      "source_title": "『결식아동 급식카드 운영실태 조사결과』 발표 보도자료 (참고2)",
+      "source_org": "국무조정실 정부합동 부패예방추진단·보건복지부",
+      "published": "2026-06-24",
+      "quote": "비율 (B/A, %) 14.0 0.7 0.6",
+      "confidence": "high"
+    },
+    "D-F08": {
+      "label": "심야 결제 92억(4.4%), 허위결제 55명 1.7억, 발급 관리 공백 인정",
+      "value": "92억원(4.4%) / 55명 약 1.7억원",
+      "unit": "억원·명",
+      "year": 2025,
+      "kind": "source",
+      "source_url": "https://www.opm.go.kr/opm/news/press-release.do?mode=download&articleNo=162622&attachNo=154734",
+      "source_title": "『결식아동 급식카드 운영실태 조사결과』 발표 보도자료",
+      "source_org": "국무조정실 정부합동 부패예방추진단·보건복지부",
+      "published": "2026-06-24",
+      "quote": "심야시간(22시~06시 이전) 92억원(전체 집행액의 4.4%) 사용 / 충전금 전액을 허위 결제하거나(총 55명, 약 1억 7천만원)",
+      "confidence": "high",
+      "note": "본문: '가상의 이름으로 카드를 발급하는 것이 가능한 상황이었다', '별도의 카드발급 시스템으로만 관리'. 개선안: 행복e음 등록 의무화, 결제제한 시스템 확대."
+    },
+    "D-F09": {
+      "label": "복지부 권고 급식단가 (2026)",
+      "value": 10000,
+      "unit": "원/식",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "https://www.opm.go.kr/opm/news/press-release.do?mode=download&articleNo=162622&attachNo=154734",
+      "source_title": "『결식아동 급식카드 운영실태 조사결과』 발표 보도자료 (참고1 사업개요)",
+      "source_org": "국무조정실 정부합동 부패예방추진단·보건복지부",
+      "published": "2026-06-24",
+      "quote": "(지원기준) 1식당 10,000원 이상(’26년 기준, 매년 복지부 권고-지방정부에서 결정)",
+      "confidence": "high"
+    },
+    "D-F10": {
+      "label": "복지부 권고단가 연도별 (2018~2025)",
+      "value": "4,000/4,000/5,000/6,000/7,000/8,000/9,000/9,500",
+      "unit": "원/식",
+      "year": "2018~2025",
+      "kind": "source",
+      "source_url": "https://www.mohw.go.kr/board.es?mid=a10409020000&bid=0026&list_no=1484637&act=view",
+      "source_title": "2025년 결식 아동 급식(지방이양) 업무 표준매뉴얼",
+      "source_org": "보건복지부",
+      "published": "2025-02-12",
+      "quote": "2024년：아동급식 단가 조정(8,000원 →9,000원 이상) 2025년：아동급식 단가 조정(9,000원 → 9,500원 이상)",
+      "confidence": "high"
+    },
+    "D-F11": {
+      "label": "대구 아동급식 지원단가 (2024.1)",
+      "value": 9000,
+      "unit": "원/식",
+      "year": 2024,
+      "kind": "source",
+      "source_url": "https://www.xn--o39akkz01az4ip7f4xzwoa.com/assets/pdf/2024%EB%85%84%EB%8F%84_%EA%B2%B0%EC%8B%9D%EC%95%84%EB%8F%99_%EA%B8%89%EC%8B%9D_%EC%97%85%EB%AC%B4_%ED%91%9C%EC%A4%80%EB%A7%A4%EB%89%B4%EC%96%BC.pdf",
+      "source_title": "2024년도 결식아동 급식 업무 표준매뉴얼 참고5",
+      "source_org": "보건복지부 (민간 사이트 사본 PDF)",
+      "published": "2024-01",
+      "quote": "3. 대구 7개구 2개군 9,000원",
+      "confidence": "high",
+      "note": "복지부 원본 게시글: https://mohw.go.kr/board.es?act=view&bid=0026&list_no=1480093&mid=a10409020000"
+    },
+    "D-F12": {
+      "label": "대구 아동급식 지원단가 (2025.1)",
+      "value": 9500,
+      "unit": "원/식",
+      "year": 2025,
+      "kind": "source",
+      "source_url": "https://www.mohw.go.kr/board.es?mid=a10409020000&bid=0026&list_no=1484637&act=view",
+      "source_title": "2025년 결식 아동 급식 업무 표준매뉴얼 참고6",
+      "source_org": "보건복지부",
+      "published": "2025-02-12",
+      "quote": "대구 7개구 2개군 9,500원",
+      "confidence": "high"
+    },
+    "D-F14": {
+      "label": "대구시 아동급식 지원단가 (2026, 시 누리집)",
+      "value": 10000,
+      "unit": "원/식",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "https://www.daegu.go.kr/woman/index.do?menu_id=00050143",
+      "source_title": "대구광역시 누리집 아동급식지원 (교육청소년과)",
+      "source_org": "대구광역시",
+      "published": "2026-03-06(최근수정)",
+      "quote": "지원단가 1식 10,000원 … 급식기관 사회복지관, 지역아동센터, 일반음식점, 편의점(CU, GS25, 7eleven, 이마트24), 할인점 푸드코트(이마트, 롯데마트), 식품권 등",
+      "confidence": "high"
+    },
+    "D-F15": {
+      "label": "대구 급식단가 2022 7,000 → 2023 8,000",
+      "value": "7,000 → 8,000",
+      "unit": "원/식",
+      "year": "2022→2023",
+      "kind": "source",
+      "source_url": "https://www.fnnews.com/news/202210261004003412",
+      "source_title": "대구시, 결식아동 급식카드 시스템 개편…사용처 확대",
+      "source_org": "파이낸셜뉴스",
+      "published": "2022-10-26",
+      "quote": "내년부터 결식 우려 아동 급식 단가를 7천원에서 8천원으로 1천원 인상하기로 했다.",
+      "confidence": "high"
+    },
+    "D-F16": {
+      "label": "2022-11 신한카드 전 가맹점 전환 — 가맹점 1천여→3만여 곳",
+      "value": "약 1,000 → 약 30,000",
+      "unit": "곳",
+      "year": 2022,
+      "kind": "source",
+      "source_url": "https://dgmbc.com/article/1GsshLA_v1z11vU",
+      "source_title": "대구시 \"아동 급식카드 마음 놓고 이용하세요\"",
+      "source_org": "대구MBC",
+      "published": "2022-10-26",
+      "quote": "대구시는 지난 7월부터 급식사업 수행 업체를 공개 모집해 신한카드사를 선정했고, 11월부터 카드사 전 가맹점에서 급식카드를 쓸 수 있도록 했습니다. 따라서 천여 곳에 불과했던 급식카드 가맹점이 3만여 곳으로 늘어납니다.",
+      "confidence": "high"
+    },
+    "D-F17": {
+      "label": "2022-11 가맹점 확대 뒤에도 문전박대 보도",
+      "value": "-",
+      "unit": "정성",
+      "year": 2022,
+      "kind": "source",
+      "source_url": "https://www.imaeil.com/page/view/2022112415113741035",
+      "source_title": "급식카드 대폭 손질했지만…여전히 문전박대 당하는 결식 아동",
+      "source_org": "매일신문",
+      "published": "2022-11-24",
+      "quote": "급식카드 가맹점은 기존 1천곳에서 3만여곳으로 대폭 늘었다.",
+      "confidence": "high"
+    },
+    "D-F18": {
+      "label": "대구 아동급식카드 가맹점 공공데이터 (2022-11-01)",
+      "value": 4659,
+      "unit": "곳",
+      "year": 2022,
+      "kind": "source",
+      "source_url": "https://www.data.go.kr/data/15109950/fileData.do",
+      "source_title": "대구광역시_아동급식카드가맹점정보_20221101",
+      "source_org": "공공데이터포털 (대구광역시)",
+      "published": "2022-11-01(기준일)",
+      "quote": "대구광역시_아동급식카드가맹점정보_20221101 (전체 행 4659)",
+      "confidence": "medium"
+    },
+    "D-F19": {
+      "label": "대구로 앱 급식카드 결제 (2023.6~8) 약 3만 건, 앱 내 가맹점 7,900여 곳, 배달팁 예산 3억",
+      "value": "약 30,000건(4.8%) / 7,900여 곳 / 3억원",
+      "unit": "건·곳·원",
+      "year": 2023,
+      "kind": "source",
+      "source_url": "https://www.ajunews.com/view/20231003161847877",
+      "source_title": "대구시, '대구로' 통한 결식아동 비대면 급식지원 서비스… 대통령상 수상",
+      "source_org": "아주경제",
+      "published": "2023-10-03",
+      "quote": "'대구로' 내 아동급식카드 결제 건수는 약 3만 건으로 6월부터 8월 전체 주문 건수의 4.8%를 차지했으며",
+      "confidence": "high"
+    },
+    "D-F21": {
+      "label": "대구 비대면 아동급식지원 플랫폼 구축 사업비 (과기정통부·NIA 공모, 재원 기사 미기재)",
+      "value": 2630000000,
+      "unit": "원",
+      "year": "2022~2023",
+      "kind": "source",
+      "source_url": "https://www.khan.co.kr/article/202305311523001",
+      "source_title": "\"눈칫밥 먹지 않도록\"…대구, '비대면 아동급식지원 플랫폼' 운영",
+      "source_org": "경향신문",
+      "published": "2023-05-31",
+      "quote": "그해 9월부터 6개월간 사업비 26억3000만원을 들여 아동급식 바우처 운용시스템 등을 구축했다.",
+      "confidence": "high",
+      "note": "아주경제 2022-09-15: 과기정통부·NIA 공모 선정. 국비인지 시비인지는 기사에 없음 — \"지자체 자체 발주 규모\"로 쓰지 않는다."
+    },
+    "D-F22": {
+      "label": "대구 서구 아동급식지원 본예산 (2025)",
+      "value": 3358936000,
+      "unit": "원",
+      "year": 2025,
+      "kind": "source",
+      "source_url": "https://www.dgs.go.kr/portal/contents.do?mid=0505010102",
+      "source_title": "2025년도 본예산 세출예산사업명세서 — 아동보육과",
+      "source_org": "대구광역시 서구",
+      "published": "2025-01-02",
+      "quote": "○아동급식지원 3,358,936 … 시 2,233,666 구 1,125,270",
+      "confidence": "high"
+    },
+    "D-F23": {
+      "label": "대구 서구 아동급식지원 본예산 (2026) — 시비 2,557,950천원 + 구비 1,120,950천원",
+      "value": 3678900000,
+      "unit": "원",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "https://www.dgs.go.kr/portal/contents.do?mid=0505011902",
+      "source_title": "2026년도 본예산 세출예산사업명세서 — 아동보육과",
+      "source_org": "대구광역시 서구",
+      "published": "2025-12-28",
+      "quote": "○아동급식지원 3,678,900 -조·석식 지원 1,962,000,000원 시 1,471,500 구 490,500 -방학중 중식 지원 1,260,900,000원 시 630,450 구 630,450 -학기중 토·공휴일 중식 지원(교특) 456,000,000원 시 456,000",
+      "confidence": "high",
+      "note": "조·석식은 시비 75%·구비 25%, 방학 중식 50:50, 토·공휴일 중식은 교육청 교특. 단체급식·도시락 포함 금액이며 명수·단가 산출근거는 없음."
+    },
+    "D-F24": {
+      "label": "서구 안내 — 급식카드는 관내 신한카드 가맹점(유해업소 제외)",
+      "value": "9,500원/1식 · 신한카드 관내 가맹점",
+      "unit": "원/식",
+      "year": 2025,
+      "kind": "source",
+      "source_url": "https://www.dgs.go.kr/portal/contents.do?mid=0303050000",
+      "source_title": "아동복지 — 결식아동 급식지원",
+      "source_org": "대구광역시 서구청",
+      "published": "열람 2026-10-06",
+      "quote": "급식단가 : 9,500원/1식 … 급식카드 이용방법 : 서구 관내 신한카드 가맹점(유해업소 제외)에서 사용",
+      "confidence": "medium"
+    },
+    "D-F26": {
+      "label": "달성군 2024 여름방학 지원 아동 1,846명 · '선불식 카드'(언론 표현)",
+      "value": 1846,
+      "unit": "명",
+      "year": 2024,
+      "kind": "source",
+      "source_url": "https://www.ajunews.com/view/20240801141818710",
+      "source_title": "대구 달성군, 방학 동안 취약계층 아동 대상 급식 지원",
+      "source_org": "아주경제",
+      "published": "2024-08-01",
+      "quote": "관내 취약계층 아동 1846명을 대상으로 아동급식을 지원한다 / 올해 1월부터 1식 기준을 9000원으로 인상해 운영하고 있다",
+      "confidence": "high",
+      "note": "'선불식 카드'는 언론 보도의 표현이지 정부 보도자료가 아니다."
+    },
+    "D-F28": {
+      "label": "광주광역시 2026 결식아동 급식 — 232억원·약 13,000명·가맹점 약 48,000곳·단가 10,000원 (대구 수치 아님)",
+      "value": "232억원 / 13,000명 / 48,000곳",
+      "unit": "억원·명·곳",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "https://www.newspim.com/news/view/20260105000497",
+      "source_title": "광주시, 결식아동 급식단가 500원 인상",
+      "source_org": "뉴스핌",
+      "published": "2026-01-05",
+      "quote": "광주시는 올해 결식 우려 아동 지원을 위해 총 232억원을 투입할 계획이다. 재원은 시비 155억원, 구비 52억원, 시교육청 25억원으로 마련한다",
+      "confidence": "high",
+      "note": "같은 기사: '약 1만3000여명이 혜택', '지역 내 가맹점 약 4만8000여곳'. 대구 전체 수치가 공개돼 있지 않아 광역시 1곳 참조 규모로만 쓴다."
+    },
+    "D-F28-BUDGET": {
+      "label": "광주 2026 결식아동 급식 예산 (참조 규모)",
+      "value": 23200000000,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "https://www.newspim.com/news/view/20260105000497",
+      "source_title": "광주시, 결식아동 급식단가 500원 인상",
+      "source_org": "뉴스핌",
+      "published": "2026-01-05",
+      "quote": "총 232억원을 투입할 계획",
+      "confidence": "high"
+    },
+    "D-F28-KIDS": {
+      "label": "광주 2026 지원 아동 (참조)",
+      "value": 13000,
+      "unit": "명",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "https://www.newspim.com/news/view/20260105000497",
+      "source_title": "광주시, 결식아동 급식단가 500원 인상",
+      "source_org": "뉴스핌",
+      "published": "2026-01-05",
+      "quote": "약 1만3000여명이 혜택을 받을 것으로 예상",
+      "confidence": "high"
+    },
+    "D-F28-SHOPS": {
+      "label": "광주 2026 가맹점 (참조)",
+      "value": 48000,
+      "unit": "곳",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "https://www.newspim.com/news/view/20260105000497",
+      "source_title": "광주시, 결식아동 급식단가 500원 인상",
+      "source_org": "뉴스핌",
+      "published": "2026-01-05",
+      "quote": "지역 내 가맹점 약 4만8000여곳",
+      "confidence": "high"
+    },
+    "D-F29": {
+      "label": "아동급식 2005년 지방이양, 2009~2010년만 한시 국비",
+      "value": "2005 지방이양",
+      "unit": "연혁",
+      "year": "2005~2010",
+      "kind": "source",
+      "source_url": "https://www.xn--o39akkz01az4ip7f4xzwoa.com/assets/pdf/2024%EB%85%84%EB%8F%84_%EA%B2%B0%EC%8B%9D%EC%95%84%EB%8F%99_%EA%B8%89%EC%8B%9D_%EC%97%85%EB%AC%B4_%ED%91%9C%EC%A4%80%EB%A7%A4%EB%89%B4%EC%96%BC.pdf",
+      "source_title": "2024년도 결식아동 급식 업무 표준매뉴얼 다. 연혁",
+      "source_org": "보건복지부",
+      "published": "2024-01",
+      "quote": "2005년：아동급식 지원사업 지방이양 / 2009∼2010년：경제위기로 인한 결식아동 증가에 따라 한시적 국비 지원",
+      "confidence": "high"
+    },
+    "D-F30": {
+      "label": "아동복지법 제35조 제3항(매년 급식최저단가)·제5항(조례로 지원기준·방법)",
+      "value": "아동복지법 제35조 제3항·제5항, 시행령 제36조 제1항",
+      "unit": "법조문",
+      "year": 2022,
+      "kind": "source",
+      "source_url": "https://www.mohw.go.kr/board.es?mid=a10409020000&bid=0026&list_no=1484637&act=view",
+      "source_title": "2025년 결식 아동 급식 업무 표준매뉴얼 — 급식지원 권고 단가 결정 방법",
+      "source_org": "보건복지부",
+      "published": "2025-02-12",
+      "quote": "(제35조 제3항) 국가와 지방자치단체는 매년 물가상승률 등을 반영한 급식최저단가를 결정하고 제2항제3호에 따른 급식지원 시 이를 반영하여 지원하여야 한다.",
+      "confidence": "high"
+    },
+    "D-F31": {
+      "label": "복지부 권고 — 편의점은 전체 가맹점의 20% 이하, 유흥·고급음식점 제외",
+      "value": 20,
+      "unit": "% 이하",
+      "year": "2024·2025",
+      "kind": "source",
+      "source_url": "https://www.xn--o39akkz01az4ip7f4xzwoa.com/assets/pdf/2024%EB%85%84%EB%8F%84_%EA%B2%B0%EC%8B%9D%EC%95%84%EB%8F%99_%EA%B8%89%EC%8B%9D_%EC%97%85%EB%AC%B4_%ED%91%9C%EC%A4%80%EB%A7%A4%EB%89%B4%EC%96%BC.pdf",
+      "source_title": "2024년도 결식아동 급식 업무 표준매뉴얼 — 급식 가맹점 지정",
+      "source_org": "보건복지부",
+      "published": "2024-01",
+      "quote": "- 편의점은 전체 가맹점 대비 20% 이하로 지정 권고 - 아동급식카드 사용 부적합 업소* 및 고급음식점(…)은 가맹점에서 제외",
+      "confidence": "high",
+      "note": "시연에 쓴 공공데이터 4,659곳 중 편의점 1,681곳(36.1%)이라 현 목록 자체가 권고를 넘는다 — \"코드로 강제\"라 쓰지 않는다."
+    },
+    "C-F01": {
+      "label": "영세가맹점(연매출 3억 이하) 우대수수료율 — 체크카드 0.15%·신용 0.40% (2025.8.14~)",
+      "value": 0.15,
+      "unit": "% (체크카드, 결제액 대비)",
+      "year": 2025,
+      "kind": "source",
+      "source_url": "https://www.korea.kr/news/policyNewsView.do?newsId=148953893",
+      "source_title": "우대수수료 적용되는 영세·중소 신용카드 가맹점 선정!",
+      "source_org": "금융위원회 (정책브리핑)",
+      "published": "2025-08-15",
+      "quote": "영세 (3억 원 이하) 신용카드 0.40% / 체크카드 0.15% … 영세·중소신용카드가맹점 306만 8천 개 … 전체 중 95.7%",
+      "confidence": "high"
+    },
+    "C-F10": {
+      "label": "대구 급식카드 운영사 — 2022-07-27 신한카드 선정, 종전 운영사 대구은행(현 iM뱅크), 2022-11-01 개편",
+      "value": "신한카드 선정 2022-07-27 / 개편 2022-11-01",
+      "unit": "-",
+      "year": 2022,
+      "kind": "source",
+      "source_url": "https://mw.imaeil.com/page/view/2022072811051362800",
+      "source_title": "대구시 아동급식카드 운영사, 신한카드와 손잡는다",
+      "source_org": "매일신문",
+      "published": "2022-07-28",
+      "quote": "대구시는 이달 27일 신한카드사를 대구시 아동급식카드 운영사로 최종 선정했다고 28일 밝혔다. … 기존 아동급식카드 운영을 맡아왔던 대구은행과 합의를 이루지 못해 어려움을 겪어왔다.",
+      "confidence": "high",
+      "note": "교체 사유는 '대구은행과 합의를 이루지 못해'까지만 말할 수 있다. 대구은행은 2022-11 개편 전까지 운영사였다('2022년 7월까지'가 아님)."
+    },
+    "C-F11": {
+      "label": "공공배달앱 '대구로' — 2021년 이후 시 재정 약 108억, 민간위탁 협약 2026-12-31 종료",
+      "value": 10800000000,
+      "unit": "원 (2021~2026 누적)",
+      "year": "2021~2026",
+      "kind": "source",
+      "source_url": "https://www.imaeil.com/page/view/2026050809465567709",
+      "source_title": "108억원 쏟아부은 대구로…이제는 생존력 입증할 때",
+      "source_org": "매일신문",
+      "published": "2026-05-10",
+      "quote": "2021년 이후 대구로에 투입된 대구시 재정이 약 108억원 규모",
+      "confidence": "high",
+      "note": "배달비·마케팅 지원이 섞인 금액이라 플랫폼 \"운영비\" 참조치로 쓰지 않는다. 협약 종료 시점(2026-12-31)만 일정 근거로 쓴다."
+    },
+    "C-F12": {
+      "label": "지역사랑상품권 발행액 2024 17.6조원 (지류 1.3·모바일 4.3·카드형 12.0조), 국비지원 발행 2025 22조·2026 24조",
+      "value": 17600000000000,
+      "unit": "원",
+      "year": 2024,
+      "kind": "source",
+      "source_url": "https://www.nabo.go.kr/board/file/down.do?fid=33318937",
+      "source_title": "지역사랑상품권 발행 및 관리체계 평가 (사업평가)",
+      "source_org": "국회예산정책처",
+      "published": "2025-11",
+      "quote": "상품권 발행액은 2024년 17.6조원이고, 2025년과 2026년은 … 국비지원 발행액만 각각 22조원, 24조원 예상",
+      "confidence": "high"
+    },
+    "C-F13": {
+      "label": "모바일·카드형 지역사랑상품권 운영대행 수수료 — 발행액의 0~1.1%, 0%면 가맹점 카드수수료로 대체",
+      "value": "0~1.1",
+      "unit": "% (발행액 대비)",
+      "year": 2024,
+      "kind": "source",
+      "source_url": "https://www.nabo.go.kr/board/file/down.do?fid=33318937",
+      "source_title": "지역사랑상품권 발행 및 관리체계 평가 (사업평가)",
+      "source_org": "국회예산정책처",
+      "published": "2025-11",
+      "quote": "발행액의 0~1.1% 내외 수준에서 운영대행사와 협약 － 운영대행사와 수수료율이 0%로 협약하는 경우도 있는데, 이 경우 운영대행사는 가맹점이 부담하는 결제수수료로 수익으로 대체하고 있음",
+      "confidence": "high",
+      "note": "대행사별(2024): A 0.6~1.1%(QR 가맹점 수수료 없음), B 0%·0.3%·정액, C 0.77%, D(서울시 협약업체) 0.525~0.665%, 지역은행 E~H 0.2% 이하."
+    },
+    "C-F13-SEOUL": {
+      "label": "서울시 협약업체(NABO D업체) 운영대행 수수료",
+      "value": "0.525~0.665",
+      "unit": "% (판매액 대비)",
+      "year": 2024,
+      "kind": "source",
+      "source_url": "https://www.nabo.go.kr/board/file/down.do?fid=33318937",
+      "source_title": "지역사랑상품권 발행 및 관리체계 평가 (사업평가)",
+      "source_org": "국회예산정책처",
+      "published": "2025-11",
+      "quote": "D업체(서울시 협약) 0.525~0.665%",
+      "confidence": "high"
+    },
+    "C-F14": {
+      "label": "지역사랑상품권 발행 10만원당 지자체 부담 운영수수료 — 평균 464원 (지류 2,346 · 모바일 728 · 카드형 86원)",
+      "value": "464 (지류 2,346 / 모바일 728 / 카드형 86)",
+      "unit": "원 / 발행 10만원당",
+      "year": 2024,
+      "kind": "source",
+      "source_url": "https://www.nabo.go.kr/board/file/down.do?fid=33318937",
+      "source_title": "지역사랑상품권 발행 및 관리체계 평가 (사업평가)",
+      "source_org": "국회예산정책처",
+      "published": "2025-11",
+      "quote": "상품권 발행액 10만원당 자치단체가 부담하는 수수료 비용은 평균적으로 464원으로 추정 ◦ 지류상품권이 2,346원, 모바일상품권 728원, 카드형상품권 86원",
+      "confidence": "high",
+      "note": "총 운영비 844.9억 ÷ 발행액 18조 2,059억. 평균 464원은 지류가 끌어올린 값 — 디지털 지갑 비교 앵커는 카드형 86원을 쓴다. 카드형 86원은 위탁수수료 0원 계약이 많아 낮게 나온 값이며 가맹점 부담은 별도."
+    },
+    "C-F14-CARD": {
+      "label": "카드형 지역사랑상품권 10만원당 지자체 부담 (디지털 비교 앵커)",
+      "value": 86,
+      "unit": "원 / 10만원",
+      "year": 2024,
+      "kind": "source",
+      "source_url": "https://www.nabo.go.kr/board/file/down.do?fid=33318937",
+      "source_title": "지역사랑상품권 발행 및 관리체계 평가 (사업평가)",
+      "source_org": "국회예산정책처",
+      "published": "2025-11",
+      "quote": "카드형상품권 86원",
+      "confidence": "high"
+    },
+    "C-F14-OPEX": {
+      "label": "지역사랑상품권 2024 지자체 운영비 총액 (대체 대상 시장)",
+      "value": 84489000000,
+      "unit": "원",
+      "year": 2024,
+      "kind": "source",
+      "source_url": "https://www.nabo.go.kr/board/file/down.do?fid=33318937",
+      "source_title": "지역사랑상품권 발행 및 관리체계 평가 (사업평가)",
+      "source_org": "국회예산정책처",
+      "published": "2025-11",
+      "quote": "운영비(B) … 합계 84,489백만원 / 발행액(A) 합계 182,059억원",
+      "confidence": "high"
+    },
+    "C-F15": {
+      "label": "10만원 발행 시 지자체 0~1,100원 + 가맹점 카드수수료 150~1,150원 (QR결제 시 가맹점 수수료 없음)",
+      "value": "지자체 0~1,100 + 가맹점 150~1,150",
+      "unit": "원 / 10만원",
+      "year": 2025,
+      "kind": "source",
+      "source_url": "https://www.nabo.go.kr/board/file/down.do?fid=33318937",
+      "source_title": "지역사랑상품권 발행 및 관리체계 평가 (사업평가)",
+      "source_org": "국회예산정책처",
+      "published": "2025-11",
+      "quote": "상품권 10만원 발행(1만원권 10장) 시 자치단체에서 부담하는 수수료는 지류상품권이 1,500 ~ 3,000원, 디지털형상품권이 0 ~ 1,100원임 … 카드결제수수료: 10만원 결제 시 150 ~ 1,150원의 비용 발생 … QR결제 시 수수료: 없음",
+      "confidence": "high"
+    },
+    "C-F17": {
+      "label": "충북 2026 지역화폐 운영수수료 — 청주 정액 연 4.7억(발행 3,650억), 10만원당 129~1,000원",
+      "value": "청주 정액 470,000,000원/년 · 10만원당 129~1,000원",
+      "unit": "원",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "https://www.ccreview.co.kr/news/articleView.html?idxno=358749",
+      "source_title": "충북도내 지역사랑상품권 운영 수수료, 시·군마다 제각각",
+      "source_org": "충청리뷰",
+      "published": "2026-09-30",
+      "quote": "10만원어치를 발행할 때 드는 수수료로 바꾸면 보은과 단양이 1000원, 청주가 129원, 음성이 132원이다. 7.8배 차이다.",
+      "confidence": "high",
+      "note": "원문: '청주시는 정액으로 지난해와 올해 연간 4억7000만원', '옥천 3년 4억5000만원'. 정액 사례는 지역화폐 규모(수천억 발행)라 아동급식 단일 사업에 그대로 적용하지 않는다."
+    },
+    "C-F18": {
+      "label": "부산 동백전 운영대행 수수료 — 2020 KT 97억(0.33%) → 2021 코나아이 0.053%(낙찰 3.8억) → 2022 재선정 0.1%(3년 3조6,400억)",
+      "value": "0.33% → 0.053% → 0.1%",
+      "unit": "% (발행액 대비)",
+      "year": "2020~2022",
+      "kind": "source",
+      "source_url": "https://mobile.busan.com/view/busan/view.php?code=2022012318552734737",
+      "source_title": "동백전 사업에서 수익 내지 않겠다 부산은행 파격 선언",
+      "source_org": "부산일보",
+      "published": "2022-01-23",
+      "quote": "향후 3년간 동백전 운영대행사에 주어지는 수수료는 예상 발행액 3조 6400억 원의 0.1%다.",
+      "confidence": "high",
+      "note": "97억(0.33%)은 2020년 KT 조건(부산일보 2021-02-15 https://www.busan.com/view/busan/view.php?code=2021021515375712933 ; 시사저널 2021-05-30 https://www.sisajournal.com/news/articleView.html?idxno=217649). 2021년 코나아이 0.053%·낙찰가 3.8억."
+    },
+    "C-F19": {
+      "label": "코나아이 인천e음 — 지자체 지급 운영비 0원, 카드 결제수수료가 유일한 수익원 (회사 측 주장)",
+      "value": 0,
+      "unit": "원 (지자체 지급 운영비)",
+      "year": 2025,
+      "kind": "source",
+      "source_url": "https://v.daum.net/v/20251030151847297",
+      "source_title": "코나아이, 인천e음 특혜 논란에 입 열었다…운영비 제로",
+      "source_org": "다음뉴스(전재)",
+      "published": "2025-10-30",
+      "quote": "충전·환불 수수료, 시스템 개발 및 운영비용, 고객센터 인력 운영 등과 같은 모든 비용을 전액 자체 부담 중 … 유일한 수익원인 카드 결제 수수료도 최소 수준으로 유지",
+      "confidence": "medium"
+    },
+    "C-F20": {
+      "label": "카드사 — 지역화폐 앱 개발비 ≈ 발행수수료, 수익보다 고객 확보를 보고 입찰 (업계 발언)",
+      "value": "-",
+      "unit": "정성",
+      "year": 2022,
+      "kind": "source",
+      "source_url": "https://www.mt.co.kr/finance/2022/01/18/2022011115522949074",
+      "source_title": "\"플랫폼 고객 잡아라\"... 30조원 지역화폐 판매대행 뛰어든 카드사",
+      "source_org": "머니투데이",
+      "published": "2022-01-18",
+      "quote": "카드업계에 따르면 지역화폐 운영·판매대행을 위한 앱 개발비는 지자체에서 받는 발행 수수료와 맞먹는 것으로 알려졌다.",
+      "confidence": "medium"
+    },
+    "C-F21": {
+      "label": "지역화폐 충전금 잔액 2조5,465억의 37.3%(9,507억)가 민간 대행사 계좌에 (2021-01)",
+      "value": 37.3,
+      "unit": "%",
+      "year": 2021,
+      "kind": "source",
+      "source_url": "https://www.mt.co.kr/tech/2021/06/04/2021060311474062477",
+      "source_title": "[단독]15조로 커진 지역화폐, 지자체 관리·신탁 계약 바꾼다",
+      "source_org": "머니투데이",
+      "published": "2021-06-04",
+      "quote": "지난 1월 기준 지역화폐 전체 충전금 잔액(2조5465억 원)의 37.3%( 9507억 원)가 민간기업 계좌에 보관돼 있다.",
+      "confidence": "high"
+    },
+    "C-F22": {
+      "label": "서울사랑상품권 판매대행 2026~2028 — 비예산(판매금액 비례 발행수수료), 협약 3년",
+      "value": "비예산, 2025-12-15~2028-12-31",
+      "unit": "계약 구조",
+      "year": "2026~2028",
+      "kind": "source",
+      "source_url": "https://news.seoul.go.kr/economy/archives/570197",
+      "source_title": "26년 서울페이 판매대행점 선정 안내",
+      "source_org": "서울특별시",
+      "published": "2026-01-05",
+      "quote": "협약기간 : '25.12.15. ~ '28.12.31.(1년 연장 가능) … 비예산 (상품권 판매금액에 따른 발행수수료 지급)",
+      "confidence": "high"
+    },
+    "C-F23": {
+      "label": "대구행복페이 — 운영대행 대구은행(현 iM뱅크, 2021-12 재선정·2024-12까지), 연매출 10억 이하 가맹점 카드수수료 최대 1% 시가 지원",
+      "value": "최대 1% 시 지원",
+      "unit": "%",
+      "year": "2021~2024",
+      "kind": "source",
+      "source_url": "https://www.hankookilbo.com/news/article/A2022031514420001242",
+      "source_title": "스마트폰으로 결제...진화하는 대구사랑상품권 '대구행복페이'",
+      "source_org": "한국일보",
+      "published": "2022-03-15",
+      "quote": "연매출 10억 원 이하 가맹점에 대해서는 카드결제 수수료를 최대 1% 전액 지원하는 방식",
+      "confidence": "high",
+      "note": "대구행복페이는 2023년 발행 중단, 후속은 대구로페이. 현 대구로페이의 가맹점 수수료 부담 구조는 출처 없음 — 과거 제도의 수치를 현 제도에 적용하지 않는다."
+    },
+    "C-F24": {
+      "label": "대구로페이 — 2025 발행 3,968억·130만 명·충전 5,472억, 2026 3,000억 규모 2026-02-02 판매",
+      "value": "3,968억(2025) / 3,000억(2026)",
+      "unit": "원",
+      "year": "2025~2026",
+      "kind": "source",
+      "source_url": "https://www.sentv.co.kr/article/view/sentv202601250017",
+      "source_title": "대구시, 총 3천억 원 규모 '대구로페이' 2월 2일 판매 개시",
+      "source_org": "서울경제TV",
+      "published": "2026-01-25",
+      "quote": "지난해 대구로페이는 총 3,968억 원 발행됐으며, 130만 명 이상이 할인·비할인을 포함해 총 5,472억 원을 충전·사용",
+      "confidence": "high",
+      "note": "130만 명은 연간 누적 이용자이지 월 충전자가 아니다. 할인율은 인용 원문에 없어 쓰지 않는다. 운영대행 수수료율·시 지급 운영비는 미확인."
+    },
+    "C-F24-2026": {
+      "label": "대구로페이 2026 발행 계획",
+      "value": 300000000000,
+      "unit": "원",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "https://www.sentv.co.kr/article/view/sentv202601250017",
+      "source_title": "대구시, 총 3천억 원 규모 '대구로페이' 2월 2일 판매 개시",
+      "source_org": "서울경제TV",
+      "published": "2026-01-25",
+      "quote": "총 3천억 원 규모 '대구로페이' 2월 2일 판매 개시",
+      "confidence": "high"
+    },
+    "C-F24-2025": {
+      "label": "대구로페이 2025 발행 실적",
+      "value": 396800000000,
+      "unit": "원",
+      "year": 2025,
+      "kind": "source",
+      "source_url": "https://www.sentv.co.kr/article/view/sentv202601250017",
+      "source_title": "대구시, 총 3천억 원 규모 '대구로페이' 2월 2일 판매 개시",
+      "source_org": "서울경제TV",
+      "published": "2026-01-25",
+      "quote": "지난해 대구로페이는 총 3,968억 원 발행",
+      "confidence": "high"
+    },
+    "C-F24-USERS": {
+      "label": "대구로페이 2025 이용자 (연 누적)",
+      "value": 1300000,
+      "unit": "명",
+      "year": 2025,
+      "kind": "source",
+      "source_url": "https://www.sentv.co.kr/article/view/sentv202601250017",
+      "source_title": "대구시, 총 3천억 원 규모 '대구로페이' 2월 2일 판매 개시",
+      "source_org": "서울경제TV",
+      "published": "2026-01-25",
+      "quote": "130만 명 이상이",
+      "confidence": "high"
+    },
+    "C-F25": {
+      "label": "2011 복지부 전자바우처 자체결제망 전환 — 연 80억 카드수수료 제거 (공공 직영 선례)",
+      "value": 8000000000,
+      "unit": "원/년 (2011 카드수수료)",
+      "year": 2011,
+      "kind": "source",
+      "source_url": "https://www.etoday.co.kr/news/view/496915",
+      "source_title": "사회서비스 전자바우처 카드 수수료 부담 없앤다",
+      "source_org": "이투데이",
+      "published": "2011-10-31",
+      "quote": "이로 인해 연간 80억원이 넘는 카드수수료와 함께 위탁 계약기간이 만료될 때마다 카드 교체 등 이용자 불편이 문제로 제기됐다.",
+      "confidence": "medium"
+    },
+    "K-F01": {
+      "label": "POL 원화 시세 — 업비트 KRW-POL 2026-10-06 일봉 종가",
+      "value": 146,
+      "unit": "KRW/POL",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "https://api.upbit.com/v1/candles/days?market=KRW-POL&count=3",
+      "source_title": "Upbit Open API — KRW-POL 일봉",
+      "source_org": "업비트",
+      "published": "2026-10-06",
+      "quote": "\"candle_date_time_kst\":\"2026-10-06T09:00:00\",\"opening_price\":147.00000000,\"high_price\":150.00000000,\"low_price\":145.00000000,\"trade_price\":146.00000000",
+      "confidence": "high"
+    },
+    "K-F05": {
+      "label": "Polygon PoS 메인넷 가스 단가 — base 230.928 + priority 25 gwei (Gas Station v2, 2026-10-06 23:10 UTC)",
+      "value": 255.928,
+      "unit": "gwei",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "https://gasstation.polygon.technology/v2",
+      "source_title": "Polygon Gas Station v2 (mainnet)",
+      "source_org": "Polygon Labs",
+      "published": "2026-10-06 23:10:01 UTC",
+      "quote": "\"standard\":{\"maxPriorityFee\":25,\"maxFee\":371.391910226} … \"estimatedBaseFee\":230.927940151,\"blockTime\":1.5,\"blockNumber\":95082017",
+      "confidence": "high"
+    },
+    "K-F06": {
+      "label": "Polygon 메인넷 최소 priority fee 25 gwei (가스 단가 하한)",
+      "value": 25,
+      "unit": "gwei",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "https://docs.polygon.technology/tools/gas/polygon-gas-station/",
+      "source_title": "Polygon Developer Docs — Polygon Gas Station",
+      "source_org": "Polygon Labs",
+      "published": "접속 2026-10-06",
+      "quote": "On Polygon Chain mainnet, a minimum priority fee of 25 gWei is required.",
+      "confidence": "high"
+    },
+    "K-F08": {
+      "label": "Polygon 공식 블로그 — base fee ~151 gwei·priority 스파이크 ~1,300 gwei 관측 (2026-03)",
+      "value": 1300,
+      "unit": "gwei (priority spike)",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "https://polygon.technology/blog/polygon-just-made-transaction-fees-more-predictable-for-institutions",
+      "source_title": "Polygon Just Made Transaction Fees More Predictable for Institutions",
+      "source_org": "Polygon Labs",
+      "published": "2026-03-16",
+      "quote": "In observed cases, the base fee sat around 151 gwei while priority fees spiked to roughly 1,300 gwei. The expected priority fee floor is 25 gwei.",
+      "confidence": "high"
+    },
+    "K-F09": {
+      "label": "공개 RPC 실측 eth_gasPrice 267.90 gwei (2026-10-06 23:11 UTC)",
+      "value": 267.899,
+      "unit": "gwei",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "https://polygon-bor-rpc.publicnode.com",
+      "source_title": "Polygon PoS 공개 RPC (eth_gasPrice)",
+      "source_org": "publicnode (실측)",
+      "published": "2026-10-06 23:11 UTC",
+      "quote": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":\"0x3e600b64f9\"}",
+      "confidence": "medium"
+    },
+    "K-F11": {
+      "label": "2026-09 월평균 base 239 + priority 154 gwei (비공식 집계)",
+      "value": 393,
+      "unit": "gwei",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "https://poltrack.io/report",
+      "source_title": "POLTRACK — Polygon Chain Report 2026",
+      "source_org": "POLTRACK (비공식)",
+      "published": "Data through Oct 5, 2026",
+      "quote": "September | 239 | 154 | $0.0137",
+      "confidence": "low"
+    },
+    "K-F14": {
+      "label": "대구체인 — 대구시 공식 사이트 '수수료 무료', 신청 (재)대구테크노파크, 기술지원 (주)루트랩",
+      "value": 0,
+      "unit": "원 (이용 수수료)",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "https://www.daegu.go.kr/daeguchain/",
+      "source_title": "전국지자체 최초 블록체인 플랫폼, 대구 체인",
+      "source_org": "대구광역시",
+      "published": "접속 2026-10-06",
+      "quote": "수수료 무료 무료로 부담없이 강력한 블록체인 서비스를 구축해 보세요.",
+      "confidence": "high"
+    },
+    "K-F16": {
+      "label": "D마일 — 대구로페이(iM샵, iM뱅크 운영)·iM원패스로 전환, 가입은 다대구 앱",
+      "value": "-",
+      "unit": "-",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "https://www.daegu.go.kr/daeguchain/dadaegu/dmile",
+      "source_title": "디마일 이란? (대구체인 사이트)",
+      "source_org": "대구광역시",
+      "published": "접속 2026-10-06",
+      "quote": "iM뱅크(구 대구은행)에서 운영하는 iM샵 앱을 설치하고 회원 가입을 하셔야 마일리지 전환이 가능합니다.",
+      "confidence": "high"
+    },
+    "K-F20": {
+      "label": "대구 블록체인·AI 융합 사업 2026 — 국비·시비 각 24억, 총 48억",
+      "value": 4800000000,
+      "unit": "원",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "https://www.kbmaeil.com/article/20260315500281",
+      "source_title": "대구시, 블록체인·AI 융합 기반 미래 산업생태계 조성 본격화",
+      "source_org": "경북매일",
+      "published": "2026-03-15",
+      "quote": "올해 국비와 시비 각 24억 원씩 총 48억 원을 투입한다",
+      "confidence": "high"
+    },
+    "K-F21": {
+      "label": "대구체인 메인넷 구축 착수 — 시비 21억 (2023-10), 루트랩·소셜인프라테크 컨소시엄",
+      "value": 2100000000,
+      "unit": "원 (시비)",
+      "year": 2023,
+      "kind": "source",
+      "source_url": "https://kbmaeil.com/article/202310030373109",
+      "source_title": "2030년까지 블록체인 기업 100개 육성",
+      "source_org": "경북매일",
+      "published": "2023-10-03",
+      "quote": "대구시는 시비 21억을 들여 블록체인 메인넷 개발에 착수했다고 3일 밝혔다.",
+      "confidence": "high"
+    },
+    "K-F26": {
+      "label": "대구시 뉴스룸 — '다대구'·'D마일' 운영 주체는 대구시",
+      "value": "-",
+      "unit": "-",
+      "year": 2023,
+      "kind": "source",
+      "source_url": "https://info.daegu.go.kr/newshome/mtnmain.php?mtnkey=articleview&mkey=1&aid=262750",
+      "source_title": "ABB 중심도시, 대구",
+      "source_org": "대구광역시 뉴스룸",
+      "published": "2023-11-07",
+      "quote": "블록체인 기반 간편인증 서비스인 '다대구'와 민간·공공 마일리지를 통합하는 전자지갑 'D마일'을 운영하고 있으며",
+      "confidence": "high"
+    },
+    "K-F27": {
+      "label": "다대구(대구ID) 운영 부서 — 대구시 반도체소프트웨어과",
+      "value": "반도체소프트웨어과",
+      "unit": "운영 부서",
+      "year": 2026,
+      "kind": "source",
+      "source_url": "https://www.daegu.go.kr/index.do?menu_id=00933969",
+      "source_title": "대구 공공앱 소개",
+      "source_org": "대구광역시",
+      "published": "접속 2026-10-06",
+      "quote": "대구ID는 시민들에게 편리한 서비스를 제공하는 블록체인 기술 기반 통합 모바일 신원증명 서비스입니다.",
+      "confidence": "high"
+    },
+    "K-F28": {
+      "label": "대구체인(메인넷) 전자지갑이 실제 시민 서비스(스탬프투어 배지)에 운영 중",
+      "value": "-",
+      "unit": "-",
+      "year": 2024,
+      "kind": "source",
+      "source_url": "https://info.daegu.go.kr/newshome/mtnmain.php?aid=269315&bpage=1&mkey=scatelist&mkey2=1&mtnkey=articleview&stext=",
+      "source_title": "ABB 과학행정 2탄! 다대구앱과 함께하는 연말 여행, 스탬프투어로 경품과 디지털 배지를",
+      "source_org": "대구광역시 뉴스룸",
+      "published": "2024-12-23",
+      "quote": "대구체인(메인넷) 전자지갑에 안전하게 보관하고 관리할 수 있다",
+      "confidence": "high"
+    },
+    "ASSUME-GAS-EQUAL": {
+      "label": "메인넷 가스량 = Amoy 테스트넷 실측 가스량",
+      "value": true,
+      "unit": "-",
+      "year": 2026,
+      "kind": "assumption",
+      "basis": "같은 EVM 바이트코드·같은 입력이면 가스량이 같다. 메인넷 실측은 없음."
+    },
+    "ASSUME-PRICE-SNAPSHOT": {
+      "label": "가스 단가·POL 시세를 2026-10-06 스냅샷으로 고정",
+      "value": "255.928 gwei · 146원/POL",
+      "unit": "-",
+      "year": 2026,
+      "kind": "assumption",
+      "basis": "K-F05·K-F01. 시나리오 전 기간 고정 — 변동 범위는 CHAIN-PAY-LOW·CHAIN-PAY-SEP 로 보인다."
+    },
+    "ASSUME-SEOGU-ALL-CARD": {
+      "label": "서구 2026 본예산 전액이 1식 단위 카드형 결제로 집행된다 (상한 가정)",
+      "value": true,
+      "unit": "-",
+      "year": 2026,
+      "kind": "assumption",
+      "basis": "실제는 단체급식·도시락이 포함돼 결제 건수는 이보다 적다. 하한은 전국 평균 결제액으로 나눈 값."
+    },
+    "ASSUME-UNIT-10000": {
+      "label": "1식 = 10,000원 (2026 대구시 단가)",
+      "value": 10000,
+      "unit": "원/식",
+      "year": 2026,
+      "kind": "assumption",
+      "basis": "D-F14·D-F09. 시연 설정 9,000원은 쓰지 않는다(2024 단가)."
+    },
+    "ASSUME-GRANT-MONTHLY": {
+      "label": "아동 1명당 월 1회 지급, 아동 수 = 예산 ÷ (시연 월 지원액 150,000원 × 12)",
+      "value": 2044,
+      "unit": "명 (서구 시나리오값)",
+      "year": 2026,
+      "kind": "assumption",
+      "basis": "서구 아동 수는 공개 자료에 없음. 시연 설정(REPO-DEMO-MONTHLY)으로 역산한 시나리오값. 교차확인: 달성군 2024 여름방학 1,846명(D-F26)."
+    },
+    "ASSUME-FEE-RATE-BASE": {
+      "label": "운영료율 기본값 = 지급액의 0.1% (부산 동백전 2022 재선정 조건)",
+      "value": 0.001,
+      "unit": "비율",
+      "year": 2022,
+      "kind": "assumption",
+      "basis": "C-F18. 디지털 지갑 비교 앵커 카드형 86원/10만(0.086%, C-F14-CARD)과 같은 자릿수. 상한은 NABO 1.1%(C-F13), 서울 협약업체 0.525~0.665%(C-F13-SEOUL)."
+    },
+    "ASSUME-MERCHANT-SMALL": {
+      "label": "급식 가맹점은 모두 연매출 3억 이하 영세 구간(체크카드 0.15%)",
+      "value": 0.0015,
+      "unit": "비율",
+      "year": 2025,
+      "kind": "assumption",
+      "basis": "C-F01: 전체 가맹점의 95.7%가 영세·중소. 가맹점 수수료 \"절감(목표)\" 계산에만 쓴다 — 지자체 절감으로 세지 않는다."
+    },
+    "ASSUME-NAT-ANNUALIZE": {
+      "label": "전국 2025년 1~8월 실적을 12개월로 비례 환산 (×12/8)",
+      "value": 1.5,
+      "unit": "배",
+      "year": 2025,
+      "kind": "assumption",
+      "basis": "D-F07. 방학(7~8월) 비중이 커 상한에 가까울 수 있다."
+    },
+    "ASSUME-DRP-AVG-PAY": {
+      "label": "대구로페이 결제 1건 평균 = 급식카드 전국 평균 16,925원",
+      "value": 16925,
+      "unit": "원/건",
+      "year": 2025,
+      "kind": "assumption",
+      "basis": "대구로페이 건당 결제액은 출처 없음. 급식카드 평균(NAT-AVG-PAY)을 대신 쓴다 — 지역화폐는 결제 단위가 달라 오차가 크다."
+    },
+    "ASSUME-DRP-CHARGE-UPPER": {
+      "label": "대구로페이 충전(지급) 횟수 상한 = 연 누적 이용자 130만 명 × 월 1회",
+      "value": 15600000,
+      "unit": "회/년 (상한)",
+      "year": 2026,
+      "kind": "assumption",
+      "basis": "C-F24-USERS. 130만은 연 누적 이용자라 월 충전자보다 크다 — 상한으로만 쓴다."
+    },
+    "ASSUME-HORIZON-3Y": {
+      "label": "시나리오 기간 3년 (운영대행 협약 3년 관행)",
+      "value": 3,
+      "unit": "년",
+      "year": 2026,
+      "kind": "assumption",
+      "basis": "동백전 3년(C-F18)·서울페이 3년(C-F22)·옥천 3년(C-F17). 연간 수치가 1차이고 3년 누적은 참고."
+    },
+    "ASSUME-NOT-COUNTED": {
+      "label": "미산정(출처 없음 — 수치 넣지 않음)",
+      "value": [
+        "서버·고객센터·인건비·KYC·가맹점 관리 운영비",
+        "토큰→원화 가맹점 정산 송금(펌뱅킹) 비용",
+        "POL 매입·보유에 따른 회계·환위험 비용",
+        "구축비 제안가",
+        "대구시-신한카드 급식카드 계약 조건(수수료율·운영비)",
+        "대구로페이 운영대행 수수료율",
+        "대구시 전체 아동급식 예산·아동 수"
+      ],
+      "unit": "-",
+      "year": 2026,
+      "kind": "assumption",
+      "basis": "모든 \"순수입\"은 운영료 − 체인비이며 위 항목이 빠져 있다. 숫자 옆에 붙여 쓴다."
+    },
+    "CHAIN-PAY-POL": {
+      "label": "결제 1건 POL",
+      "value": 0.036559,
+      "unit": "POL",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "142,848 gas × 255.928 gwei × 1e-9",
+      "inputs": [
+        "REPO-GAS-PAY",
+        "K-F05"
+      ]
+    },
+    "CHAIN-PAY-KRW": {
+      "label": "결제 1건 체인 비용 (Polygon 메인넷 단가, 2026-10-06)",
+      "value": 5.34,
+      "unit": "원/건",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "142,848 gas × 255.928 gwei × 1e-9 × 146원/POL = 0.036559 POL × 146",
+      "inputs": [
+        "REPO-GAS-PAY",
+        "K-F05",
+        "K-F01",
+        "ASSUME-GAS-EQUAL"
+      ],
+      "note": "RPC 실측 267.899 gwei(K-F09)면 5.59원. 발표에서는 \"약 5원\"으로 말한다."
+    },
+    "CHAIN-PAY-LOW": {
+      "label": "결제 1건 — 가스 단가 하한 25 gwei (base fee 0 가정, 이론 최저)",
+      "value": 0.52,
+      "unit": "원/건",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "142,848 × 25 gwei × 1e-9 × 146",
+      "inputs": [
+        "REPO-GAS-PAY",
+        "K-F06",
+        "K-F01"
+      ]
+    },
+    "CHAIN-PAY-SEP": {
+      "label": "결제 1건 — 2026-09 월평균 393 gwei (비공식 집계)",
+      "value": 8.2,
+      "unit": "원/건",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "142,848 × 393 gwei × 1e-9 × 146",
+      "inputs": [
+        "REPO-GAS-PAY",
+        "K-F11",
+        "K-F01"
+      ],
+      "note": "K-F11은 신뢰도 낮음 — 범위의 상단 참고치."
+    },
+    "CHAIN-GRANT-KRW": {
+      "label": "지급 1건 체인 비용",
+      "value": 8.26,
+      "unit": "원/건",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "221,134 × 255.928 gwei × 1e-9 × 146",
+      "inputs": [
+        "REPO-GAS-GRANT",
+        "K-F05",
+        "K-F01"
+      ]
+    },
+    "CHAIN-REVOKE-KRW": {
+      "label": "폐기 1건 체인 비용",
+      "value": 2.26,
+      "unit": "원/건",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "60,478 × 255.928 gwei × 1e-9 × 146",
+      "inputs": [
+        "REPO-GAS-REVOKE",
+        "K-F05",
+        "K-F01"
+      ]
+    },
+    "CHAIN-REBIND-KRW": {
+      "label": "재발급 잔액 연결 1건 체인 비용",
+      "value": 7.11,
+      "unit": "원/건",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "190,330 × 255.928 gwei × 1e-9 × 146",
+      "inputs": [
+        "REPO-GAS-REBIND",
+        "K-F05",
+        "K-F01"
+      ]
+    },
+    "CHAIN-SEOGU-REG-KRW": {
+      "label": "서구 가맹점 259곳 등록 체인 비용 (사업당 1회)",
+      "value": 509.87,
+      "unit": "원 (1회)",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "13,645,606 × 255.928 gwei × 1e-9 × 146",
+      "inputs": [
+        "REPO-GAS-SEOGU-REG",
+        "K-F05",
+        "K-F01"
+      ]
+    },
+    "CHAIN-PER-SHOP-GAS": {
+      "label": "가맹점 1곳 등록 가스",
+      "value": 52686,
+      "unit": "gas",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "13,645,606 ÷ 259",
+      "inputs": [
+        "REPO-GAS-SEOGU-REG",
+        "REPO-SEOGU-SHOPS"
+      ]
+    },
+    "CHAIN-PER-SHOP-KRW": {
+      "label": "가맹점 1곳 등록 체인 비용",
+      "value": 1.97,
+      "unit": "원/곳",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "52,686 gas × 255.928 gwei × 1e-9 × 146",
+      "inputs": [
+        "CHAIN-PER-SHOP-GAS",
+        "K-F05",
+        "K-F01"
+      ]
+    },
+    "CHAIN-DEPLOY-KRW": {
+      "label": "컨트랙트 배포 2건 체인 비용",
+      "value": 97.22,
+      "unit": "원 (1회)",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "2,601,934 × 255.928 gwei × 1e-9 × 146",
+      "inputs": [
+        "REPO-GAS-DEPLOY",
+        "K-F05",
+        "K-F01"
+      ]
+    },
+    "CHAIN-ISSUER-KRW": {
+      "label": "발급기관 1곳 등록 체인 비용",
+      "value": 5.7,
+      "unit": "원/곳",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "152,641 × 255.928 gwei × 1e-9 × 146",
+      "inputs": [
+        "REPO-GAS-ISSUER",
+        "K-F05",
+        "K-F01"
+      ]
+    },
+    "CHAIN-SETUP-ONE-PROGRAM": {
+      "label": "사업 1개 신규 설정 체인 고정비 (배포 + 발급기관 1 + 가맹점 259곳)",
+      "value": 612.79,
+      "unit": "원 (1회)",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "97.2 + 5.7 + 509.9",
+      "inputs": [
+        "CHAIN-DEPLOY-KRW",
+        "CHAIN-ISSUER-KRW",
+        "CHAIN-SEOGU-REG-KRW"
+      ]
+    },
+    "CHAIN-DAEGU-REG-KRW": {
+      "label": "대구 전체 가맹점 4,659곳 등록 체인 비용 (비례 외삽, 1회)",
+      "value": 9178,
+      "unit": "원 (1회)",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "1.97원 × 4,659곳",
+      "inputs": [
+        "CHAIN-PER-SHOP-KRW",
+        "D-F18"
+      ]
+    },
+    "CHAIN-GWANGJU-REG-KRW": {
+      "label": "광역시 1곳 추가 체인 고정비 — 광주 규모 가맹점 48,000곳 + 배포 (구청 수 × 5.7원 별도)",
+      "value": 94657,
+      "unit": "원 (1회)",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "1.97원 × 48,000곳 + 97.2원",
+      "inputs": [
+        "CHAIN-PER-SHOP-KRW",
+        "D-F28-SHOPS",
+        "CHAIN-DEPLOY-KRW"
+      ],
+      "note": "구청 수는 출처에 없어 수로 쓰지 않는다. 지자체 1곳을 통째로 얹는 체인 고정비가 10만 원 미만."
+    },
+    "DEMO-PER-CHILD-MONTH": {
+      "label": "아동 1명·월 체인 비용 (시연 설정: 월 150,000원 ÷ 1회 9,000원 → 최대 17회)",
+      "value": 99.0,
+      "unit": "원/아동·월",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "17 × 5.34 + 8.26",
+      "inputs": [
+        "REPO-DEMO-MONTHLY",
+        "REPO-DEMO-PER-PAY",
+        "CHAIN-PAY-KRW",
+        "CHAIN-GRANT-KRW"
+      ],
+      "note": "시연 설정 기준이며 슬라이드에는 쓰지 않는다(슬라이드는 서구 2026 단가 기준 CHAIN-PER-100K-KRW). 폐기는 잔액이 있을 때만 발생해 제외."
+    },
+    "NAT-AVG-PAY": {
+      "label": "전국 급식카드 결제 1건 평균 금액 (2025.1~8)",
+      "value": 16925,
+      "unit": "원/건",
+      "year": 2025,
+      "kind": "computed",
+      "formula": "209,616,326천원 ÷ 12,385,017건",
+      "inputs": [
+        "D-F07-AMOUNT",
+        "D-F07-COUNT"
+      ]
+    },
+    "SEOGU-MEALS-HI": {
+      "label": "서구 연간 결제 건수 상한",
+      "value": 367890,
+      "unit": "건/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "3,678,900,000 ÷ 10,000",
+      "inputs": [
+        "D-F23",
+        "ASSUME-UNIT-10000",
+        "ASSUME-SEOGU-ALL-CARD"
+      ]
+    },
+    "SEOGU-MEALS-LO": {
+      "label": "서구 연간 결제 건수 하한 (전국 평균 결제액으로 나눔)",
+      "value": 217365,
+      "unit": "건/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "3,678,900,000 ÷ 16,925",
+      "inputs": [
+        "D-F23",
+        "NAT-AVG-PAY"
+      ]
+    },
+    "SEOGU-KIDS": {
+      "label": "서구 지원 아동 수 (시나리오값)",
+      "value": 2044,
+      "unit": "명",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "3,678,900,000 ÷ (150,000 × 12)",
+      "inputs": [
+        "D-F23",
+        "ASSUME-GRANT-MONTHLY"
+      ]
+    },
+    "SEOGU-GRANTS": {
+      "label": "서구 연간 지급 건수 (시나리오)",
+      "value": 24526,
+      "unit": "회/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "2,044 × 12",
+      "inputs": [
+        "SEOGU-KIDS"
+      ]
+    },
+    "SEOGU-CHAIN-PAY": {
+      "label": "서구 연간 결제 체인 비용 (상한)",
+      "value": 1964533,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "367,890 × 5.34",
+      "inputs": [
+        "SEOGU-MEALS-HI",
+        "CHAIN-PAY-KRW"
+      ]
+    },
+    "SEOGU-CHAIN-GRANT": {
+      "label": "서구 연간 지급 체인 비용",
+      "value": 202585,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "24,526 × 8.26",
+      "inputs": [
+        "SEOGU-GRANTS",
+        "CHAIN-GRANT-KRW"
+      ]
+    },
+    "SEOGU-CHAIN-TOTAL": {
+      "label": "서구 연간 체인 비용 합계 (상한)",
+      "value": 2167627,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "1,963,644 + 202,653 + 510",
+      "inputs": [
+        "SEOGU-CHAIN-PAY",
+        "SEOGU-CHAIN-GRANT",
+        "CHAIN-SEOGU-REG-KRW"
+      ],
+      "note": "≈ 217만 원. 체인 비용만이며 서버·인건비·정산 송금 미포함."
+    },
+    "SEOGU-CHAIN-TOTAL-LO": {
+      "label": "서구 연간 체인 비용 (결제 건수 하한 기준)",
+      "value": 1363823,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "217,365 × 5.34 + 202,653 + 510",
+      "inputs": [
+        "SEOGU-MEALS-LO",
+        "SEOGU-CHAIN-GRANT",
+        "CHAIN-SEOGU-REG-KRW"
+      ]
+    },
+    "SEOGU-CHAIN-PCT": {
+      "label": "서구 체인 비용 ÷ 본예산",
+      "value": 0.059,
+      "unit": "%",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "2,166,807 ÷ 3,678,900,000 × 100",
+      "inputs": [
+        "SEOGU-CHAIN-TOTAL",
+        "D-F23"
+      ]
+    },
+    "CHAIN-PER-100K-KRW": {
+      "label": "지급 10만 원당 체인 비용 (서구 2026 시나리오 — 슬라이드 대표값)",
+      "value": 58.9,
+      "unit": "원/10만 원",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "2,166,807 ÷ 3,678,900,000 × 100,000",
+      "inputs": [
+        "SEOGU-CHAIN-TOTAL",
+        "D-F23"
+      ],
+      "note": "≈ 59원. 1식 10,000원(2026 대구 단가)·지급 월 1회 기준. 시연 설정(9,000원·17회) 기준 66원은 DEMO-PER-CHILD-MONTH 참고."
+    },
+    "SEOGU-CHAIN-GAS-LOW": {
+      "label": "서구 연간 체인 비용 — 가스 단가 하한(25 gwei)",
+      "value": 211742,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "2,166,807 × 25 ÷ 255.928",
+      "inputs": [
+        "SEOGU-CHAIN-TOTAL",
+        "K-F06"
+      ]
+    },
+    "SEOGU-CHAIN-GAS-SEP": {
+      "label": "서구 연간 체인 비용 — 9월 월평균 393 gwei (지급분 포함)",
+      "value": 3328583,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "2,166,807 × 393 ÷ 255.928",
+      "inputs": [
+        "SEOGU-CHAIN-TOTAL",
+        "K-F11"
+      ],
+      "note": "결제·지급·등록 모두 같은 비율로 — 결제만 올리던 이전 계산(302만)을 바로잡은 값."
+    },
+    "SEOGU-FEE-0_1": {
+      "label": "서구 연 운영료 — 0.1% (동백전 2022)",
+      "value": 3678900,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "3,678,900,000 × 0.001",
+      "inputs": [
+        "D-F23",
+        "C-F18"
+      ]
+    },
+    "SEOGU-FEE-CARD86": {
+      "label": "서구 연 운영료 — 카드형 86원/10만 (0.086%)",
+      "value": 3163854,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "3,678,900,000 × 0.00086",
+      "inputs": [
+        "D-F23",
+        "C-F14-CARD"
+      ]
+    },
+    "SEOGU-FEE-0_129": {
+      "label": "서구 연 운영료 — 0.129% (청주 정액 환산)",
+      "value": 4745781,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "3,678,900,000 × 0.00129",
+      "inputs": [
+        "D-F23",
+        "C-F17"
+      ]
+    },
+    "SEOGU-FEE-0_525": {
+      "label": "서구 연 운영료 — 0.525% (서울 협약업체 하한)",
+      "value": 19314225,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "3,678,900,000 × 0.00525",
+      "inputs": [
+        "D-F23",
+        "C-F13-SEOUL"
+      ]
+    },
+    "SEOGU-FEE-0_665": {
+      "label": "서구 연 운영료 — 0.665% (서울 협약업체 상한)",
+      "value": 24464685,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "3,678,900,000 × 0.00665",
+      "inputs": [
+        "D-F23",
+        "C-F13-SEOUL"
+      ]
+    },
+    "SEOGU-FEE-1_1": {
+      "label": "서구 연 운영료 — 1.1% (NABO 상한)",
+      "value": 40467900,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "3,678,900,000 × 0.011",
+      "inputs": [
+        "D-F23",
+        "C-F13"
+      ]
+    },
+    "SEOGU-NET-0_1": {
+      "label": "서구 연 순수입 (운영료 0.1% − 체인비) — 서버·인건비·정산 송금 미포함",
+      "value": 1511273,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "3,678,900 − 2,166,807",
+      "inputs": [
+        "SEOGU-FEE-0_1",
+        "SEOGU-CHAIN-TOTAL",
+        "ASSUME-NOT-COUNTED"
+      ]
+    },
+    "SEOGU-NET-1_1": {
+      "label": "서구 연 순수입 (운영료 1.1% − 체인비) — 미포함 항목 동일",
+      "value": 38300273,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "40,467,900 − 2,166,807",
+      "inputs": [
+        "SEOGU-FEE-1_1",
+        "SEOGU-CHAIN-TOTAL",
+        "ASSUME-NOT-COUNTED"
+      ]
+    },
+    "SEOGU-3Y-FEE-0_1": {
+      "label": "서구 3년 운영료 (0.1%)",
+      "value": 11036700,
+      "unit": "원/3년",
+      "year": "2027~2029",
+      "kind": "computed",
+      "formula": "3,678,900 × 3",
+      "inputs": [
+        "SEOGU-FEE-0_1",
+        "ASSUME-HORIZON-3Y"
+      ]
+    },
+    "SEOGU-3Y-CHAIN": {
+      "label": "서구 3년 체인 비용",
+      "value": 6502882,
+      "unit": "원/3년",
+      "year": "2027~2029",
+      "kind": "computed",
+      "formula": "2,166,807 × 3",
+      "inputs": [
+        "SEOGU-CHAIN-TOTAL",
+        "ASSUME-HORIZON-3Y"
+      ]
+    },
+    "SEOGU-MERCHANT-FEE-SAVED": {
+      "label": "서구 가맹점 체크카드 수수료 — 증명지갑(QR)이면 0원이 되는 금액 (가맹점 절감 목표, 지자체 절감 아님)",
+      "value": 5518350,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "3,678,900,000 × 0.15%",
+      "inputs": [
+        "D-F23",
+        "C-F01",
+        "ASSUME-MERCHANT-SMALL"
+      ],
+      "note": "현행에서 가맹점이 신한카드에 내는 돈. 원화 정산 흐름이 설계 전이라 \"목표\". 지자체 절감으로 세지 않는다(이중 계산 금지)."
+    },
+    "SEOGU-UNSPENT-VISIBLE": {
+      "label": "서구 환산 미집행(소멸) 금액 — 장부에 반납 경로가 남는 금액 (절감 아님)",
+      "value": 286954200,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "3,678,900,000 × 7.8%",
+      "inputs": [
+        "D-F23",
+        "D-F06"
+      ],
+      "note": "전국 비율을 서구에 적용한 시나리오. 현행도 소멸→반납되므로 현금 절감이 아니며, 원인(낙인감·사용법 미숙지)은 아동 혜택 미사용 문제다."
+    },
+    "SEOGU-IMPROPER-BLOCKABLE": {
+      "label": "서구 환산 부적정 업종 결제 — 화이트리스트로 차단 가능한 금액 (시나리오)",
+      "value": 22073400,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "3,678,900,000 × 0.6%",
+      "inputs": [
+        "D-F23",
+        "D-F07-IMPROPER"
+      ]
+    },
+    "PAY-CARD-FEE-AVG": {
+      "label": "급식카드 결제 1건 평균 가맹점 체크카드 수수료 (현행, 가맹점 부담)",
+      "value": 25.4,
+      "unit": "원/건",
+      "year": 2025,
+      "kind": "computed",
+      "formula": "16,925 × 0.15%",
+      "inputs": [
+        "NAT-AVG-PAY",
+        "C-F01"
+      ],
+      "note": "증명지갑 체인 5.34원/건은 은행 부담 — 부담 주체가 다르므로 \"싸다\"가 아니라 \"가맹점 몫이 없어진다\"로 말한다."
+    },
+    "GJ-MEALS": {
+      "label": "광역시 1곳(광주 참조) 연간 결제 건수",
+      "value": 2320000,
+      "unit": "건/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "23,200,000,000 ÷ 10,000",
+      "inputs": [
+        "D-F28-BUDGET",
+        "ASSUME-UNIT-10000"
+      ]
+    },
+    "GJ-CHAIN-TOTAL": {
+      "label": "광역시 1곳(광주 참조) 연간 체인 비용",
+      "value": 13677360,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "2,320,000 × 5.34 + 13,000 × 12 × 8.26",
+      "inputs": [
+        "GJ-MEALS",
+        "D-F28-KIDS",
+        "CHAIN-PAY-KRW",
+        "CHAIN-GRANT-KRW"
+      ],
+      "note": "≈ 1,367만 원 + 가맹점 48,000곳 등록 9.5만 원(1회). 대구 수치가 아님."
+    },
+    "GJ-FEE-0_1": {
+      "label": "광역시 1곳(광주 참조) 연 운영료 — 0.1%",
+      "value": 23200000,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "23,200,000,000 × 0.001",
+      "inputs": [
+        "D-F28-BUDGET",
+        "C-F18"
+      ]
+    },
+    "GJ-FEE-CARD86": {
+      "label": "광역시 1곳(광주 참조) 연 운영료 — 카드형 86원/10만",
+      "value": 19952000,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "23,200,000,000 × 0.00086",
+      "inputs": [
+        "D-F28-BUDGET",
+        "C-F14-CARD"
+      ]
+    },
+    "GJ-FEE-0_525": {
+      "label": "광역시 1곳(광주 참조) 연 운영료 — 0.525%",
+      "value": 121800000,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "23,200,000,000 × 0.00525",
+      "inputs": [
+        "D-F28-BUDGET",
+        "C-F13-SEOUL"
+      ]
+    },
+    "GJ-FEE-1_1": {
+      "label": "광역시 1곳(광주 참조) 연 운영료 — 1.1%",
+      "value": 255200000,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "23,200,000,000 × 0.011",
+      "inputs": [
+        "D-F28-BUDGET",
+        "C-F13"
+      ]
+    },
+    "GJ-NET-0_1": {
+      "label": "광역시 1곳 연 순수입 (0.1% − 체인비) — 미포함 항목 동일",
+      "value": 9522640,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "23,200,000 − 13,672,191",
+      "inputs": [
+        "GJ-FEE-0_1",
+        "GJ-CHAIN-TOTAL",
+        "ASSUME-NOT-COUNTED"
+      ]
+    },
+    "GJ-3Y-FEE-0_1": {
+      "label": "광역시 1곳 3년 운영료 (0.1%)",
+      "value": 69600000,
+      "unit": "원/3년",
+      "year": "2027~2029",
+      "kind": "computed",
+      "formula": "23,200,000 × 3",
+      "inputs": [
+        "GJ-FEE-0_1",
+        "ASSUME-HORIZON-3Y"
+      ]
+    },
+    "GJ-3Y-CHAIN": {
+      "label": "광역시 1곳 3년 체인 비용",
+      "value": 41032080,
+      "unit": "원/3년",
+      "year": "2027~2029",
+      "kind": "computed",
+      "formula": "13,672,191 × 3",
+      "inputs": [
+        "GJ-CHAIN-TOTAL",
+        "ASSUME-HORIZON-3Y"
+      ]
+    },
+    "GJ-MERCHANT-FEE-SAVED": {
+      "label": "광역시 1곳 가맹점 체크카드 수수료 0원화 (가맹점 절감 목표)",
+      "value": 34800000,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "23,200,000,000 × 0.15%",
+      "inputs": [
+        "D-F28-BUDGET",
+        "C-F01"
+      ]
+    },
+    "NAT-PAY-ANNUAL": {
+      "label": "전국 급식카드 연간 결제 건수 (12개월 환산)",
+      "value": 18577526,
+      "unit": "건/년",
+      "year": 2025,
+      "kind": "computed",
+      "formula": "12,385,017 × 12 ÷ 8",
+      "inputs": [
+        "D-F07-COUNT",
+        "ASSUME-NAT-ANNUALIZE"
+      ]
+    },
+    "NAT-CHAIN-TOTAL": {
+      "label": "전국 급식카드 전부 온체인 시 연 체인 비용",
+      "value": 114721024,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "18,577,526 × 5.34 + 156,548 × 12 × 8.26",
+      "inputs": [
+        "NAT-PAY-ANNUAL",
+        "D-F07-CARDS",
+        "CHAIN-PAY-KRW",
+        "CHAIN-GRANT-KRW"
+      ],
+      "note": "≈ 1.15억 원. 가스 변동폭 적용 시 약 0.11억~1.76억."
+    },
+    "TAM-MEAL-0_1": {
+      "label": "TAM 전국 급식카드 운영료 시장 — 충전액 2,207.4억 × 0.1%",
+      "value": 220740000,
+      "unit": "원/년",
+      "year": 2024,
+      "kind": "computed",
+      "formula": "220,740,000,000 × 0.001",
+      "inputs": [
+        "D-F06-CHARGE",
+        "C-F18"
+      ],
+      "note": "분모는 급식카드 충전액(단체급식·도시락 제외). 예산 전체 5,621억을 분모로 쓰면 2.5배 과대."
+    },
+    "TAM-MEAL-CARD86": {
+      "label": "TAM 전국 급식카드 — 카드형 86원/10만",
+      "value": 189836400,
+      "unit": "원/년",
+      "year": 2024,
+      "kind": "computed",
+      "formula": "220,740,000,000 × 0.00086",
+      "inputs": [
+        "D-F06-CHARGE",
+        "C-F14-CARD"
+      ]
+    },
+    "TAM-MEAL-1_1": {
+      "label": "TAM 전국 급식카드 — 1.1%",
+      "value": 2428140000,
+      "unit": "원/년",
+      "year": 2024,
+      "kind": "computed",
+      "formula": "220,740,000,000 × 0.011",
+      "inputs": [
+        "D-F06-CHARGE",
+        "C-F13"
+      ]
+    },
+    "TAM-MEAL-PER-GOV": {
+      "label": "전국 급식카드 충전액 ÷ 182개 지자체 (지자체당 평균)",
+      "value": 1212857143,
+      "unit": "원/년",
+      "year": 2024,
+      "kind": "computed",
+      "formula": "220,740,000,000 ÷ 182",
+      "inputs": [
+        "D-F06-CHARGE",
+        "D-F05"
+      ],
+      "note": "지자체당 운영료 0.1%면 약 121만 원, 1.1%면 약 1,334만 원 — 급식 하나로는 지자체당 수백만~천만 원대."
+    },
+    "TAM-BUDGET-CEILING-0_1": {
+      "label": "예산 전체 5,621억 × 0.1% (절대 상한, 참고만)",
+      "value": 562100000,
+      "unit": "원/년",
+      "year": 2025,
+      "kind": "computed",
+      "formula": "562,100,000,000 × 0.001",
+      "inputs": [
+        "D-F04",
+        "C-F18"
+      ],
+      "note": "단체급식·도시락까지 모두 카드로 바뀐다는 비현실적 가정의 상한. 운영료 시장 수치로 쓰지 않는다."
+    },
+    "NAT-MERCHANT-FEE": {
+      "label": "전국 급식카드 가맹점 체크카드 수수료 (연환산, 0원화 대상)",
+      "value": 471636734,
+      "unit": "원/년",
+      "year": 2025,
+      "kind": "computed",
+      "formula": "209,616,326천원 × 12/8 × 0.15%",
+      "inputs": [
+        "D-F07-AMOUNT",
+        "ASSUME-NAT-ANNUALIZE",
+        "C-F01"
+      ]
+    },
+    "TAM-LOCAL-0_1": {
+      "label": "TAM 지역사랑상품권 2024 발행 17.6조 × 0.1%",
+      "value": 17600000000,
+      "unit": "원/년",
+      "year": 2024,
+      "kind": "computed",
+      "formula": "17,600,000,000,000 × 0.001",
+      "inputs": [
+        "C-F12",
+        "C-F18"
+      ]
+    },
+    "TAM-LOCAL-CARD86": {
+      "label": "TAM 지역사랑상품권 17.6조 × 카드형 86원/10만",
+      "value": 15136000000,
+      "unit": "원/년",
+      "year": 2024,
+      "kind": "computed",
+      "formula": "17,600,000,000,000 × 0.00086",
+      "inputs": [
+        "C-F12",
+        "C-F14-CARD"
+      ]
+    },
+    "DRP-PAYS": {
+      "label": "대구로페이 2026 연간 결제 건수 (가정: 건당 16,925원)",
+      "value": 17725266,
+      "unit": "건/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "300,000,000,000 ÷ 16,925",
+      "inputs": [
+        "C-F24-2026",
+        "ASSUME-DRP-AVG-PAY"
+      ]
+    },
+    "DRP-CHAIN-PAY": {
+      "label": "대구로페이 결제 체인 비용",
+      "value": 94652920,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "17,725,266 × 5.34",
+      "inputs": [
+        "DRP-PAYS",
+        "CHAIN-PAY-KRW"
+      ]
+    },
+    "DRP-CHAIN-CHARGE-UPPER": {
+      "label": "대구로페이 충전(지급) 체인 비용 상한",
+      "value": 128856000,
+      "unit": "원/년 (상한)",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "1,300,000 × 12 × 8.26",
+      "inputs": [
+        "ASSUME-DRP-CHARGE-UPPER",
+        "CHAIN-GRANT-KRW"
+      ]
+    },
+    "DRP-CHAIN-TOTAL-UPPER": {
+      "label": "대구로페이 연 체인 비용 (상한)",
+      "value": 223508920,
+      "unit": "원/년 (상한)",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "94,610,117 + 128,899,365",
+      "inputs": [
+        "DRP-CHAIN-PAY",
+        "DRP-CHAIN-CHARGE-UPPER"
+      ],
+      "note": "≈ 2.24억 원 상한. 가스 변동폭(0.52~8.20원/건) 적용 시 약 0.22억~3.43억. 대구체인(수수료 무료)이면 0원이나 노드·운영은 시 예산."
+    },
+    "DRP-FEE-0_1": {
+      "label": "대구로페이 2026 3,000억 연 운영료 — 0.1% (동백전 2022)",
+      "value": 300000000,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "300,000,000,000 × 0.001",
+      "inputs": [
+        "C-F24-2026",
+        "C-F18"
+      ]
+    },
+    "DRP-FEE-CARD86": {
+      "label": "대구로페이 2026 3,000억 연 운영료 — 카드형 86원/10만",
+      "value": 258000000,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "300,000,000,000 × 0.00086",
+      "inputs": [
+        "C-F24-2026",
+        "C-F14-CARD"
+      ]
+    },
+    "DRP-FEE-0_525": {
+      "label": "대구로페이 2026 3,000억 연 운영료 — 0.525% (서울 협약업체 하한)",
+      "value": 1575000000,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "300,000,000,000 × 0.00525",
+      "inputs": [
+        "C-F24-2026",
+        "C-F13-SEOUL"
+      ]
+    },
+    "DRP-FEE-1_1": {
+      "label": "대구로페이 2026 3,000억 연 운영료 — 1.1% (NABO 상한 — 하락 추세라 비현실적)",
+      "value": 3300000000,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "300,000,000,000 × 0.011",
+      "inputs": [
+        "C-F24-2026",
+        "C-F13"
+      ]
+    },
+    "DRP-NET-0_1-PUBLIC": {
+      "label": "대구로페이 연 순수입 (0.1% − 체인비 상한, 공개 체인) — 미포함 항목 동일",
+      "value": 76491080,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "300,000,000 − 223,509,482",
+      "inputs": [
+        "DRP-FEE-0_1",
+        "DRP-CHAIN-TOTAL-UPPER",
+        "ASSUME-NOT-COUNTED"
+      ],
+      "note": "가스가 9월 평균치로 오르면 적자 — 대구체인 이식이 사업성의 전제."
+    },
+    "DRP-NET-0_1-DAEGUCHAIN": {
+      "label": "대구로페이 연 순수입 (0.1%, 대구체인 수수료 0) — 미포함 항목 동일",
+      "value": 300000000,
+      "unit": "원/년",
+      "year": 2026,
+      "kind": "computed",
+      "formula": "300,000,000 − 0",
+      "inputs": [
+        "DRP-FEE-0_1",
+        "K-F14",
+        "ASSUME-NOT-COUNTED"
+      ]
+    },
+    "DRP-3Y-FEE-0_1": {
+      "label": "대구로페이 3년 운영료 (0.1%)",
+      "value": 900000000,
+      "unit": "원/3년",
+      "year": "2028~2030",
+      "kind": "computed",
+      "formula": "300,000,000 × 3",
+      "inputs": [
+        "DRP-FEE-0_1",
+        "ASSUME-HORIZON-3Y"
+      ]
+    },
+    "CONV-SHARE": {
+      "label": "대구 급식카드 가맹점 중 편의점 비중 (2022-11-01)",
+      "value": 36.1,
+      "unit": "%",
+      "year": 2022,
+      "kind": "computed",
+      "formula": "1,681 ÷ 4,659 × 100",
+      "inputs": [
+        "REPO-DAEGU-CONV",
+        "D-F18"
+      ]
+    },
+    "UNIT-TREND": {
+      "label": "대구 급식 단가 인상 이력 (조례 연동 파라미터 근거)",
+      "value": "7,000(2022) → 8,000(2023) → 9,000(2024) → 9,500(2025) → 10,000(2026)",
+      "unit": "원/식",
+      "year": "2022~2026",
+      "kind": "computed",
+      "formula": "출처 수치 나열",
+      "inputs": [
+        "D-F15",
+        "D-F11",
+        "D-F12",
+        "D-F14"
+      ]
+    }
+  },
+  "slide_copy": {
+    "main15": {
+      "title": "사업성 — 누가 내고, 얼마가 남나",
+      "subtitle": "급식 하나로는 사업이 아니고, 한 지갑에 더 얹을 때 사업이 됩니다",
+      "screen": [
+        "칸 1 「누가 내나」: 지원금 본체 = 지방비(국비 0) · 구축비 + 연 운영료 = 지자체 · 블록체인 수수료·정산 = 지역 은행(대납) · 시민·가게 = 0원 · 가맹점 수수료·이자·낙전 수입은 갖지 않음",
+        "칸 2 「얼마 드나」: 결제 1건 5.3원 · 지급 1건 8.3원 · 지원금 10만 원당 약 59원 · 서구 1년 36.8억 집행 시 약 217만 원(예산의 0.06%) · 비교: 지역화폐 카드형 10만 원당 86원(지자체 부담), 가맹점 카드수수료 150원 → 0원 · 2026-10-06 Polygon 단가·POL 146원",
+        "칸 3 「얼마 되나」: 서구 급식만 — 운영료 0.1% = 연 368만 원(사업 아님) · 대구로페이 3,000억 한 지갑 — 연 3억 원 · 전국 급식카드 2,207억 × 0.1~1.1% = 연 2.2~24억 원 · 사업 하나 더 얹기 613원, 지자체 한 곳 10만 원 미만",
+        "아래 띠: 서버·인건비·정산 송금 미산정 · 제휴 합의 전 · 선불·가상자산·개인정보 규제 법률 검토 전 · 1회 9,000원·월 15만 원은 시연 설정(2026 대구 단가 10,000원)"
+      ],
+      "say": "돈 이야기입니다. 지원금은 지금처럼 지방비이고, 지자체가 구축비와 연 운영료를, 은행이 블록체인 수수료를 냅니다. 시민과 가게는 0원입니다. 결제 한 건 약 5원, 지원금 10만 원당 59원이라 서구 1년 급식예산 36.8억을 다 집행해도 약 217만 원입니다. 솔직히 서구 급식 하나로는 운영료가 연 368만 원이라 사업이 아닙니다. 같은 장부에 사업 하나를 더 얹는 비용은 613원이니, 대구로페이 3천억 원을 한 지갑에 올리면 0.1%로 연 3억 원이 됩니다. 서버와 인건비, 규제 검토는 아직입니다.",
+      "say_chars": 216,
+      "say_sec_limit": 55
+    },
+    "main10": {
+      "screen": "사업성 — 지원금 지방비 · 구축비·운영료 지자체 · 수수료 은행 · 시민·가게 0원 | 결제 1건 약 5원, 10만 원당 59원, 서구 1년 약 217만 원 | 급식만으론 연 368만 원 — 대구로페이 한 지갑이면 연 3억 원(0.1%) | 인건비·규제 미산정(법률 검토 전)",
+      "say": "지자체가 구축비와 운영료를 내고 은행이 수수료를 냅니다. 결제 한 건 약 5원, 서구 1년 약 217만 원입니다. 급식만으론 운영료 연 368만 원이라 사업이 아니고, 대구로페이를 한 지갑에 올려야 연 3억 원이 됩니다. 인건비와 규제는 아직입니다.",
+      "say_chars": 105,
+      "say_sec_limit": 30
+    },
+    "closing_sentence": "급식 하나가 아니라 대구의 지원금을 한 지갑에 담을 때, 이 하루는 사업이 됩니다.",
+    "hidden": {
+      "B20": {
+        "answer": "결제 1건 5.3원·지급 10만 원당 59원(2026-10-06 단가) — 서버·인건비·정산 송금은 미산정",
+        "title": "단위 경제성 — 가스 × 단가 × 시세, 그리고 빠진 것",
+        "when": "Q4 \"운영 비용은 얼마이고 누가 내나\" · \"카드 수수료보다 싼가\" · \"가스가 오르면\"",
+        "body": [
+          "상단 식: 비용 = 가스(테스트넷 실측) × (base 230.928 + priority 25) gwei × POL 146원 (Polygon Gas Station v2 · 업비트, 2026-10-06)",
+          "표 1 (건당): 결제 142,848 gas → 5.34원 | 지급 221,134 → 8.26원 | 폐기 60,478 → 2.26원 | 가맹점 259곳 등록 13,645,606 → 509.87원(사업당 1회, 1곳 1.97원) | 배포 2,601,934 → 97원 | 발급기관 152,641 → 5.7원 | 사업 1개 신규 설정 합계 613원",
+          "표 2 (서구 1년, 2026 본예산 36.8억·단가 10,000원): 결제 367,890건 × 5.34 = 196만 + 지급 2,044명 × 12회 × 8.26 = 20만 + 등록 510원 = **약 217만 원 = 예산의 0.059% = 10만 원당 59원** · 결제 건수 하한(평균 16,925원) 217,365건이면 136만 원 · 가스 25~393 gwei면 21만~333만 원",
+          "표 3 (비교, 부담 주체 표기): 가맹점 체크카드 0.15% → 결제 1건 평균 25.4원(가맹점) vs 체인 5.34원(은행), 가맹점 0원 | 지역화폐 10만 원당 지자체 부담 카드형 86원·모바일 728원·지류 2,346원(평균 464원은 지류 포함) + 가맹점 150~1,150원(QR 0) vs 체인 59원 + 가맹점 0원 — 변동비 일부 vs 총 운영비라 자릿수 참고만",
+          "아래 상자 (미산정): 지갑·검증 서버 · 고객센터 · 인건비 · 토큰→원화 정산 송금(펌뱅킹, 건당 체인비보다 클 수 있음 — 일·주 합산 정산 설계) · POL 매입·보유 · 현행 대구시-신한카드 계약 조건(비공개, 0원일 수 있어 '현행 대비 절감' 미주장) · 시연 설정(9,000원·15만 원)은 실제 단가(10,000원)와 분리"
+        ]
+      },
+      "B21": {
+        "answer": "급식만으론 지자체당 수백만 원 — 지역화폐 한 지갑(대구로페이 3,000억 → 연 3억)과 복제(사업 추가 613원)에서 사업이 됨",
+        "title": "시장과 확장 — TAM·SAM·SOM 과 곱셈 구조",
+        "when": "\"사업성은?\" · \"시장이 얼마나 큰가\" · \"다른 곳에도 쓸 수 있나\" · \"왜 대구체인인가\"",
+        "body": [
+          "TAM: 전국 급식카드 충전액 2,207.4억(2024, 국무조정실·복지부) × 0.1~1.1% = 연 2.2~24.3억 원 (예산 전체 5,621억은 단체급식 포함 — 절대 상한) · 전국 온체인 체인비 연 1.15억 · 지역사랑상품권 2024 발행 17.6조 × 0.1% = 연 176억, 2024 지자체 운영비 844.9억이 대체 대상",
+          "SAM(대구): 아동급식 광역시 전체(광주 2026 참조 232억 — 대구 수치 아님) 0.1% = 2,320만 원 · 대구로페이 2026 계획 3,000억 × 0.1% = 3.0억 원(체인비 상한 2.24억, 가정: 건당 16,925원·충전 130만 × 12) — 공개 체인이면 +0.76억, 대구체인이면 +3.0억(시 예산 의존)",
+          "SOM 단계: ① 2027 서구 급식 368만 → ② 2028 대구 전체 + 대구로페이 약 3.2억 → ③ 2029~ 광역시 1곳 추가 +2,320만(설정 9.5만 원 1회)",
+          "운영료 앵커(지자체가 실제 낸 가격): 동백전 0.33%(2020 KT) → 0.053%(2021) → 0.1%(2022, 3년) · 서울 협약업체 0.525~0.665% · NABO 상한 1.1% · 카드형 86원/10만 · 청주 정액 연 4.7억 · 인천e음 0원(가맹점 수수료로 수익 — 저희는 택하지 않음)",
+          "복제 고정비: 사업 1개 613원 · 가맹점 1곳 1.97원 · 발급기관 1곳 5.7원 · 광역시 1곳(48,000곳) 약 9.5만 원 — 코드 1벌, 어댑터 프로필만 교체",
+          "아래 띠: 모두 2026-10-06 단가 스냅샷 · 서버·인건비 미산정 · 합의된 제휴 없음"
+        ]
+      },
+      "B22": {
+        "answer": "지자체 정보화 발주 → 운영대행 3년 협약 → 복제; 선불·가상자산·개인정보는 법률 검토 전이고 쟁점 조문은 정해져 있음",
+        "title": "조달과 규제 — 어떻게 들어가고, 무엇이 결론을 바꾸나",
+        "when": "\"누가 발주하나\" · \"선불전자지급수단 아닌가\" · \"은행이 코인을 들고 있어도 되나\" · \"조례를 바꿔야 하나\"",
+        "body": [
+          "조달 사례(발주 규모의 자릿수): 대구 비대면 급식플랫폼 26.3억(2022~23, 과기정통부·NIA 공모 — 재원 미기재) · 대구체인 메인넷 시비 21억(2023) · 대구 블록체인·AI 사업 48억(2026, 국비·시비 각 24억) · 동백전 운영대행 낙찰 3.8억(2021) · 서울페이 비예산 3년 협약 — 구축비 제안가는 없음",
+          "일정: 2026-Q4~2027 서구 시범(발급기관 서구청, 대구체인 접속 정보) → 2027~28 대구 전역 + 대구로페이 한 지갑(대구로 협약 2026-12-31 종료, 대구로페이 2026-02 신규) → 2029~ 타 광역시",
+          "필요한 합의: 대구시 교육청소년과·반도체소프트웨어과 · 서구청 아동보육과 · 대구테크노파크 · iM뱅크 · 조례(아동복지법 제35조 제5항) — **모두 합의 전**",
+          "규제 표: 전자금융거래법 2조 14호·28조 2항·**28조 3항(은행이면 면제 여부)**·소액 선불 면제 기준(시행령) | 가상자산이용자보호법 2조 1호(제외 목록)·시행령 2조(용도 제한 증표) + **은행의 POL 보유 쟁점 → 대구체인** | 개인정보보호법 2조 1호·21조·22조의2(14세 미만) | 아동복지법 35조 3항·5항(단가 매년 인상 → 한도는 조례 연동) | 지역사랑상품권법(지역화폐 확장) — 모두 법률 검토 전",
+          "수익 귀속 원칙: 운영료만. 가맹점 수수료·충전금 이자·낙전 없음(지역화폐 충전금 37.3% 민간 계좌 문제 회피) — 정산·소각 테스트넷 미실행이라 설계 목표"
+        ]
+      }
+    },
+    "qa": [
+      {
+        "id": "Q4",
+        "q": "운영 비용은 얼마이고, 누가 냅니까? 사업성은 있습니까?",
+        "a": "결제 한 건 약 5원, 지원금 10만 원당 59원이고 은행이 냅니다. 서구 급식만으론 운영료가 연 368만 원이라 사업이 아니고, 대구로페이를 한 지갑에 올리면 0.1%로 연 3억 원입니다. 인건비와 규제는 미산정입니다.",
+        "a_chars": 94,
+        "b": [
+          "B20",
+          "B21",
+          "B11"
+        ],
+        "memo": "운영료율 0.1%는 부산 동백전 2022 조건, 대구로페이 3,000억은 2026 발행 계획. iM뱅크·대구시와 합의 전.",
+        "new": false
+      },
+      {
+        "id": "Q13",
+        "q": "현행 급식카드보다 정말 쌉니까? 대구시가 지금 얼마를 내는지 아십니까?",
+        "a": "모릅니다. 대구시와 신한카드 계약 조건은 비공개라 '현행보다 싸다'고 말하지 않습니다. 저희 수치는 지자체가 새로 낼 돈의 참조치로, 지역화폐 운영대행 0.1~1.1%와 카드형 10만 원당 86원입니다. 가게 수수료는 0원이 목표입니다.",
+        "a_chars": 105,
+        "b": [
+          "B20",
+          "B21"
+        ],
+        "memo": "비교는 변동비(체인) vs 총 운영비라 자릿수 참고만. 가맹점 수수료 0원은 원화 정산 설계 전이라 목표.",
+        "new": true
+      },
+      {
+        "id": "Q14",
+        "q": "토큰이 선불전자지급수단이나 가상자산이면 사업 구조가 바뀌지 않습니까?",
+        "a": "바뀝니다. 선불이면 전자금융거래법 등록과 충전금 별도관리가 붙고, 발행 주체가 은행인지에 따라 면제 여부가 갈립니다. 가상자산 해당 여부와 은행의 가스용 코인 보유도 쟁점이라, 허가형 대구체인으로 옮기는 게 답일 수 있습니다.",
+        "a_chars": 98,
+        "b": [
+          "B22",
+          "B9"
+        ],
+        "memo": "조문은 전금법 2조 14호·28조 2·3항, 가상자산법 2조 1호·시행령 2조, 개인정보법 2조 1호·21조·22조의2. 모두 법률 검토 전.",
+        "new": true
+      }
+    ]
+  },
+  "slide_copy_note": "사업화_계획.md 9절에서 기계로 옮긴 문구. 수정은 md 에서 하고 gen 스크립트로 다시 만든다. 대본 글자 수는 공백 제외(기준 1초 4자: 15분판 ≤220자, 10분판·Q&A ≤120자)."
+}
