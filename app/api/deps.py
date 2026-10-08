@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import re
+from urllib.parse import urlsplit
 
 from fastapi import Request
 
@@ -92,16 +93,33 @@ def pos(request: Request) -> dict:
 # 쿠키 ----------------------------------------------------------
 
 
+def is_https(request: Request) -> bool:
+    """브라우저가 https 로 연 요청인가 — 세션 쿠키의 Secure 기준.
+
+    uvicorn 이 본 scheme 이 https 이면(직접 TLS, 또는 TRUSTED_PROXY 가 넘긴 X-Forwarded-Proto) 그렇다. 리버스 프록시
+    (Hugging Face Space 등)가 그 헤더를 넘기지 않거나 프록시 주소를 TRUSTED_PROXY 로 믿지 않아 앱에는 http 로 보여도,
+    공개 주소(PUBLIC_ORIGIN)가 https 이고 요청의 Host 가 그 호스트면 브라우저는 https 로 연 것이다.
+    """
+    if request.url.scheme == "https":
+        return True
+    origin = get_world(request).settings.public_origin
+    if not origin.lower().startswith("https://"):
+        return False
+    from .guards import host_of
+
+    return host_of(request.headers.get("host")) == (urlsplit(origin).hostname or "").lower()
+
+
 def set_session_cookie(response, request: Request, kind: str, token: str, max_age: int) -> None:
-    """`HttpOnly; SameSite=Strict; Path=<경로>`, HTTPS 요청일 때만 Secure(로컬 http 와 TestClient 에서도 실리게)."""
+    """`HttpOnly; SameSite=Strict; Path=<경로>`, https 로 연 요청일 때만 Secure(로컬 http 와 TestClient 에서도 실리게)."""
     name, path = COOKIES[kind]
     response.set_cookie(name, token, max_age=max_age, path=path, httponly=True, samesite="strict",
-                        secure=request.url.scheme == "https")
+                        secure=is_https(request))
 
 
 def clear_session_cookie(response, request: Request, kind: str) -> None:
     name, path = COOKIES[kind]
-    response.delete_cookie(name, path=path, httponly=True, samesite="strict", secure=request.url.scheme == "https")
+    response.delete_cookie(name, path=path, httponly=True, samesite="strict", secure=is_https(request))
 
 
 # 입력 형식 -------------------------------------------------------

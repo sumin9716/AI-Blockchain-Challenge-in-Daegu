@@ -77,7 +77,8 @@ def main() -> int:
     if settings.ssl_certfile:
         tls = {"ssl_certfile": settings.ssl_certfile, "ssl_keyfile": settings.ssl_keyfile}
     scheme = "https" if tls else "http"
-    print(f"\n  대구 증명지갑 시연 서버 → {scheme}://{settings.public_host or host}:{port}\n")
+    shown = settings.public_origin or f"{scheme}://{settings.public_host or host}:{port}"   # 프록시 뒤면 손님이 여는 주소
+    print(f"\n  대구 증명지갑 시연 서버 → {shown}\n")
     proxy = {"proxy_headers": False}   # 클라이언트 주소는 실제 TCP 상대 — 전달 헤더로 바꿀 수 없다
     if settings.trusted_proxy:
         proxy = {"proxy_headers": True, "forwarded_allow_ips": settings.trusted_proxy}

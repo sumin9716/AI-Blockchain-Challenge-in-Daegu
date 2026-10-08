@@ -90,6 +90,7 @@ class Settings:
     ssl_certfile: str = ""
     ssl_keyfile: str = ""
     serve_selftest: bool = False              # True 면 /static/shared/selftest.html 을 제공한다(E2E 전용)
+    space_host: str = ""                      # Hugging Face Space 가 정하는 SPACE_HOST — 있으면 Space 페이지(huggingface.co) iframe 을 허용
 
     def admin_password(self, role: str) -> str:
         return getattr(self, f"admin_password_{role}")
@@ -152,4 +153,5 @@ def load_settings() -> Settings:
         ssl_certfile=e("SSL_CERTFILE", "").strip(),
         ssl_keyfile=e("SSL_KEYFILE", "").strip(),
         serve_selftest=_flag(e("SERVE_SELFTEST", ""), False),
+        space_host=e("SPACE_HOST", "").strip().lower(),
     )

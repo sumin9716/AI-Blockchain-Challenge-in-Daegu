@@ -86,7 +86,7 @@ async def unexpected_error(request: Request, exc: Exception):
     kind = f" ({type(exc).__name__})" if settings.local_only and not settings.public_origin else ""
     return _error(500, "INTERNAL",
                   f"서버에서 예상하지 못한 오류가 났습니다{kind}. 서버를 켠 터미널의 로그를 확인하거나 '처음부터 다시'를 눌러 주세요.",
-                  dict(guards.headers_for(request.url.path)))
+                  dict(guards.headers_for(request.url.path, settings)))
 
 
 # 화면 ------------------------------------------------------------------

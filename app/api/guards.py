@@ -4,7 +4,8 @@
 1. **Host 허용 목록** — Host 의 호스트 부분이 127.0.0.1 · localhost · PUBLIC_HOST(· PUBLIC_ORIGIN 의 호스트) ·
    testserver(TestClient 기본값) 중 하나가 아니면 400 BAD_HOST. DNS rebinding(evil.example 을 127.0.0.1 로 풀어
    같은 출처인 척하기)을 막는다. Starlette TrustedHostMiddleware 는 `[::1]:8700` 을 `[` 로 잘라 IPv6 를 다루지
-   못해 직접 만들었다. `[::1]` 로 여는 것은 지원하지 않는다(127.0.0.1 로 연다).
+   못해 직접 만들었다. `[::1]` 로 여는 것은 지원하지 않는다(127.0.0.1 로 연다). 막은 Host 는 서로 다른 값 5개까지
+   서버 로그에 남긴다(리버스 프록시가 공개 주소와 다른 Host 를 넘길 때 원인을 찾게).
 2. **DEMO_API_ENABLED=0** 이면 /demo · /static/demo/* · 기존 /api/* 17개를 404 로 닫는다.
    `SERVE_SELFTEST=1` 이 아니면 /static/shared/selftest.html 도 404 다(같은 출처의 지갑 DB 를 건드리는 시험 화면).
 3. **기존 /api/* 17개는 루프백 클라이언트만**(127.0.0.1 · ::1 · testclient) — 아니면 403 DEMO_LOCAL_ONLY.
@@ -18,6 +19,9 @@
 5. **응답 헤더** — 모든 응답에 nosniff. 새 화면·정적 파일·새 API 에 CSP · Referrer-Policy · COOP ·
    Permissions-Policy, /demo · /static/demo/* 에는 frame-ancestors 'none' 과 X-Frame-Options 만(지금 화면이
    Google Fonts·style 속성을 써서 전체 CSP 는 걸지 않는다). 구청 창구 · 관리자 · 단말 API 는 Cache-Control: no-store.
+   Hugging Face Space(SPACE_HOST 가 있을 때)에서만 frame-ancestors 를 'none' 대신 https://huggingface.co 로 둔다 —
+   Space 페이지가 앱을 iframe 으로 싣는다. /demo 의 X-Frame-Options 는 그때 뺀다(DENY 는 출처를 골라 허용할 수 없다).
+   iframe 안은 제3자 문맥이라 SameSite=Strict 세션 쿠키가 실리지 않는다 — 로그인은 직접 주소(https://<SPACE_HOST>)에서 한다.
 
 CORS 미들웨어는 두지 않는다 — 다른 출처의 스크립트는 응답을 읽지 못하고, 프리플라이트가 필요한 요청은 실패한다.
 경로는 비교하기 전에 정규화한다(`//` 줄이기 · `.`·`..` 풀기 · 소문자) — 정적 파일은 `/static//shared/selftest.html`
@@ -27,6 +31,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import logging
 import posixpath
 import re
 from typing import Optional
@@ -57,12 +62,27 @@ DEMO_HEADERS = (
     ("content-security-policy", "frame-ancestors 'none'"),
     ("x-frame-options", "DENY"),
 )
+HF_SPACE_EMBEDDER = "https://huggingface.co"   # Space 페이지(huggingface.co/spaces/…)가 앱을 iframe 으로 싣는 곳
 
 # 리버스 프록시가 붙이는 헤더 — 하나라도 있으면 실제 클라이언트는 이 컴퓨터가 아니다
 FORWARD_HEADERS = ("forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip")
 LOCAL_HOST_NAMES = frozenset({"127.0.0.1", "localhost", "testserver"})
 
 _fallback_settings = None
+log = logging.getLogger("daegu-wallet")
+BAD_HOST_LOG_LIMIT = 5
+_bad_hosts_logged: set = set()
+
+
+def note_bad_host(value: Optional[str]) -> None:
+    """막은 Host 를 서버 로그에 남긴다(서로 다른 값 BAD_HOST_LOG_LIMIT 개까지). 리버스 프록시(Hugging Face Space 등)가
+    공개 주소와 다른 Host 를 넘기면 손님 화면에는 400 만 보이므로, 서버를 켠 사람이 여기서 원인을 찾는다."""
+    shown = (value or "")[:100]
+    if shown in _bad_hosts_logged or len(_bad_hosts_logged) >= BAD_HOST_LOG_LIMIT:
+        return
+    _bad_hosts_logged.add(shown)
+    log.warning("허용하지 않는 Host 로 온 요청을 400 으로 막았습니다: %r — 손님이 여는 주소라면 PUBLIC_HOST 나 PUBLIC_ORIGIN 에 "
+                "적어 주세요.", shown)
 
 
 def canonical(path: str) -> str:
@@ -76,14 +96,24 @@ def is_demo_path(path: str) -> bool:
     return path == "/demo" or path.startswith("/static/demo/")
 
 
-def headers_for(path: str) -> list:
-    """이 경로의 응답에 붙일 보안 헤더(이름은 소문자)."""
+def frame_ancestors(settings) -> str:
+    """CSP frame-ancestors 값. Hugging Face Space(SPACE_HOST)에서만 Space 페이지 한 곳을 허용하고, 그 밖에는 'none'."""
+    return HF_SPACE_EMBEDDER if getattr(settings, "space_host", "") else "'none'"
+
+
+def headers_for(path: str, settings=None) -> list:
+    """이 경로의 응답에 붙일 보안 헤더(이름은 소문자). settings 가 없으면 iframe 을 막는 기본 정책이다."""
     path = canonical(path)
     out = [("x-content-type-options", "nosniff")]
+    ancestors = frame_ancestors(settings)
     if is_demo_path(path):
-        out += DEMO_HEADERS
+        out += DEMO_HEADERS if ancestors == "'none'" else [("content-security-policy", f"frame-ancestors {ancestors}")]
     elif path not in LEGACY_PATHS:
-        out += APP_HEADERS
+        if ancestors == "'none'":
+            out += APP_HEADERS
+        else:
+            csp = CSP_APP.replace("frame-ancestors 'none'", f"frame-ancestors {ancestors}")
+            out += [(k, csp if k == "content-security-policy" else v) for k, v in APP_HEADERS]
     if path.startswith(NO_STORE_PREFIXES):
         out.append(("cache-control", "no-store"))
     return out
@@ -200,10 +230,13 @@ class GuardMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        extra = headers_for(scope["path"])
-        blocked = problem(scope, _settings(scope))
+        settings = _settings(scope)
+        extra = headers_for(scope["path"], settings)
+        blocked = problem(scope, settings)
         if blocked:
             status, code, message = blocked
+            if code == "BAD_HOST":
+                note_bad_host(Headers(scope=scope).get("host"))
             body = json.dumps({"ok": False, "error": {"code": code, "message": message}}, ensure_ascii=False).encode("utf-8")
             await send({"type": "http.response.start", "status": status,
                         "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]
