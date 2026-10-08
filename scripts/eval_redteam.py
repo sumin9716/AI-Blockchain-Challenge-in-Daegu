@@ -8,6 +8,7 @@ docs/ai/평가_설계.md 5절. 탐지기(app/fraud.py detect)는 바꾸지 않�
                                            [--postmortem docs/ai/redteam_postmortem.md] [--out docs/ai/redteam.json]
                                            [--fig docs/ai/fig/redteam.png|none] [--no-reference]
   .venv/bin/python scripts/eval_redteam.py --attach-postmortem    # 지표를 다시 계산하지 않고 사후 분석만 JSON 에 옮김
+  .venv/bin/python scripts/eval_redteam.py --plot-only            # 지표를 다시 계산하지 않고 JSON 에서 그림만 다시 그림
 
 JSON 에 넣는 것: 패턴 설명·작성자 선언·참고 파일·작성 보고(REPORT) 인용, 눈가림 순서의 git 증거(선커밋·파일 동일·
 탐지기 불변 — AST 비교), 평가자 장부 점검과 작성자 selfcheck 결과, 조건별(기본·위장 100%·위장 50%) 혼동행렬·ROC/PR AUC·
@@ -319,9 +320,12 @@ def plot(result: dict, fig_path: Path) -> None:
             ax.errorbar(pos, [v * 100 for v in vals], yerr=[[(v - ci[0]) * 100 for v, ci in zip(vals, cis)],
                                                              [(ci[1] - v) * 100 for v, ci in zip(vals, cis)]],
                         fmt="none", ecolor=P["ink2"], elinewidth=0.7, capsize=1.5)
-            for p_, (k, n) in zip(pos, ks):
-                ax.text(p_, 1.5, f"{k}/{n}", rotation=90, ha="center", va="bottom", fontsize=6.3,
-                        color=P["surface"] if k / max(1, n) > 0.25 else P["ink2"])
+            for p_, (k, n), ci in zip(pos, ks, cis):
+                # 막대가 높으면 막대 안에 세로로, 낮거나 0 이면 오차 막대 위(상한 + 여백)에 가로로 — 오차 막대와 겹치지 않게
+                if k / max(1, n) > 0.25:
+                    ax.text(p_, 1.5, f"{k}/{n}", rotation=90, ha="center", va="bottom", fontsize=6.3, color=P["surface"])
+                else:
+                    ax.text(p_, ci[1] * 100 + 1.5, f"{k}/{n}", ha="center", va="bottom", fontsize=6.0, color=P["ink2"])
         ax.set_xticks(x)
         ax.set_xticklabels(names, fontsize=8.5)
         ax.set_ylim(0, 108)
@@ -508,7 +512,13 @@ def main(argv=None) -> None:
     p.add_argument("--no-reference", action="store_true", help="기존 3종 대비 지표 생략")
     p.add_argument("--attach-postmortem", action="store_true",
                    help="평가를 다시 돌리지 않고 기존 --out JSON 에 --postmortem 파일 내용만 옮겨 넣는다(눈가림 해제 뒤 탐지기 담당이 쓴 사후 분석)")
+    p.add_argument("--plot-only", action="store_true",
+                   help="평가를 다시 돌리지 않고 기존 --out JSON 에서 그림(--fig)만 다시 그린다")
     a = p.parse_args(argv)
+    if a.plot_only:
+        plot(json.loads(Path(a.out).read_text(encoding="utf-8")), Path(a.fig))
+        print(f"그림만 다시 그림 {a.out} → {a.fig}")
+        return
     if a.attach_postmortem:
         attach_postmortem(Path(a.out), Path(a.postmortem))
         print(f"사후 분석 {a.postmortem} → {a.out}")

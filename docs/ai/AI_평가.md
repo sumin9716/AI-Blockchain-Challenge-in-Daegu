@@ -104,8 +104,8 @@
 | `paysim` | PaySim — Synthetic Financial Datasets For Fraud Detection (ealaxi/paysim1) | 생성기 합성(PaySim) | 거래 | 6,362,620 / 8,213 (0.0013) | CC BY-SA 4.0 | 공식(Kaggle 공개 API, 인증 없음) · https://www.kaggle.com/api/v1/datasets/download/ealaxi/paysim1 · 다시 받아 sha256 일치 | E. A. Lopez-Rojas, A. Elmir, S. Axelsson, 'PaySim: A financial mobile money simulator for fraud detection', EMSS 2016 | 16910f90577b |
 | `baf` | Bank Account Fraud (BAF) Dataset Suite, NeurIPS 2022 — Base.csv | 생성 모형 합성(프라이버시 보존) | 신청 | 1,000,000 / 11,029 (0.0110) | CC BY-NC-SA 4.0 — 비상업 조건: 평가·문서 인용에만 쓰고 제품 학습 데이터로 쓰지 않음 — 발표 자료에는 싣지 않음 | 비공식 미러(Hugging Face) — 원 출처 Kaggle sgpjesus/bank-account-fraud-dataset-neurips-2022 · https://huggingface.co/datasets/jAEhEEkIM/operationbench-baf-raw/resolve/main/Base.csv · 다시 받아 sha256 일치 | S. Jesus et al., 'Turning the Tables: Biased, Imbalanced, Dynamic Tabular Datasets for ML Evaluation', NeurIPS 2022 Datasets and Benchmarks | 7bf10a37ce07 |
 
-- creditcard 는 두 사본(`openml_creditcard/creditcard.arff` · `kaggle_mlg_ulb_creditcard/creditcard.csv`)을 대조했습니다: 행 284,807 · 284,807, 양성 492 · 492, 특징 최대 차이 0.0, 라벨 동일 예.
-- 받은 경로 대조(2026-10-07, `docs/ai/external_acquisition.json`): 위 경로로 인증 없이 다시 받아 평가에 쓴 파일과 sha256 을 비교했고 5개 중 5개가 같았습니다. Kaggle 원본은 해시를 공개하지 않으므로 '원본과 같다'가 아니라 '이 경로로 다시 받으면 평가에 쓴 파일과 같다'를 확인한다. Kaggle 공개 API 는 GET 이면 서명된 저장소 주소로 넘겨 주지만 HEAD 요청(`curl -I`)에는 404 를 돌려주므로, 확인은 GET 으로 합니다. BAF 는 Kaggle 묶음이 커서 Hugging Face 의 비공식 미러(Base.csv 하나)로 받았습니다 — 미러이므로 원본과의 동일성은 확인하지 못했습니다.
+- creditcard 는 두 사본(`openml_creditcard/creditcard.arff` · `kaggle_mlg_ulb_creditcard/creditcard.csv`)을 대조했습니다: 행 284,807 · 284,807, 양성 492 · 492, 특징 최대 차이 0.0, 라벨 동일 예. 대조용 사본 `kaggle_mlg_ulb_creditcard/creditcard.csv` 은 선택입니다 — `--download` 는 받지 않고, 폴더에 없으면 이 대조만 생략합니다(평가는 그대로). 받는 경로: 공식(Kaggle 공개 API, 인증 없음) · https://www.kaggle.com/api/v1/datasets/download/mlg-ulb/creditcardfraud (`--verify-download` 가 같은 경로로 받아 sha256 을 대조).
+- 받은 경로 대조(2026-10-07, `docs/ai/external_acquisition.json`): 위 표의 경로와 대조용 사본 경로로 인증 없이 다시 받아 평가에 쓴 파일과 sha256 을 비교했고 5개 중 5개가 같았습니다. Kaggle 원본은 해시를 공개하지 않으므로 '원본과 같다'가 아니라 '이 경로로 다시 받으면 평가에 쓴 파일과 같다'를 확인한다. Kaggle 공개 API 는 GET 이면 서명된 저장소 주소로 넘겨 주지만 HEAD 요청(`curl -I`)에는 404 를 돌려주므로, 확인은 GET 으로 합니다. BAF 는 Kaggle 묶음이 커서 Hugging Face 의 비공식 미러(Base.csv 하나)로 받았습니다 — 미러이므로 원본과의 동일성은 확인하지 못했습니다.
 - 파일은 저장소 밖(`EXTDATA_DIR`, 데이터셋마다 자기 폴더)에 두고 크기·sha256 을 `external.json` 에 고정해, 다음 실행에서 같은 파일인지 확인합니다. 저장소에는 지표 JSON 과 그림만 있습니다. Kaggle 자격 증명은 쓰지 않았습니다.
 - BAF 는 비상업 라이선스(CC BY-NC-SA 4.0)라 이 평가 보고서의 인용에만 쓰고, 사업화를 다루는 발표 자료와 제품 학습 데이터에는 쓰지 않습니다.
 - 검토했지만 쓰지 않은 데이터: Fraud-Detection-Handbook 모의 거래(단말 단위 부정 시나리오가 있어 가맹점-월 비교에 맞음) — 파일이 Python pickle 이라 읽는 순간 임의 코드가 실행될 수 있어 내려받은 그대로는 열지 않았습니다. IBM TabFormer · UCI Online Retail II 는 받아 두었지만 이번 평가에는 쓰지 않았습니다.
@@ -605,7 +605,7 @@ B(all) 는 '판정 보류된 양성을 놓침으로 센다'는 재현율 기준�
 >
 > 2) 결제액 부풀리기(overbilling) — 검토 대기열까지만. 기본 조건에서 모두 '확인 필요'(이유: 1회 한도 금액 결제 비율)였고 정지 권고는 없었다. 이유가 한 가지뿐이고 건수형 결정적 증거(한도 쪼개기·카드깡 연속·월말 반복)가 없어 정지 권고 규칙(outlier 이면서 증거 2개 이상 또는 결정적 1개)을 넘지 못했다 — 영업 정지를 쉽게 권고하지 않으려는 설계가 의도대로 작동한 결과이자, 이 수법에는 정지 근거를 만들지 못한다는 한계다. 위장하면 비율이 희석되어 규칙 이유가 사라지지만, 모델 점수(Isolation Forest) 순위는 위장 100%에서도 위쪽에 남는다(diagnostics.rank_median) — 규칙이 놓친 것을 모델이 순위로는 보고 있다는 뜻이며, '참고' 등급을 검토 대기열에 넣지 않는 현재 운영 규칙 때문에 놓친 것이다.
 >
-> 3) 카드 맡기기(card_custody) — 놓침. 금액은 한도 아래, 식사 시간대, 하루 한 건이고 수분 내 연속·월말 몰림이 없다. 이 탐지기의 특징 가운데 '같은 가명 주소가 매일 거의 같은 시각·같은 금액으로 같은 가맹점에서 결제한다'는 규칙성을 보는 것이 없다. 가장 가까운 집중도 특징은 수급자의 한 달 결제 중 70% 이상이 한 가맹점에 몰린 경우만 세는데, 이 수법의 가구는 다른 가맹점의 정상 결제가 그대로 남아 있어(작성자 보고: 정상 결제를 지우지 않고 추가만 함) 그 선에 닿지 않는다(diagnostics.household_share_here).
+> 3) 카드 맡기기(card_custody) — 놓침. 금액은 한도 아래, 식사 시간대, 하루 한 건이고 수분 내 연속·월말 몰림이 없다. 이 탐지기의 특징 가운데 '같은 가명 주소가 매일 거의 같은 시각·같은 금액으로 같은 가맹점에서 결제한다'는 규칙성을 보는 것이 없다. 가장 가까운 집중도 특징은 수급자의 한 달 결제 중 70% 이상이 한 가맹점에 몰린 경우만 세는데, 이 수법의 가구는 다른 가맹점의 정상 결제가 그대로 남아 있어(작성자 보고: 정상 결제를 지우지 않고 추가만 함) 대부분 그 선에 닿지 않는다(diagnostics.household_share_here — 넘는 가구도 일부 있지만 이유로 잡히지 않았다).
 >
 > 4) 카드 대여·양도(card_lending) — 놓침. 금액·시각은 정상이고 '누가 어디서'만 다르다(평소 동네에서 먼 가맹점). 이 탐지기는 가맹점 단위 특징만 쓰고 수급자의 평소 동네를 입력으로 받지 않으므로 원리상 볼 수 없다. 일부가 '참고'(모델 상위 10%)에 오르는 것은 이 수법을 알아본 것이라기보다 가맹점 결제 수가 늘어난 효과로 추정한다(검증하지 않음).
 >
@@ -704,7 +704,7 @@ B(all) 는 '판정 보류된 양성을 놓침으로 센다'는 재현율 기준�
 | 로지스틱 회귀 (지도) | 0.981 ± 0.008 | 0.747 ± 0.049 |
 | 금액만 | 0.442 ± 0.051 | 0.002 ± 0.000 |
 
-시간순 분할의 PR AUC(0.031)가 층화 교차검증(0.148)보다 훨씬 낮습니다 — 시간이 지나 분포가 바뀌면 비지도 방법의 상위 경보가 더 흐려진다는 뜻이며, 운영 환경에 가까운 것은 시간순 쪽입니다.
+시간순 분할의 PR AUC(0.031)가 층화 교차검증(0.148)보다 훨씬 낮습니다. 시간이 지나 분포가 바뀌면 비지도 방법의 상위 경보가 흐려지는 것으로 보이지만 검증하지 않은 해석이고, 시험 구간 유병률(0.13%)이 전체(0.17% — 층화 교차검증의 각 겹도 거의 같음)보다 낮은 것도 일부 기여합니다(PR AUC 는 유병률에 따라 달라짐). 무작위 기준선 대비 배수로 보면 시간순 24배 · 교차검증 86배라 유병률 차이만으로 설명되지는 않습니다. 운영 환경에 가까운 것은 시간순 쪽입니다.
 
 ### 6.4 Sparkov 가맹점-월 — 탐지기를 코드 수정 없이 그대로 적용
 
@@ -838,7 +838,7 @@ EXTDATA_DIR=/경로/extdata .venv/bin/python -I scripts/eval_external.py --seeds
 | --- | --- | --- | --- | --- |
 | `docs/ai/metrics.json` | `scripts/eval_metrics.py` | 2026-10-07 | `b2d7057` · 작업 트리 변경 있음 · 소스 sha256(fraud.py, eval_metrics.py) = 지금 파일: 모두 같음 | 합성 데이터 기준 — 실제 부정사용 탐지 성능이 아님 (부정 패턴을 만든 팀이 특징도 만든 순환 평가) |
 | `docs/ai/calibration.json` | `scripts/calibrate_synthetic.py` | 2026-10-08 | `b2d7057` · 작업 트리 변경 있음 · 소스 sha256(fraud.py, ai_metrics_common.py, calibrate_synthetic.py) = 지금 파일: 모두 같음 | 합성 데이터 기준 — 공식 집계는 전국 평균(182개 지자체) 2025.1~8월 취합이며 결제 단위가 달라 '건당 금액'은 비교하지 않는다 |
-| `docs/ai/redteam.json` | `scripts/eval_redteam.py` + `scripts/redteam_sim.py` | 2026-10-07 | `b2d7057` · 작업 트리 변경 있음 · 소스 sha256(fraud.py, ai_metrics_common.py, eval_redteam.py, redteam_sim.py) = 지금 파일: 모두 같음 · 패턴 선커밋 `12947c4` | 블라인드 레드팀 라운드 1 — 패턴 설계자가 특징을 보지 않음 · 합성 데이터 기준 — 실제 부정사용 탐지 성능이 아님 |
+| `docs/ai/redteam.json` | `scripts/eval_redteam.py` + `scripts/redteam_sim.py` | 2026-10-08 | `2298d8c` · 작업 트리 변경 있음 · 소스 sha256(fraud.py, ai_metrics_common.py, eval_redteam.py, redteam_sim.py) = 지금 파일: 모두 같음 · 패턴 선커밋 `12947c4` | 블라인드 레드팀 라운드 1 — 패턴 설계자가 특징을 보지 않음 · 합성 데이터 기준 — 실제 부정사용 탐지 성능이 아님 |
 | `docs/ai/external.json` | `scripts/eval_external.py` | 2026-10-07 | `b2d7057` · 작업 트리 변경 있음 · 소스 sha256(fraud.py, eval_external.py) = 지금 파일: 모두 같음 | 다른 도메인(거래 단위 카드 사기·모바일 송금 사기·계좌 개설 사기, 가맹점-월 집계 1종 포함) — 방법의 일반 성능 참고이며 대구 증명지갑 부정탐지의 성능이 아님 |
 
 결과 JSON 은 자기를 담을 커밋의 해시를 미리 알 수 없어(커밋 전에 만들어짐) 'git' 은 그 직전 커밋이고 '작업 트리 변경 있음'으로 표시됩니다. 대신 실행된 소스 파일의 sha256 을 함께 기록했고, `render_ai_report.py --check` 가 지금 파일과 다르면 실패합니다 — 이 보고서와 같은 커밋의 코드에서 나온 숫자라는 확인입니다.

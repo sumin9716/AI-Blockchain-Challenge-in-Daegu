@@ -133,6 +133,16 @@ class Inputs:
     def fig(self, name: str) -> str:
         return f"fig/{name}"
 
+    def fp_each(self, redteam: bool = True) -> list:
+        """조건별 정상 가맹점 정지 권고(FP) 건수 — 합성 조건(+ 레드팀 조건). 문장에 '0건'을 손으로 적지 않으려고 쓴다."""
+        conds = list(self.metrics["conditions"]) + (list(self.redteam["conditions"]) if redteam else [])
+        return [c["operating_points"]["suspend"]["fp"] for c in conds]
+
+
+def fp_phrase(xs: Sequence[int]) -> str:
+    """조건별 FP 목록 → '조건마다 0건' 또는 '조건별 0·1·…건'."""
+    return f"조건마다 {xs[0]}건" if len(set(xs)) == 1 else f"조건별 {'·'.join(str(x) for x in xs)}건"
+
 
 # ── 합성 데이터 생성 규칙(모듈에서 읽음) ─────────────────────
 
@@ -361,12 +371,16 @@ def section_sources(I: Inputs, rules: dict) -> List[str]:
     L.append("")
     cc = I.external["datasets"]["creditcard"].get("cross_check")
     if cc:
+        other = next((x for x in cc["compared"] if not x.startswith(I.external["datasets"]["creditcard"].get("folder", "") + "/")), cc["compared"][-1])
+        other_src = acq.get(other.split("/")[0], {})
         L.append(f"- creditcard 는 두 사본({' · '.join('`' + p + '`' for p in cc['compared'])})을 대조했습니다: 행 {n(cc['rows'][0])} · {n(cc['rows'][1])}, "
-                 f"양성 {cc['positives'][0]} · {cc['positives'][1]}, 특징 최대 차이 {cc['max_abs_diff_features']}, 라벨 동일 {'예' if cc['labels_identical'] else '아니오'}.")
+                 f"양성 {cc['positives'][0]} · {cc['positives'][1]}, 특징 최대 차이 {cc['max_abs_diff_features']}, 라벨 동일 {'예' if cc['labels_identical'] else '아니오'}. "
+                 f"대조용 사본 `{other}` 은 선택입니다 — `--download` 는 받지 않고, 폴더에 없으면 이 대조만 생략합니다(평가는 그대로). "
+                 + (f"받는 경로: {other_src.get('kind', '—')} · {other_src['url']} (`--verify-download` 가 같은 경로로 받아 sha256 을 대조)." if other_src.get("url") else "받는 경로 기록 없음."))
     A = I.external.get("acquisition") or {}
     if A:
         ok = sum(1 for v in A["sources"].values() if v.get("identical"))
-        L.append(f"- 받은 경로 대조({A['checked_at'][:10]}, `{A.get('source_file', 'docs/ai/external_acquisition.json')}`): 위 경로로 인증 없이 다시 받아 평가에 쓴 파일과 sha256 을 비교했고 "
+        L.append(f"- 받은 경로 대조({A['checked_at'][:10]}, `{A.get('source_file', 'docs/ai/external_acquisition.json')}`): 위 표의 경로와 대조용 사본 경로로 인증 없이 다시 받아 평가에 쓴 파일과 sha256 을 비교했고 "
                  f"{len(A['sources'])}개 중 {ok}개가 같았습니다. {A['note']}. Kaggle 공개 API 는 GET 이면 서명된 저장소 주소로 넘겨 주지만 HEAD 요청(`curl -I`)에는 404 를 돌려주므로, "
                  "확인은 GET 으로 합니다. BAF 는 Kaggle 묶음이 커서 Hugging Face 의 비공식 미러(Base.csv 하나)로 받았습니다 — 미러이므로 원본과의 동일성은 확인하지 못했습니다.")
     else:
@@ -595,7 +609,9 @@ def section_metrics(I: Inputs, rules: dict) -> List[str]:
         L += table(["id", "TP", "FP", "FN", "TN", "정밀도 [정확]", "재현율 [부트] [정확]", "F1 [부트]", "FPR [정확]", "정상 가맹점 월평균"], rows, "lrrrrrrrrr")
         L.append("")
     L.append("- [부트] = 시드-월 부트스트랩 95%, [정확] = Clopper–Pearson 95%(음성이 시드로 군집이라 명목보다 좁을 수 있음). '정상 가맹점 월평균' 은 그 운영점에 걸리는 주의 사례 외 정상 가맹점 수의 월평균(검토 부담).")
-    L.append("- 정상 가맹점 정지 권고는 조건마다 0건이지만, 모든 조건이 같은 시드 1~30 의 정상 한 달을 공유하므로 조건을 합친 '0건'은 서로 독립인 증거가 아닙니다 — 조건별 0/n 과 정확 구간 상한으로만 읽습니다.")
+    fpm = I.fp_each(redteam=False)
+    L.append(f"- 정상 가맹점 정지 권고는 {fp_phrase(fpm)}이지만, 모든 조건이 같은 시드 1~{I.metrics['seeds']} 의 정상 한 달을 공유하므로 조건을 합친 '{sum(fpm)}건'은 서로 독립인 증거가 아닙니다 — "
+             f"조건별 {str(fpm[0]) if len(set(fpm)) == 1 else 'FP'}/n 과 정확 구간 상한으로만 읽습니다.")
     L.append("")
     L.append("### 4.5 참고 이상(OP3)과 모델만(IF 상위 10%) — 규칙의 몫과 모델의 몫")
     L.append("")
@@ -862,7 +878,10 @@ def section_external(I: Inputs) -> List[str]:
                    [[E["methods"][k]["short"], f"{f(v['roc_auc_mean'])} ± {f(v['roc_auc_std'])}", f"{f(v['ap_mean'])} ± {f(v['ap_std'])}"] for k, v in cv["methods"].items()], "lrr")
         L.append("")
         ours_cv, ours_t = cv["methods"]["robust_z_iforest"]["ap_mean"], cc["methods"]["robust_z_iforest"]["ap"]
-        L.append(f"시간순 분할의 PR AUC({f(ours_t)})가 층화 교차검증({f(ours_cv)})보다 훨씬 낮습니다 — 시간이 지나 분포가 바뀌면 비지도 방법의 상위 경보가 더 흐려진다는 뜻이며, 운영 환경에 가까운 것은 시간순 쪽입니다.")
+        prev_t, prev_all = cc["test"]["positive_rate"], I.external["datasets"]["creditcard"]["counts"]["positive_rate"]
+        L.append(f"시간순 분할의 PR AUC({f(ours_t)})가 층화 교차검증({f(ours_cv)})보다 훨씬 낮습니다. 시간이 지나 분포가 바뀌면 비지도 방법의 상위 경보가 흐려지는 것으로 보이지만 "
+                 f"검증하지 않은 해석이고, 시험 구간 유병률({pct(prev_t, 2)})이 전체({pct(prev_all, 2)} — 층화 교차검증의 각 겹도 거의 같음)보다 낮은 것도 일부 기여합니다(PR AUC 는 유병률에 따라 달라짐). "
+                 f"무작위 기준선 대비 배수로 보면 시간순 {ours_t / prev_t:.0f}배 · 교차검증 {ours_cv / prev_all:.0f}배라 유병률 차이만으로 설명되지는 않습니다. 운영 환경에 가까운 것은 시간순 쪽입니다.")
         L.append("")
     L.append("### 6.4 Sparkov 가맹점-월 — 탐지기를 코드 수정 없이 그대로 적용")
     L.append("")
@@ -1253,7 +1272,7 @@ def readme_inline(I: Inputs) -> str:
     c10 = I.M["camo_10"]["auc"]["level"]
     h = I.redteam["headline"]["redteam_base"]
     cc = I.external["datasets"]["creditcard"]["result"]["methods"]["robust_z_iforest"]
-    return (f"표준 지표(합성 데이터 기준, 가맹점-월): 위장 10%에서 운영 순서 ROC AUC {f(c10['roc'])} · PR AUC {f(c10['ap'])}, 정상 가맹점 정지 권고는 조건마다 0건 · "
+    return (f"표준 지표(합성 데이터 기준, 가맹점-월): 위장 10%에서 운영 순서 ROC AUC {f(c10['roc'])} · PR AUC {f(c10['ap'])}, 정상 가맹점 정지 권고는 {fp_phrase(I.fp_each())} · "
             f"블라인드 레드팀(패턴 설계자가 특징을 보지 않음 — 별도 AI 세션) 새 수법 {h['n_patterns']}종 중 {h['patterns_reviewed_any']}종 검토 대기열(경계 사례 제외 시 {h['n_patterns_excl_borderline']}종 중 "
             f"{h['patterns_reviewed_any_excl_borderline']}종) · 외부 벤치마크(다른 도메인) creditcard ROC AUC {f(cc['roc_auc'])} · PR AUC {f(cc['ap'])} — [docs/ai/AI_평가.md](docs/ai/AI_평가.md)")
 
@@ -1268,6 +1287,8 @@ def a1_block(I: Inputs) -> str:
     lower = sum(1 for x in comp if x["supervised"]["ap"] is not None and x["ours"]["ap"] < x["supervised"]["ap"])
     triv = [x["dataset"] for x in comp if x.get("beats_trivial_pr") is False]
     b = I.M["base"]["operating_points"]["suspend"]
+    gen_n = len({d["folder"] for d in ext if not (d.get("nature") or "").startswith("실거래")})
+    triv_names = "·".join(sorted({I.external["datasets"][k]["name"].split()[0] for k in triv if k in I.external["datasets"]})) or "—"
     return (f"팀장 피드백(외부·공개 데이터로 근거를 늘리고 혼동행렬·ROC AUC 같은 수치를 달라)과 A1(적절한 데이터와 AI 기술의 효과적 활용)에 맞춰 "
             f"본편 8번과 보조 B13~B16 을 고치고 B23(표준 지표)·B24(공식 집계 보정표 · 외부 공개 사기 데이터)·B25(블라인드 레드팀)를 더했고, 질의응답에 Q25~Q30(외부 데이터 · 합성 대 현실 · 운영 순서 · 블라인드의 한계 · 놓친 수법 · 유병률)을 신설했습니다. "
             f"포화된 '{b['tp']}/{b['tp'] + b['fn']} · 오권고 {b['fp']}/{n(b['fp'] + b['tn'])}' 집계는 하한 확인으로만 두고 같은 결과를 가맹점-월 혼동행렬 · ROC AUC · PR AUC(AP) · 시드-월 부트스트랩 95% CI 로 다시 쟀습니다"
@@ -1276,9 +1297,9 @@ def a1_block(I: Inputs) -> str:
             f"출제자를 분리한 블라인드 레드팀에서는 규칙 {f(ra['rule']['ap'], 2)} · AI 점수 {f(ra['anomaly_pct']['ap'], 2)} · 운영 순서 {f(ra['level']['ap'], 2)} 로 차이가 훨씬 작습니다 — "
             f"AI 의 몫은 순환 평가 숫자보다 작게 읽어야 합니다. 블라인드 레드팀(패턴 설계자가 특징을 보지 않음 — 같은 계열 모델의 별도 AI 세션이 작성)은 새 수법 {h['n_patterns']}종 중 "
             f"{h['patterns_reviewed_any']}종만 검토 목록에 올렸고(경계 사례를 빼면 {h['n_patterns_excl_borderline']}종 중 {h['patterns_reviewed_any_excl_borderline']}종, 잡힌 것은 모두 부록 A 에 드러난 축), "
-            f"정상 가게 정지 권고는 조건마다 0건입니다(같은 정상 한 달을 공유해 합친 0건은 독립 증거가 아님). "
-            f"여기에 정부 공식 집계(D-F06~D-F08)와의 보정표(정상 결제만 기준 — 건수·심야 쪽으로는 옮겼고 집행액·미사용은 멀어짐), 라벨 있는 공개 사기 데이터 {len(srcs)}종({len(ext)}개 평가 — 다른 도메인, 셋은 생성기 합성)에서 "
-            f"같은 방법과 지도·자명 기준선의 비교(PR AUC 는 {len(comp)}개 중 {lower}개에서 지도학습보다 낮고, {len(triv)}개(Sparkov)에서는 금액만 쓴 기준선보다도 낮음)를 더했습니다. "
+            f"정상 가게 정지 권고는 {fp_phrase(I.fp_each())}입니다(같은 정상 한 달을 공유해 합친 {sum(I.fp_each())}건은 독립 증거가 아님). "
+            f"여기에 정부 공식 집계(D-F06~D-F08)와의 보정표(정상 결제만 기준 — 건수·심야 쪽으로는 옮겼고 집행액·미사용은 멀어짐), 라벨 있는 공개 사기 데이터 {len(srcs)}종({len(ext)}개 평가 — 다른 도메인, {gen_n}종은 생성기 합성)에서 "
+            f"같은 방법과 지도·자명 기준선의 비교(PR AUC 는 {len(comp)}개 중 {lower}개에서 지도학습보다 낮고, {len(triv)}개({triv_names})에서는 금액만 쓴 기준선보다도 낮음)를 더했습니다. "
             f"근거 문서는 `docs/ai/AI_평가.md`. 7.5의 A1 추정 점수는 올리지 않습니다 — 지표와 근거는 늘었지만 여전히 합성 데이터이고 실데이터 검증은 아직이라, 점수는 심사가 다시 매길 몫입니다.")
 
 
@@ -1294,7 +1315,7 @@ def handout_block(I: Inputs) -> str:
     b = I.M["base"]["operating_points"]["suspend"]
     kpis = [
         (f"PR AUC {f(lv['ap'], 2)}", f"숨기고 부정 1/10일 때(무작위 {f(c10['prevalence'], 2)})"),
-        (f"{s10['tp']}/{s10['tp'] + s10['fn']}", f"같은 조건의 정지 권고 · 정상 가게 오권고 0"),
+        (f"{s10['tp']}/{s10['tp'] + s10['fn']}", f"같은 조건의 정지 권고 · 정상 가게 오권고 {s10['fp']}"),
         (f"{h['patterns_reviewed_any']}/{h['n_patterns']}", "별도 AI가 따로 만든 새 수법 중 검토 목록에 오른 수"),
         (f"{lower}/{len(comp)}", f"외부 사기 데이터 {fams}종에서 지도학습보다 PR AUC 낮음"),
     ]

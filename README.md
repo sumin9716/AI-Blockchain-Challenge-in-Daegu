@@ -161,7 +161,7 @@ docs/
   ai/               AI 부정탐지 평가 — AI_평가.md(보고서) · 평가_설계.md · metrics/calibration/redteam/external.json · fig/
   ADAPTERS.md       어댑터 경계 · 세 프로필 · 대구체인 연결 절차
   REALDATA.md       실데이터 전환 절차 · 매핑 · 개인정보 정책
-tests/              컨트랙트 · SD-JWT(교차 검증 포함) · 매칭 · 탐지 · 공공데이터 수집 · 온체인 증거 · 실데이터 적재 · 어댑터 · rpc 경로 · API 시나리오(동시 요청 포함)
+tests/              컨트랙트 · SD-JWT(교차 검증 포함) · 매칭 · 탐지 · AI 평가(지표 · 보정 · 레드팀 · 외부 벤치마크 · 보고서) · 공공데이터 수집 · 온체인 증거 · 실데이터 적재 · 어댑터 · rpc 경로 · API 시나리오(동시 요청 포함)
 .github/workflows/  tests.yml — 3개 OS × Python 3.9·3.12(+3.14) pytest, contracts/build 재현성 검사
 ```
 
