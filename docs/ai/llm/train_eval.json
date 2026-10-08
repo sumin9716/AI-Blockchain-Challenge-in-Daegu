@@ -1,16 +1,14 @@
 {
  "note": "합성 데이터 기준 — 실제 부정사용 탐지 성능이 아님 · 학습 데이터의 생성기는 Claude 가 탐지기 특징을 보지 않고 쓴 시나리오(docs/ai/llm/generation.json) · 평가 전용 수법은 학습에 쓰지 않음",
- "generated_at": "2026-10-08T08:03:24+00:00",
+ "generated_at": "2026-10-08T08:20:02+00:00",
  "api_calls": 0,
  "api_note": "이 스크립트는 Claude API 를 부르지 않는다. Claude 는 생성기 코드를 쓰는 데만 쓰였다(docs/ai/llm/generation.json · usage_ledger.jsonl)",
  "source": {
-  "git": "7416642",
-  "git_dirty": true,
-  "dirty_sources": [
-   "scripts/train_supervised.py"
-  ],
+  "git": "6138038",
+  "git_dirty": false,
+  "dirty_sources": [],
   "sha256": {
-   "scripts/train_supervised.py": "eda142ac7931aaab85730c0b245031058677f03eae0ba87b755487f4f27d6368",
+   "scripts/train_supervised.py": "f33ba8cfee070dd2a4963adf1db21b8144ceec53fc654e5f7fd03858ca2862db",
    "app/fraud.py": "c31d81eb08f050c0172fe65b468f3955a8ad61fcd79f2f0010db6ad189cdecd0",
    "scripts/ai_metrics_common.py": "55c92600ed5bf31a626ecda73b50a1384ffb258ae74d32d37dc758654f9696da",
    "scripts/eval_metrics.py": "f7c51179a60684a007ff5a77ded80416a29d368239545f707f352d7ce27ab338",
@@ -84,7 +82,8 @@
   "jobs": 4,
   "generators": 48,
   "ablation": true,
-  "perm_repeats": 5
+  "perm_repeats": 5,
+  "rows_from_cache": false
  },
  "generator_origin": {
   "label": "합성 데이터 기준 — 생성기는 Claude 가 탐지기 특징을 보지 않고 쓴 시나리오",
@@ -8028,7 +8027,7 @@
        "calib_fpr_review": 0.013098
       }
      },
-     "seconds": 10.9
+     "seconds": 10.6
     },
     "scored": {
      "population": "scored",
@@ -9582,7 +9581,7 @@
        "calib_fpr_review": 0.013117
       }
      },
-     "seconds": 9.3
+     "seconds": 9.8
     },
     "scored": {
      "population": "scored",
@@ -11023,7 +11022,7 @@
        "calib_fpr_review": 0.013089
       }
      },
-     "seconds": 9.2
+     "seconds": 8.8
     },
     "scored": {
      "population": "scored",
@@ -12693,7 +12692,7 @@
        "calib_fpr_review": 0.013231
       }
      },
-     "seconds": 9.7
+     "seconds": 9.5
     },
     "scored": {
      "population": "scored",
@@ -14248,7 +14247,7 @@
        "calib_fpr_review": 0.012854
       }
      },
-     "seconds": 9.3
+     "seconds": 8.6
     },
     "scored": {
      "population": "scored",
@@ -15803,7 +15802,7 @@
        "calib_fpr_review": 0.013089
       }
      },
-     "seconds": 9.6
+     "seconds": 9.1
     },
     "scored": {
      "population": "scored",
@@ -17358,7 +17357,7 @@
        "calib_fpr_review": 0.013093
       }
      },
-     "seconds": 9.4
+     "seconds": 10.6
     },
     "scored": {
      "population": "scored",
@@ -18913,7 +18912,7 @@
        "calib_fpr_review": 0.013156
       }
      },
-     "seconds": 9.4
+     "seconds": 9.6
     },
     "scored": {
      "population": "scored",
@@ -37999,7 +37998,7 @@
       ]
      }
     },
-    "seconds": 15.0
+    "seconds": 14.5
    },
    "split_payment": {
     "excluded_scenarios": [
@@ -38654,7 +38653,7 @@
       ]
      }
     },
-    "seconds": 13.6
+    "seconds": 14.0
    },
    "month_end_drain": {
     "excluded_scenarios": [
@@ -39309,7 +39308,7 @@
       ]
      }
     },
-    "seconds": 14.1
+    "seconds": 13.8
    },
    "card_custody": {
     "excluded_scenarios": [
@@ -39972,7 +39971,7 @@
       ]
      }
     },
-    "seconds": 12.8
+    "seconds": 13.8
    },
    "card_lending": {
     "excluded_scenarios": [
@@ -40634,7 +40633,7 @@
       ]
      }
     },
-    "seconds": 13.4
+    "seconds": 13.7
    },
    "night_adult_proxy": {
     "excluded_scenarios": [
@@ -41288,7 +41287,7 @@
       ]
      }
     },
-    "seconds": 14.3
+    "seconds": 14.4
    },
    "overbilling": {
     "excluded_scenarios": [
@@ -41946,7 +41945,7 @@
       ]
      }
     },
-    "seconds": 14.1
+    "seconds": 14.2
    }
   }
  },
@@ -49267,7 +49266,7 @@
     }
    ]
   },
-  "seconds": 154.2
+  "seconds": 155.9
  },
  "mixed_with_busy_normal": {
   "note": "평가 전용 조건 30달에 같은 시드의 '정상만 · 위장 자리(손님 40가구 추가, 부정 없음)' 30달을 음성으로 더해, '바쁘지만 정상'인 가맹점이 섞인 상황에서 다시 잰 지표. 레드팀 위장 조건에서는 위장 자리 4곳이 모두 부정이라 규모만으로도 맞힐 수 있던 것을 보정한다",
@@ -53802,16 +53801,16 @@
   ]
  },
  "stage_seconds": {
-  "data": 0.0,
-  "lofo": 135.7,
-  "final_fit": 9.8,
-  "eval_only": 25.9,
-  "ablation": 97.3,
-  "stress": 6.0,
-  "feature_ablation": 154.2,
+  "data": 123.9,
+  "lofo": 139.0,
+  "final_fit": 10.0,
+  "eval_only": 25.5,
+  "ablation": 98.6,
+  "stress": 6.1,
+  "feature_ablation": 155.9,
   "mixed_busy": 12.3,
-  "permutation": 17.9,
-  "figures": 2.9
+  "permutation": 17.7,
+  "figures": 3.2
  },
  "headline": {
   "primary_model": "hgb",
@@ -55860,5 +55859,5 @@
   "docs/ai/llm/fig/recall_by_family.png",
   "docs/ai/llm/fig/feature_importance.png"
  ],
- "seconds": 463.3
+ "seconds": 593.3
 }
