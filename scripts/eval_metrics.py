@@ -5,7 +5,7 @@
 
   .venv/bin/python scripts/eval_metrics.py [--seeds 30] [--conditions all|base,camo_50,...] [--bootstrap 1000]
       [--population scored|all] [--out docs/ai/metrics.json] [--fig docs/ai/fig|none] [--jobs 1]
-  .venv/bin/python scripts/eval_metrics.py --sim redteam [--seeds 30] [--out docs/ai/redteam.json]   # 모집단 all 기본
+  .venv/bin/python scripts/eval_metrics.py --sim redteam --out /저장소 밖/redteam_cmp.json   # 비교용(모집단 all). 공식 레드팀 결과는 scripts/eval_redteam.py
 
 단위: (시드, 가맹점) = 가맹점-월. 양성 = truth ∈ FRAUD_PATTERNS(레드팀은 REDTEAM_PATTERNS), 음성 = 그 밖(BENIGN_EDGE 포함).
 모집단 scored(기본) = n_tx ≥ MIN_TX 로 판정된 가맹점-월. all = 가맹점 120 × 시드 — 판정 보류는 '정상' 예측, 점수는 최솟값 미만.
@@ -44,6 +44,10 @@ SCORES = {
     "rule": "(b) 규칙 점수 — 이유(reasons) 수 + 최대 z / 20 (이유가 없으면 0 으로 동률)",
     "level": "(c) 운영 점수 — 등급 L(정지 권고 3 · 확인 필요 2 · 참고 1 · 정상 0) + 0.999 × anomaly_pct",
     "level_ordinal": "(c′) 등급 서열 L 만 (점 4개짜리 ROC)",
+}
+DIAG_SCORES = {
+    "suspend_then_ai": "(진단) 정지 권고를 맨 앞에, 나머지는 모두 AI 순위(IF 백분위)로 — 3·[정지 권고] + 0.999 × anomaly_pct. "
+                       "운영 순서 (c) 가 AI 점수 (a) 보다 PR AUC 가 낮은 이유(이유가 붙은 정상 가게가 먼저 올라옴)를 재 보는 대안 정렬. 운영 규칙 아님 — 결과를 본 뒤 추가",
 }
 RANKED_SCORES = ("anomaly_pct", "anomaly_raw", "rule", "level")  # 순위 지표를 내는 점수 (서열만인 c′ 는 동률이 커서 제외)
 OPERATING_POINTS = {
@@ -88,7 +92,7 @@ CONDITION_LABELS = {
     "evasive_base": "회피형 쪼개기", "evasive_camo_100": "회피형·위장 100%", "evasive_camo_50": "회피형·위장 50%",
     "base_nochild": "기본·아동 수 미사용", "camo_100_nochild": "위장 100%·아동 수 미사용", "camo_50_nochild": "위장 50%·아동 수 미사용",
     "evasive_base_nochild": "회피형·아동 수 미사용", "evasive_camo_100_nochild": "회피형·위장 100%·아동 수 미사용",
-    "profile_official": "보정 프로필", "profile_official_camo_50": "보정 프로필·위장 50%",
+    "profile_official": "보정 프로필(건수·심야 쪽)", "profile_official_camo_50": "보정 프로필(건수·심야 쪽)·위장 50%",
     "redteam_base": "레드팀 기본", "redteam_camo_100": "레드팀·위장 100%", "redteam_camo_50": "레드팀·위장 50%",
 }
 
@@ -225,7 +229,8 @@ def month_rows(sim, rep: dict, positives, seed: int) -> list:
             row.update(scored=True, level_name=r["level"], outlier=bool(r["outlier"]), evidence=int(r["evidence"]),
                        decisive=any(x["strong"] and x["z"] >= fraud.DECISIVE_Z for x in r["reasons"]),
                        anomaly_raw=float(r["anomaly"]), anomaly_pct=pct, rule=r["evidence"] + max_z / 20.0,
-                       level=lv + 0.999 * pct, level_ordinal=float(lv))
+                       level=lv + 0.999 * pct, level_ordinal=float(lv),
+                       suspend_then_ai=(3.0 if r["level"] == "정지 권고" else 0.0) + 0.999 * pct)
         rows.append(row)
     return rows
 
@@ -287,10 +292,10 @@ class CondArrays:
         self.level_name = np.array([r["level_name"] for r in use])
         self.scores: Dict[str, np.ndarray] = {}
         scored_rows = [r for r in use if r["scored"]]
-        for k in SCORES:
-            vals = [r[k] for r in scored_rows]
+        for k in list(SCORES) + list(DIAG_SCORES):
+            vals = [r[k] for r in scored_rows if k in r]
             floor = (min(vals) - 1.0) if vals else -1.0
-            self.scores[k] = np.array([r[k] if r["scored"] else floor for r in use], dtype=float)
+            self.scores[k] = np.array([r.get(k, floor) if r["scored"] else floor for r in use], dtype=float)
         self.pred = {
             "suspend": np.array([r["level_name"] == "정지 권고" for r in use], dtype=bool),
             "review": np.array([r["evidence"] >= 1 for r in use], dtype=bool),
@@ -377,6 +382,18 @@ def condition_metrics(ca: CondArrays, n_boot: int, rng_seed: int, patterns: list
             }
         auc[name] = entry
     out["auc"] = auc
+    if full:
+        diag = {}
+        for name in DIAG_SCORES:
+            rs = RankedScore(ca.scores[name], ca.y, ca.month)
+            roc, ap = rs.auc_ap(ones)
+            e = {"roc": _r(roc), "ap": _r(ap)}
+            if n_boot > 0:
+                boots = np.array([rs.auc_ap(w) for w in W])
+                e["roc_ci"] = _r(_percentile_ci(boots[:, 0]))
+                e["ap_ci"] = _r(_percentile_ci(boots[:, 1]))
+            diag[name] = e
+        out["diagnostic_auc"] = diag
 
     # ── 순위 지표 (시드별 → 평균·최악)
     if full:
@@ -465,6 +482,84 @@ def condition_metrics(ca: CondArrays, n_boot: int, rng_seed: int, patterns: list
             for op in OPERATING_POINTS:
                 rec[op] = [int(v) for v in per_month_ops[op][i]]
             out["per_month"].append(rec)
+    return out
+
+
+# ── 유병률 민감도 · 대구 규모 환산 ─────────────────────────────
+
+PREV_SENS_CONDITIONS = ("base", "camo_50", "camo_10", "evasive_camo_50", "profile_official_camo_50")
+PREV_TARGETS = (0.009, 0.005)  # 한 달 부정 1곳(약 0.9%) · 0.5%
+
+
+def prevalence_sensitivity(ca: CondArrays, ks=(1, 2), draws: int = 200, rng_seed: int = 0) -> dict:
+    """PR AUC·정밀도는 유병률(한 달 약 110곳 중 4곳 = 약 3.6%)에 좌우된다 — 양성을 달마다 k곳만 남기는 부분표본으로 다시 잰다.
+
+    1) 부분표본: 달마다 양성 4곳 중 k곳을 무작위로 남기고(음성은 그대로) 합산 ROC·PR AUC 와 운영점 정밀도·재현율을 draws 번 → 평균과 2.5·97.5 백분위
+       (추첨 변동 범위 — 시드-월 CI 가 아님). 2) 해석적 환산: 합산 재현율 R·FPR 이 그대로라고 보고 유병률 π 에서 정밀도 = Rπ / (Rπ + FPR(1−π)).
+       정지 권고는 FPR 이 0 이라 점추정이 1 이 되므로 FPR 정확 구간 상한으로 정밀도 하한도 함께 낸다.
+    """
+    from sklearn.metrics import average_precision_score, roc_auc_score
+
+    rng = np.random.default_rng(rng_seed)
+    pos_idx_by_month = [np.flatnonzero((ca.month == i) & (ca.y == 1)) for i in range(ca.n_months)]
+    neg_idx = np.flatnonzero(ca.y == 0)
+    out: dict = {"base_prevalence": _r(float(ca.y.mean())) if ca.n else None, "draws": draws, "rng": f"numpy.random.default_rng({rng_seed})",
+                 "subsample": {}, "analytic": {}}
+    for k in ks:
+        rec: dict = defaultdict(list)
+        for _ in range(draws):
+            keep = [neg_idx] + [rng.choice(ix, size=min(k, len(ix)), replace=False) for ix in pos_idx_by_month if len(ix)]
+            idx = np.concatenate(keep)
+            y = ca.y[idx]
+            for sc in ("level", "anomaly_pct", "rule"):
+                rec[f"{sc}:roc"].append(roc_auc_score(y, ca.scores[sc][idx]))
+                rec[f"{sc}:ap"].append(average_precision_score(y, ca.scores[sc][idx]))
+            for op in ("suspend", "review"):
+                f = ca.pred[op][idx]
+                tp, fp = int((f & (y == 1)).sum()), int((f & (y == 0)).sum())
+                rec[f"{op}:precision"].append(tp / (tp + fp) if tp + fp else float("nan"))
+                rec[f"{op}:recall"].append(tp / int(y.sum()))
+        prev = (k * sum(1 for ix in pos_idx_by_month if len(ix))) / (len(neg_idx) + k * sum(1 for ix in pos_idx_by_month if len(ix)))
+        out["subsample"][f"k{k}"] = {"positives_per_month": k, "prevalence": _r(prev),
+                                     **{key: {"mean": _r(float(np.nanmean(v))), "range": _r(_percentile_ci(np.array(v, dtype=float)))}
+                                        for key, v in rec.items()}}
+    for op in ("suspend", "review"):
+        pred = ca.pred[op]
+        tp, fp = int((pred & (ca.y == 1)).sum()), int((pred & (ca.y == 0)).sum())
+        R = tp / max(1, int(ca.y.sum()))
+        fpr = fp / max(1, int((ca.y == 0).sum()))
+        fpr_hi = clopper_pearson(fp, int((ca.y == 0).sum()))[1]
+        e = {"recall": _r(R), "fpr": _r(fpr), "fpr_upper_exact": _r(fpr_hi)}
+        for pi in (out["base_prevalence"] or 0.0,) + PREV_TARGETS:
+            prec = R * pi / (R * pi + fpr * (1 - pi)) if (R * pi + fpr * (1 - pi)) > 0 else None
+            low = R * pi / (R * pi + fpr_hi * (1 - pi)) if (R * pi + fpr_hi * (1 - pi)) > 0 else None
+            e[f"precision_at_{pi:.4f}"] = {"point": _r(prec), "lower_with_fpr_upper": _r(low)}
+        out["analytic"][op] = e
+    return out
+
+
+def daegu_scale(conditions_out: list, business: Path) -> dict:
+    """정상 가게 오권고·검토 부담을 대구 급식카드 가맹점 수(D-F18)에 비례로 대 본 크기 감각 — 판정 대상 비율·업종 구성이 달라 단순 비례다."""
+    try:
+        items = json.loads(business.read_text(encoding="utf-8"))["items"]
+        n_shops = int(items["D-F18"]["value"])
+        label = items["D-F18"]["label"]
+    except Exception as e:  # noqa: BLE001
+        return {"status": "skipped", "reason": f"사업화_수치.json D-F18 을 읽지 못함: {e}"}
+    out = {"source_id": "D-F18", "label": label, "merchants": n_shops,
+           "note": "합성 한 달의 음성(정상) 가맹점-월 FPR × 대구 가맹점 수 — 판정 대상 비율·업종 구성·실제 행동이 달라 크기 감각용 단순 비례(합성 데이터 기준)",
+           "conditions": {}}
+    for c in conditions_out:
+        if c["id"] not in ("base", "camo_50", "camo_10", "profile_official"):
+            continue
+        sus, rev = c["operating_points"]["suspend"], c["operating_points"]["review"]
+        out["conditions"][c["id"]] = {
+            "suspend_fpr": sus["fpr"], "suspend_fpr_upper_exact": sus.get("fpr_ci_exact", [None, None])[1],
+            "monthly_false_suspend_point": _r((sus["fpr"] or 0) * n_shops, 1),
+            "monthly_false_suspend_upper": _r((sus.get("fpr_ci_exact", [0, 0])[1] or 0) * n_shops, 1),
+            "review_fpr": rev["fpr"], "monthly_normal_review_point": _r((rev["fpr"] or 0) * n_shops, 1),
+            "monthly_normal_review_ci_exact": _r([(x or 0) * n_shops for x in rev.get("fpr_ci_exact", [0, 0])], 1),
+        }
     return out
 
 
@@ -557,6 +652,8 @@ def run(seeds: int = 30, conditions: Optional[List[str]] = None, bootstrap: int 
         alt = "scored" if population == "all" else "all"
         alt_entry = condition_metrics(CondArrays(rows[c], alt, seed_list), 0, rng_seed, patterns, full=False)
         entry["alt_population"] = {k: alt_entry[k] for k in ("population", "scored", "unscored", "prevalence", "auc", "operating_points")}
+        if c in PREV_SENS_CONDITIONS and sim == "default":
+            entry["prevalence_sensitivity"] = prevalence_sensitivity(ca, rng_seed=rng_seed)
         conditions_out.append(entry)
         if verbose:
             op1, lv = entry["operating_points"]["suspend"], entry["auc"]["level"]
@@ -565,10 +662,16 @@ def run(seeds: int = 30, conditions: Optional[List[str]] = None, bootstrap: int 
 
     note = ("블라인드 레드팀 라운드 1 — 패턴 설계자가 특징을 보지 않음 · 합성 데이터 기준 (실제 성능 아님)" if sim == "redteam"
             else "합성 데이터 기준 — 실제 부정사용 탐지 성능이 아님 (부정 패턴을 만든 팀이 특징도 만든 순환 평가)")
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import ai_metrics_common as _common  # noqa: E402
+
+    source = _common.source_fingerprint(["app/fraud.py", "scripts/eval_metrics.py"] + (["scripts/redteam_sim.py"] if sim == "redteam" else []))
     metrics = {
         "note": note,
         "generated": date.today().isoformat(),
         "git": _git(["rev-parse", "--short", "HEAD"]),
+        "git_dirty": source["git_dirty"],
+        "source": source,
         "detector_commit": detector_commit,
         "args": {"seeds": seeds, "conditions": cond_ids, "bootstrap": bootstrap, "population": population, "sim": sim},
         "seeds": seeds,
@@ -589,7 +692,12 @@ def run(seeds: int = 30, conditions: Optional[List[str]] = None, bootstrap: int 
         "conditions_skipped": skipped,
         "seconds": {"simulate_detect": round(t_sim, 1), "total": round(time.time() - t0, 1), "rows_from_cache": cache_used},
         "conditions": conditions_out,
+        "diagnostic_scores": DIAG_SCORES,
+        "prevalence_sensitivity_note": ("conditions[*].prevalence_sensitivity — PR AUC·정밀도는 유병률 가정(한 달 약 110곳 중 4곳) 위의 값이다. "
+                                        "양성을 달마다 1·2곳만 남긴 부분표본과, 재현율·FPR 을 그대로 둔 해석적 환산(유병률 0.9%·0.5%)을 함께 둔다"),
     }
+    if sim == "default":
+        metrics["daegu_scale"] = daegu_scale(conditions_out, ROOT / "docs" / "business" / "사업화_수치.json")
     if sim == "redteam":
         mod = load_redteam()
         metrics["redteam"] = {
@@ -892,7 +1000,7 @@ def main(argv=None) -> None:
     p.add_argument("--bootstrap", type=int, default=1000, help="시드-월 부트스트랩 횟수 (0 이면 생략)")
     p.add_argument("--population", choices=["scored", "all"], default=None, help="기본 scored (레드팀은 all)")
     p.add_argument("--sim", choices=["default", "redteam"], default="default")
-    p.add_argument("--out", default=None, help="결과 JSON (기본 docs/ai/metrics.json, 레드팀은 docs/ai/redteam.json)")
+    p.add_argument("--out", default=None, help="결과 JSON (기본 docs/ai/metrics.json). --sim redteam 은 꼭 지정(공식 레드팀 결과는 eval_redteam.py)")
     p.add_argument("--fig", default=str(ROOT / "docs" / "ai" / "fig"), help="그림 폴더 (none 이면 생략)")
     p.add_argument("--jobs", type=int, default=1, help="시뮬레이션+탐지 병렬 프로세스 수 (결과는 같음)")
     p.add_argument("--cache", default=None, help="시뮬레이션+탐지 행 캐시 pickle (저장소 밖 경로 — 그림만 다시 그릴 때)")
@@ -900,7 +1008,10 @@ def main(argv=None) -> None:
     conditions = None if a.conditions == "all" else [c.strip() for c in a.conditions.split(",") if c.strip()]
     res = run(seeds=a.seeds, conditions=conditions, bootstrap=a.bootstrap, population=a.population, sim=a.sim, jobs=a.jobs,
               cache=Path(a.cache) if a.cache else None)
-    out = Path(a.out) if a.out else ROOT / "docs" / "ai" / ("redteam.json" if a.sim == "redteam" else "metrics.json")
+    if a.sim == "redteam" and not a.out:
+        # docs/ai/redteam.json 은 scripts/eval_redteam.py 가 만든다(눈가림 기록·git 증거·사후 분석 포함). 구조가 다른 이 결과로 덮어쓰지 않는다
+        sys.exit("레드팀 지표는 scripts/eval_redteam.py 로 냅니다. 이 스크립트의 --sim redteam 은 비교용이며 --out 을 꼭 주어야 합니다(저장소 밖 경로 권장)")
+    out = Path(a.out) if a.out else ROOT / "docs" / "ai" / "metrics.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     if a.sim == "redteam" and out.exists():
         try:  # 사람이 적은 사후 분석(postmortem)은 다시 돌려도 지우지 않는다

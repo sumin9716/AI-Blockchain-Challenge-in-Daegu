@@ -302,7 +302,8 @@ def simulated_merchants(n_restaurants: int = 80, n_convenience: int = 40) -> lis
 
 
 # 시뮬레이션 손잡이. DEFAULT_PROFILE 은 아래 simulate_month 본문에 원래 박혀 있던 값과 같아야 한다(profile=None 결과가 바이트 단위로 같게).
-# PROFILES["official_2025"] 는 정부 공식 집계(docs/business/사업화_수치.json D-F06·D-F07·D-F08, 2025.1~8월 전국)에 가깝게 맞춘 보정 프로필 —
+# PROFILES["official_2025"] 는 정부 공식 집계(docs/business/사업화_수치.json D-F06·D-F07·D-F08, 전국)를 목표로 손잡이를 옮긴 보정 프로필이다 —
+# 측정 결과 공식 건수·심야 비율 쪽으로는 옮겨 갔지만 아동당 집행액·미사용 비율은 오히려 공식 값에서 멀어졌다(1건 ≤ 9,000원 장부 규칙에서는 동시에 맞출 수 없음).
 # 정상 소비 분포만 바꾸고 부정 패턴·주입량·BENIGN_EDGE 는 건드리지 않는다(docs/ai/평가_설계.md 4.3). 달성값은 scripts/calibrate_synthetic.py 가 잰다.
 DEFAULT_PROFILE = {
     "normal_floor": (0.10, 0.50),          # 가구가 남겨 두는 지원금 비율 uniform(a, b) — 월말 소진·카드깡을 심을 잔액
@@ -315,9 +316,9 @@ DEFAULT_PROFILE = {
 }
 PROFILES = {
     "official_2025": {
-        "normal_floor": (0.02, 0.15),      # 미집행 7.8% (D-F06)
-        "visits_per_household": (8, 14),   # 아동당 월 결제 약 9.9건 (D-F07 ÷ 카드 ÷ 8개월)
-        "conv_late_night_prob": 0.06,      # 심야 결제 금액 4.4% (D-F08) — 한 가맹점에만 몰리지 않게 편의점 전체에 조금 퍼뜨린다
+        "normal_floor": (0.02, 0.15),      # 목표: 미집행 7.8%(D-F06) — 방문 횟수를 줄인 효과가 더 커서 미사용 비율은 오히려 커졌다(목표 미달성)
+        "visits_per_household": (8, 14),   # 목표: 아동당 월 결제 약 9.9건(D-F07 ÷ 카드 ÷ 8개월) — 공식 1건 ≈ 1.7식이라 건수는 식수와 단위가 다르다
+        "conv_late_night_prob": 0.06,      # 목표: 심야 결제 금액 4.4%(D-F08) — 정상 결제만으로는 아직 그보다 낮다. 한 가맹점에만 몰리지 않게 편의점 전체에 조금 퍼뜨린다
     },
 }
 PROFILES["official-2026"] = PROFILES["official_2025"]  # 별칭 — 보도자료 발표 연도(2026-06) 기준 이름

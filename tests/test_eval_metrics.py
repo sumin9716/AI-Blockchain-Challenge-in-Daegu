@@ -140,3 +140,47 @@ def test_cli_small(tmp_path):
     em.main(["--seeds", "2", "--conditions", "base", "--bootstrap", "10", "--out", str(out), "--fig", "none"])
     m = json.loads(out.read_text(encoding="utf-8"))
     assert m["conditions"][0]["id"] == "base" and "figures" not in m
+
+
+def test_two_metric_implementations_agree():
+    """eval_metrics.py 와 ai_metrics_common.py(보정·레드팀이 씀)는 같은 입력에서 같은 AUC·운영점을 내야 한다 — 판정 보류 점수 규칙 포함."""
+    import sys
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import ai_metrics_common as C
+    from app import fraud
+
+    seeds = [1, 2]
+    res = em.run(seeds=2, conditions=["camo_50"], bootstrap=0, verbose=False)
+    params = em.CONDITIONS["camo_50"]
+
+    def sim_fn(seed):
+        return fraud.simulate_month(seed=seed, max_per_payment=C.LIMIT, monthly_amount=C.MONTHLY, window_end=C.END,
+                                    camouflage=params["camouflage"], intensity=params["intensity"])
+    for pop in ("scored", "all"):
+        mine = em.condition_metrics(em.CondArrays(res.rows["camo_50"], pop, seeds), 0, 0, list(fraud.FRAUD_PATTERNS), full=False)
+        other, _ = C.evaluate_condition(sim_fn, seeds, set(fraud.FRAUD_PATTERNS), pop, 0, 0, list(fraud.FRAUD_PATTERNS))
+        for k in ("anomaly_pct", "anomaly_raw", "rule", "level"):
+            assert mine["auc"][k]["roc"] == pytest.approx(other["auc"][k]["roc"], abs=1e-4), (pop, k)
+            assert mine["auc"][k]["ap"] == pytest.approx(other["auc"][k]["ap"], abs=1e-4), (pop, k)
+        for op in ("suspend", "review", "note", "if_only"):
+            assert [mine["operating_points"][op][x] for x in ("tp", "fp", "fn", "tn")] == [other["operating_points"][op][x] for x in ("tp", "fp", "fn", "tn")], (pop, op)
+
+
+def test_diagnostic_score_prevalence_sensitivity_and_scale(small):
+    c = next(x for x in small.metrics["conditions"] if x["id"] == "camo_50")
+    d = c["diagnostic_auc"]["suspend_then_ai"]
+    assert 0 <= d["roc"] <= 1 and 0 <= d["ap"] <= 1
+    ps = c["prevalence_sensitivity"]
+    assert ps["subsample"]["k1"]["prevalence"] < ps["base_prevalence"]
+    an = ps["analytic"]["review"]
+    pts = [an[k]["point"] for k in an if k.startswith("precision_at_")]
+    assert pts == sorted(pts, reverse=True)  # 유병률이 낮을수록 정밀도가 떨어진다
+    ds = small.metrics["daegu_scale"]
+    assert ds["merchants"] > 0 and "base" in ds["conditions"]
+    src = small.metrics["source"]
+    assert set(src["sha256"]) == {"app/fraud.py", "scripts/eval_metrics.py"} and "git_dirty" in small.metrics
+
+
+def test_redteam_sim_requires_explicit_out():
+    with pytest.raises(SystemExit):
+        em.main(["--sim", "redteam", "--seeds", "1", "--fig", "none"])

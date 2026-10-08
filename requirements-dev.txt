@@ -5,3 +5,11 @@ sd-jwt==0.10.4
 # 화면 캡처(scripts/capture_demo.py, 헤드리스 크롬 CDP)와 제안요약서 PDF 빌드(scripts/build_proposal.py)
 websockets>=13,<16
 pypdf>=6,<7
+# AI 평가 스크립트와 테스트(scripts/eval_metrics.py · calibrate_synthetic.py · eval_redteam.py · eval_external.py · render_ai_report.py)
+# — 정확 구간(scipy), 그림(matplotlib Agg), 외부·공공 데이터 읽기(pandas). 런타임 앱에는 필요 없다
+scipy==1.13.1 ; python_version < "3.10"
+scipy>=1.13.1,<2 ; python_version >= "3.10"
+matplotlib==3.9.4 ; python_version < "3.10"
+matplotlib>=3.9.4,<4 ; python_version >= "3.10"
+pandas==2.2.3 ; python_version < "3.10"
+pandas>=2.2.3,<4 ; python_version >= "3.10"

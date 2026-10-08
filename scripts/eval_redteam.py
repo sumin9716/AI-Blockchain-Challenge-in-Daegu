@@ -41,6 +41,31 @@ import ai_metrics_common as C  # noqa: E402
 from app import fraud  # noqa: E402
 
 NOTE = "블라인드 레드팀 라운드 1 — 패턴 설계자가 특징을 보지 않음 · 합성 데이터 기준 — 실제 부정사용 탐지 성능이 아님"
+PROMPT_PATH = ROOT / "docs" / "ai" / "redteam_prompt.md"  # 레드팀 작성자(별도 AI 세션)에게 보낸 지시문 — 저장해 둔 전송본 그대로
+
+# 평가자(탐지기 담당)의 '변형' 판정 — 설계 5.2·부록 A.5. 라운드 1 평가 **전에** 했어야 할 판정을 검토 지적 뒤 결과를 본 상태에서 적었다.
+# 그래서 머리기사는 경계 사례를 넣은 집계와 뺀 집계를 함께 쓴다. exposed_axis: 이 수법이 쓰는 행동 축이 부록 A(작성자에게 준 유일한 설계 문서)의
+# 기존 수법·주의 사례 설명에 이미 드러나 있었나 — 드러난 축은 탐지기를 만든 쪽의 가정과 겹칠 수 있어 출제자 분리의 효과가 작다.
+ADJUDICATION = {
+    "decided_by": "평가자(탐지기 담당) — 레드팀 작성자 아님",
+    "decided_when": "라운드 1 결과를 본 뒤(사전 판정이 빠졌던 것을 검토에서 지적받아 추가) — 판정이 결과의 영향을 받았을 수 있음",
+    "rule": "설계 5.2·부록 A.5: 기존 3종의 시각·금액만 바꾼 같은 수법은 '변형'으로 따로 센다",
+    "patterns": {
+        "card_custody": {"verdict": "새 수법", "exposed_axis": None,
+                         "reason": "하루 1건·매일 같은 시각·같은 금액으로 한 달에 걸쳐 나눠 쓴다 — 몇 분 사이 연속(카드깡·쪼개기)이나 월말 일괄과 행동이 다르다. "
+                                   "'규칙성' 축은 부록 A 어디에도 없다"},
+        "card_lending": {"verdict": "새 수법", "exposed_axis": None,
+                         "reason": "금액·시각은 정상이고 결제 장소(평소 동네 밖)만 다르다. 부록 A.1 은 가맹점의 동네(hood) 필드를 알려 주었지만 동네 이탈을 수법·주의 사례로 설명하지 않았다"},
+        "night_adult_proxy": {"verdict": "새 수법", "exposed_axis": "심야",
+                              "reason": "여러 가구 카드가 밤마다 흩어져 성인 장바구니 금액으로 결제 — 기존 3종과 행동이 다르다. 다만 '심야' 축은 부록 A 의 정상 주의 사례"
+                                        "(24시 편의점 — 심야 소액 결제가 많음)와 A.1 공식 근거(심야 4.4%)에 드러나 있었다"},
+        "overbilling": {"verdict": "경계(변형 가능)", "exposed_axis": "한도 금액",
+                        "reason": "방문 1회 = 결제 1건·식사 시간대·정상 간격이라 행동은 기존 3종과 다르지만, 금액 축(한도액 9,000원, 가끔 8,500원)이 A.5 카드깡·쪼개기 설명의 "
+                                  "'한도 금액'·'8,000~8,900원 변형'과 겹친다. 작성자도 REPORT 에 변형으로 볼 여지를 밝혔다 — 새 수법 수에서 뺀 집계를 함께 낸다"},
+    },
+}
+BORDERLINE = {k for k, v in ADJUDICATION["patterns"].items() if v["verdict"] != "새 수법"}
+
 CONDITIONS = [
     ("redteam_base", {"camouflage": False, "intensity": 1.0}),
     ("redteam_camo_100", {"camouflage": True, "intensity": 1.0}),
@@ -232,7 +257,26 @@ def headline(cond: dict, patterns: list) -> dict:
     v, s = cond["operating_points"]["review"], cond["operating_points"]["suspend"]
     rev = {p: v["per_pattern_recall"][p] for p in patterns}
     sus = {p: s["per_pattern_recall"][p] for p in patterns}
-    return {
+    strict = [p for p in patterns if p not in BORDERLINE]
+    caught = [p for p in patterns if rev[p][0] > 0]
+    axes = {p: (ADJUDICATION["patterns"].get(p) or {}).get("exposed_axis") for p in patterns}
+    sc = cond.get("population_scored") or {}
+
+    def dec(src: dict) -> dict:
+        a = src.get("auc") or {}
+        return {k: {"roc": (a.get(k) or {}).get("roc"), "roc_ci": (a.get(k) or {}).get("roc_ci"), "ap": (a.get(k) or {}).get("ap"),
+                    "ap_ci": (a.get(k) or {}).get("ap_ci")} for k in ("level", "anomaly_pct", "rule")}
+    extra = {
+        "patterns_reviewed_any_excl_borderline": sum(1 for p in strict if rev[p][0] > 0), "n_patterns_excl_borderline": len(strict),
+        "borderline": sorted(BORDERLINE & set(patterns)),
+        "caught_patterns": caught, "caught_exposed_axes": {p: axes[p] for p in caught},
+        "missed_unexposed": [p for p in patterns if rev[p][0] == 0 and not axes[p]],
+        "auc_population_all": dec(cond), "auc_population_scored": dec(sc),
+        "ap_random_baseline_scored": sc.get("ap_random_baseline"), "n_scored": (sc.get("scored") or {}).get("n"),
+        "review_scored": {k: (sc.get("operating_points") or {}).get("review", {}).get(k) for k in ("tp", "fp", "fn", "tn", "precision", "recall", "f1")},
+        "suspend_scored": {k: (sc.get("operating_points") or {}).get("suspend", {}).get(k) for k in ("tp", "fp", "fn", "tn", "precision", "recall", "f1")},
+    }
+    return {**extra,
         "review_recall": [v["tp"], v["tp"] + v["fn"]], "suspend_recall": [s["tp"], s["tp"] + s["fn"]],
         "per_pattern_review": rev, "per_pattern_suspend": sus,
         "patterns_reviewed_any": sum(1 for p in patterns if rev[p][0] > 0),
@@ -369,6 +413,7 @@ def run(seeds: int = 30, n_boot: int = 1000, sim_path: Optional[Path] = None, po
     result = {
         "note": NOTE,
         "generated": date.today().isoformat(), "evaluated_at": evaluated_at, "seeds": seeds,
+        "source": C.source_fingerprint(["app/fraud.py", "scripts/eval_redteam.py", "scripts/ai_metrics_common.py", "scripts/redteam_sim.py"]),
         "git": {"detector_head": C.git_head(), "detector_worktree_dirty": C.git_dirty(),
                 "pattern_file": str(sim_path.relative_to(ROOT)) if sim_path.is_relative_to(ROOT) else str(sim_path),
                 "pattern_commit": pc},
@@ -381,7 +426,17 @@ def run(seeds: int = 30, n_boot: int = 1000, sim_path: Optional[Path] = None, po
             "declaration_matches": rt.DECLARATION.strip() == declaration_expected,
             "consulted_files": list(rt.CONSULTED_FILES),
             "author_report": getattr(rt, "REPORT", ""),
-            "given_to_author": "docs/ai/평가_설계.md 부록 A 전문만(과제 지시문에 복사) + README 제도 설명 + 출처.md D-F07·D-F08",
+            "given_to_author": ("과제 지시문 docs/ai/redteam_prompt.md(전송본 그대로) — 부록 A 전문 + 눈가림 규칙 + README 제도 설명·출처.md D-F07·D-F08 허용 + "
+                                "정상 한 달을 받는 _normal_month 도우미 코드 + 결제 건수 힌트('패턴 1곳당 대략 10~60건 정도가 자연스럽고')"),
+            "prompt_file": str(PROMPT_PATH.relative_to(ROOT)),
+            "prompt_sha256": hashlib.sha256(PROMPT_PATH.read_bytes()).hexdigest() if PROMPT_PATH.exists() else None,
+            "prompt_caveats": [
+                "결제 건수 힌트('패턴 1곳당 대략 10~60건')는 부록 A 밖의 안내다. 탐지기의 판정 문턱(한 달 8건 미만 보류)을 아는 쪽이 쓴 문장이라, "
+                "결제를 문턱 아래로 흩어 판정 보류를 만드는 회피를 쓰지 않게 이끌었을 수 있다 — 실제로 레드팀 가맹점은 모두 판정 대상이었다(보류 양성 0)",
+                "작성자는 사람이 아니라 같은 계열 모델(Claude)의 별도 세션이고, 금지 파일이 들어 있는 전체 체크아웃 위에서 선언으로만 눈가림을 지켰다 — "
+                "같은 계열 모델이라 탐지기 작성자와 '상식'이 겹칠 수 있어 출제자 분리 효과의 하한으로 읽는다",
+                "다음 라운드는 건수 힌트 없이, 사람 외부인에게 맡긴다",
+            ],
             "withheld_from_author": "app/fraud.py 소스(FEATURES·merchant_features·detect·_excess_z·_robust_z), ARCHITECTURE.md AI 절, 덱 8·B15~B17, docs/fraud_eval.json·exp_children.json, 평가_설계.md 2·3절, tests/test_fraud.py",
             "order": "레드팀이 패턴 코드를 별도 세션에서 작성·선언·커밋(pattern_commit) → 탐지기 담당이 이 스크립트로 탐지기를 그대로 실행 → 결과를 본 뒤에야 패턴 코드를 읽고 postmortem 작성",
             "enforcement": "눈가림은 코드로 강제할 수 없어 선언과 순서로 지킨다(설계 5.1). 아래 git_evidence 는 git 으로 확인할 수 있는 부분(선커밋·파일 동일·탐지기 불변)만 확인한다 — 작성자가 무엇을 읽었는지는 작성자의 선언(consulted_files·author_report)에 기댄다",
@@ -390,10 +445,13 @@ def run(seeds: int = 30, n_boot: int = 1000, sim_path: Optional[Path] = None, po
             "round": 1,
         },
         "patterns": patterns, "variants": variants, "n_patterns": len(patterns),
+        "adjudication": ADJUDICATION,
         "pattern_short_names": {k: short_name(v, k) for k, v in {**patterns, **variants}.items()},
         "existing_patterns_for_overlap_check": dict(fraud.FRAUD_PATTERNS),
         "unit": "가맹점-월", "positives": "REDTEAM_PATTERNS (+ REDTEAM_VARIANTS)", "negatives": "BENIGN_EDGE + vacant + 그 밖의 정상 가맹점",
-        "min_tx": fraud.MIN_TX, "population": {"default": "all", "alternatives": ["scored (population_scored)"]},
+        "min_tx": fraud.MIN_TX, "population": {"default": "all", "alternatives": ["scored (population_scored)"],
+                                              "note": "B(all) 는 '판정 보류된 양성을 놓침으로 센다'는 재현율 기준에서만 보수적이다. 보류 가맹점이 모두 음성이면(이번 라운드: 보류 양성 0) "
+                                                      "최저 점수의 쉬운 음성이 더해져 ROC AUC 는 A(scored)보다 오른다 — 합성 조건(모집단 A)과 나란히 놓을 때는 population_scored 를 쓴다"},
         "scores": C.SCORES, "operating_points": C.OPERATING_POINTS, "ci": C.ci_spec(n_boot),
         "args": {"seeds": seeds, "bootstrap": n_boot, "sim": str(sim_path.relative_to(ROOT)) if sim_path.is_relative_to(ROOT) else str(sim_path)},
         "conditions": conditions,

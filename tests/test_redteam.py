@@ -121,6 +121,15 @@ def test_eval_structure(small):
         h = r["headline"][c["id"]]
         assert h["false_suspend"] == c["operating_points"]["suspend"]["fp"]
         assert h["n_patterns"] == len(rt.REDTEAM_PATTERNS)
+    import hashlib
+    assert bp["prompt_sha256"] == hashlib.sha256((ROOT / bp["prompt_file"]).read_bytes()).hexdigest()  # 지시문 전송본이 저장소에 있다
+    assert "10~60건" in bp["given_to_author"] and bp["prompt_caveats"]
+    adj = r["adjudication"]["patterns"]
+    assert set(adj) == set(rt.REDTEAM_PATTERNS) and all(v["verdict"] for v in adj.values())
+    h0 = r["headline"]["redteam_base"]
+    assert h0["n_patterns_excl_borderline"] == len(rt.REDTEAM_PATTERNS) - len(h0["borderline"])
+    assert h0["patterns_reviewed_any_excl_borderline"] <= h0["patterns_reviewed_any"]
+    assert h0["auc_population_scored"]["level"]["roc"] is not None and h0["review_scored"]["tp"] is not None
     ref = r["reference_existing_patterns"]["conditions"]
     assert [c["id"] for c in ref] == ["existing_base", "existing_camo_100", "existing_camo_50"]
     assert all(set(c["operating_points"]["suspend"]["per_pattern_recall"]) == set(fraud.FRAUD_PATTERNS) for c in ref)

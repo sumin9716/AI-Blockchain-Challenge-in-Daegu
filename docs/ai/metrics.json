@@ -1,8 +1,22 @@
 {
  "note": "합성 데이터 기준 — 실제 부정사용 탐지 성능이 아님 (부정 패턴을 만든 팀이 특징도 만든 순환 평가)",
  "generated": "2026-10-07",
- "git": "1811c4c",
- "detector_commit": "ca07d4d",
+ "git": "b2d7057",
+ "git_dirty": true,
+ "source": {
+  "git": "b2d7057",
+  "git_dirty": true,
+  "dirty_sources": [
+   "app/fraud.py",
+   "scripts/eval_metrics.py"
+  ],
+  "sha256": {
+   "app/fraud.py": "c31d81eb08f050c0172fe65b468f3955a8ad61fcd79f2f0010db6ad189cdecd0",
+   "scripts/eval_metrics.py": "f7c51179a60684a007ff5a77ded80416a29d368239545f707f352d7ce27ab338"
+  },
+  "note": "sha256 은 실행된 소스 파일 내용 — render_ai_report.py --check 가 지금 파일과 대조한다(커밋 해시는 결과를 담은 커밋보다 앞설 수밖에 없음)"
+ },
+ "detector_commit": "288d43e",
  "args": {
   "seeds": 30,
   "conditions": [
@@ -94,9 +108,9 @@
  },
  "conditions_skipped": {},
  "seconds": {
-  "simulate_detect": 0.1,
-  "total": 6.6,
-  "rows_from_cache": true
+  "simulate_detect": 76.9,
+  "total": 106.8,
+  "rows_from_cache": false
  },
  "conditions": [
   {
@@ -294,6 +308,20 @@
       "ap_q1": 1.0,
       "ap_q3": 1.0
      }
+    }
+   },
+   "diagnostic_auc": {
+    "suspend_then_ai": {
+     "roc": 1.0,
+     "ap": 1.0,
+     "roc_ci": [
+      1.0,
+      1.0
+     ],
+     "ap_ci": [
+      1.0,
+      1.0
+     ]
     }
    },
    "ranking": {
@@ -2004,6 +2032,197 @@
       "fpr": 0.0649
      }
     }
+   },
+   "prevalence_sensitivity": {
+    "base_prevalence": 0.0362,
+    "draws": 200,
+    "rng": "numpy.random.default_rng(0)",
+    "subsample": {
+     "k1": {
+      "positives_per_month": 1,
+      "prevalence": 0.0093,
+      "level:roc": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "level:ap": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "anomaly_pct:roc": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "anomaly_pct:ap": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "rule:roc": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "rule:ap": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "suspend:precision": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "suspend:recall": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "review:precision": {
+       "mean": 0.375,
+       "range": [
+        0.375,
+        0.375
+       ]
+      },
+      "review:recall": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      }
+     },
+     "k2": {
+      "positives_per_month": 2,
+      "prevalence": 0.0184,
+      "level:roc": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "level:ap": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "anomaly_pct:roc": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "anomaly_pct:ap": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "rule:roc": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "rule:ap": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "suspend:precision": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "suspend:recall": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "review:precision": {
+       "mean": 0.5455,
+       "range": [
+        0.5455,
+        0.5455
+       ]
+      },
+      "review:recall": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      }
+     }
+    },
+    "analytic": {
+     "suspend": {
+      "recall": 1.0,
+      "fpr": 0.0,
+      "fpr_upper_exact": 0.0012,
+      "precision_at_0.0362": {
+       "point": 1.0,
+       "lower_with_fpr_upper": 0.9702
+      },
+      "precision_at_0.0090": {
+       "point": 1.0,
+       "lower_with_fpr_upper": 0.8872
+      },
+      "precision_at_0.0050": {
+       "point": 1.0,
+       "lower_with_fpr_upper": 0.8132
+      }
+     },
+     "review": {
+      "recall": 1.0,
+      "fpr": 0.0157,
+      "fpr_upper_exact": 0.0206,
+      "precision_at_0.0362": {
+       "point": 0.7058,
+       "lower_with_fpr_upper": 0.6459
+      },
+      "precision_at_0.0090": {
+       "point": 0.3671,
+       "lower_with_fpr_upper": 0.306
+      },
+      "precision_at_0.0050": {
+       "point": 0.2429,
+       "lower_with_fpr_upper": 0.1962
+      }
+     }
+    }
    }
   },
   {
@@ -2201,6 +2420,20 @@
       "ap_q1": 1.0,
       "ap_q3": 1.0
      }
+    }
+   },
+   "diagnostic_auc": {
+    "suspend_then_ai": {
+     "roc": 1.0,
+     "ap": 1.0,
+     "roc_ci": [
+      1.0,
+      1.0
+     ],
+     "ap_ci": [
+      1.0,
+      1.0
+     ]
     }
    },
    "ranking": {
@@ -4110,6 +4343,20 @@
      }
     }
    },
+   "diagnostic_auc": {
+    "suspend_then_ai": {
+     "roc": 1.0,
+     "ap": 1.0,
+     "roc_ci": [
+      1.0,
+      1.0
+     ],
+     "ap_ci": [
+      1.0,
+      1.0
+     ]
+    }
+   },
    "ranking": {
     "anomaly_pct": {
      "precision_at_4_mean": 1.0,
@@ -5818,6 +6065,197 @@
       "fpr": 0.0609
      }
     }
+   },
+   "prevalence_sensitivity": {
+    "base_prevalence": 0.0376,
+    "draws": 200,
+    "rng": "numpy.random.default_rng(0)",
+    "subsample": {
+     "k1": {
+      "positives_per_month": 1,
+      "prevalence": 0.0097,
+      "level:roc": {
+       "mean": 0.9995,
+       "range": [
+        0.9988,
+        1.0
+       ]
+      },
+      "level:ap": {
+       "mean": 0.9776,
+       "range": [
+        0.9439,
+        1.0
+       ]
+      },
+      "anomaly_pct:roc": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "anomaly_pct:ap": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "rule:roc": {
+       "mean": 0.9751,
+       "range": [
+        0.9446,
+        0.9965
+       ]
+      },
+      "rule:ap": {
+       "mean": 0.6341,
+       "range": [
+        0.5212,
+        0.7574
+       ]
+      },
+      "suspend:precision": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "suspend:recall": {
+       "mean": 0.86,
+       "range": [
+        0.7333,
+        0.9667
+       ]
+      },
+      "review:precision": {
+       "mean": 0.4375,
+       "range": [
+        0.4219,
+        0.4478
+       ]
+      },
+      "review:recall": {
+       "mean": 0.9597,
+       "range": [
+        0.9,
+        1.0
+       ]
+      }
+     },
+     "k2": {
+      "positives_per_month": 2,
+      "prevalence": 0.0191,
+      "level:roc": {
+       "mean": 0.9995,
+       "range": [
+        0.999,
+        1.0
+       ]
+      },
+      "level:ap": {
+       "mean": 0.9844,
+       "range": [
+        0.9675,
+        1.0
+       ]
+      },
+      "anomaly_pct:roc": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "anomaly_pct:ap": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "rule:roc": {
+       "mean": 0.975,
+       "range": [
+        0.9543,
+        0.995
+       ]
+      },
+      "rule:ap": {
+       "mean": 0.7314,
+       "range": [
+        0.6818,
+        0.7861
+       ]
+      },
+      "suspend:precision": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "suspend:recall": {
+       "mean": 0.8633,
+       "range": [
+        0.8,
+        0.9333
+       ]
+      },
+      "review:precision": {
+       "mean": 0.6087,
+       "range": [
+        0.5978,
+        0.6186
+       ]
+      },
+      "review:recall": {
+       "mean": 0.9594,
+       "range": [
+        0.9167,
+        1.0
+       ]
+      }
+     }
+    },
+    "analytic": {
+     "suspend": {
+      "recall": 0.8583,
+      "fpr": 0.0,
+      "fpr_upper_exact": 0.0012,
+      "precision_at_0.0376": {
+       "point": 1.0,
+       "lower_with_fpr_upper": 0.9655
+      },
+      "precision_at_0.0090": {
+       "point": 1.0,
+       "lower_with_fpr_upper": 0.8667
+      },
+      "precision_at_0.0050": {
+       "point": 1.0,
+       "lower_with_fpr_upper": 0.7824
+      }
+     },
+     "review": {
+      "recall": 0.9583,
+      "fpr": 0.012,
+      "fpr_upper_exact": 0.0166,
+      "precision_at_0.0376": {
+       "point": 0.7567,
+       "lower_with_fpr_upper": 0.6934
+      },
+      "precision_at_0.0090": {
+       "point": 0.4196,
+       "lower_with_fpr_upper": 0.3446
+      },
+      "precision_at_0.0050": {
+       "point": 0.2858,
+       "lower_with_fpr_upper": 0.2254
+      }
+     }
+    }
    }
   },
   {
@@ -6015,6 +6453,20 @@
       "ap_q1": 0.8409,
       "ap_q3": 0.8409
      }
+    }
+   },
+   "diagnostic_auc": {
+    "suspend_then_ai": {
+     "roc": 0.9947,
+     "ap": 0.9667,
+     "roc_ci": [
+      0.9887,
+      0.999
+     ],
+     "ap_ci": [
+      0.9374,
+      0.9893
+     ]
     }
    },
    "ranking": {
@@ -7924,6 +8376,20 @@
      }
     }
    },
+   "diagnostic_auc": {
+    "suspend_then_ai": {
+     "roc": 0.9933,
+     "ap": 0.9537,
+     "roc_ci": [
+      0.9865,
+      0.9986
+     ],
+     "ap_ci": [
+      0.9212,
+      0.9815
+     ]
+    }
+   },
    "ranking": {
     "anomaly_pct": {
      "precision_at_4_mean": 0.925,
@@ -9831,6 +10297,20 @@
      }
     }
    },
+   "diagnostic_auc": {
+    "suspend_then_ai": {
+     "roc": 0.9735,
+     "ap": 0.8984,
+     "roc_ci": [
+      0.9544,
+      0.9888
+     ],
+     "ap_ci": [
+      0.8683,
+      0.9333
+     ]
+    }
+   },
    "ranking": {
     "anomaly_pct": {
      "precision_at_4_mean": 0.825,
@@ -11539,6 +12019,197 @@
       "fpr": 0.0635
      }
     }
+   },
+   "prevalence_sensitivity": {
+    "base_prevalence": 0.0376,
+    "draws": 200,
+    "rng": "numpy.random.default_rng(0)",
+    "subsample": {
+     "k1": {
+      "positives_per_month": 1,
+      "prevalence": 0.0097,
+      "level:roc": {
+       "mean": 0.9689,
+       "range": [
+        0.9341,
+        0.9932
+       ]
+      },
+      "level:ap": {
+       "mean": 0.6094,
+       "range": [
+        0.4718,
+        0.7345
+       ]
+      },
+      "anomaly_pct:roc": {
+       "mean": 0.9737,
+       "range": [
+        0.9394,
+        0.9981
+       ]
+      },
+      "anomaly_pct:ap": {
+       "mean": 0.8387,
+       "range": [
+        0.7294,
+        0.9342
+       ]
+      },
+      "rule:roc": {
+       "mean": 0.7205,
+       "range": [
+        0.6262,
+        0.8091
+       ]
+      },
+      "rule:ap": {
+       "mean": 0.1576,
+       "range": [
+        0.0536,
+        0.267
+       ]
+      },
+      "suspend:precision": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "suspend:recall": {
+       "mean": 0.2362,
+       "range": [
+        0.0992,
+        0.4
+       ]
+      },
+      "review:precision": {
+       "mean": 0.2576,
+       "range": [
+        0.1702,
+        0.3276
+       ]
+      },
+      "review:recall": {
+       "mean": 0.4555,
+       "range": [
+        0.2667,
+        0.6333
+       ]
+      }
+     },
+     "k2": {
+      "positives_per_month": 2,
+      "prevalence": 0.0191,
+      "level:roc": {
+       "mean": 0.9685,
+       "range": [
+        0.9503,
+        0.9884
+       ]
+      },
+      "level:ap": {
+       "mean": 0.6905,
+       "range": [
+        0.6219,
+        0.7498
+       ]
+      },
+      "anomaly_pct:roc": {
+       "mean": 0.9734,
+       "range": [
+        0.9551,
+        0.9936
+       ]
+      },
+      "anomaly_pct:ap": {
+       "mean": 0.8717,
+       "range": [
+        0.8199,
+        0.9308
+       ]
+      },
+      "rule:roc": {
+       "mean": 0.7192,
+       "range": [
+        0.6757,
+        0.7596
+       ]
+      },
+      "rule:ap": {
+       "mean": 0.22,
+       "range": [
+        0.1615,
+        0.286
+       ]
+      },
+      "suspend:precision": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "suspend:recall": {
+       "mean": 0.2333,
+       "range": [
+        0.15,
+        0.3167
+       ]
+      },
+      "review:precision": {
+       "mean": 0.4096,
+       "range": [
+        0.3604,
+        0.4509
+       ]
+      },
+      "review:recall": {
+       "mean": 0.4528,
+       "range": [
+        0.3662,
+        0.5338
+       ]
+      }
+     }
+    },
+    "analytic": {
+     "suspend": {
+      "recall": 0.2333,
+      "fpr": 0.0,
+      "fpr_upper_exact": 0.0012,
+      "precision_at_0.0376": {
+       "point": 1.0,
+       "lower_with_fpr_upper": 0.8837
+      },
+      "precision_at_0.0090": {
+       "point": 1.0,
+       "lower_with_fpr_upper": 0.6386
+      },
+      "precision_at_0.0050": {
+       "point": 1.0,
+       "lower_with_fpr_upper": 0.4944
+      }
+     },
+     "review": {
+      "recall": 0.45,
+      "fpr": 0.0127,
+      "fpr_upper_exact": 0.0173,
+      "precision_at_0.0376": {
+       "point": 0.5808,
+       "lower_with_fpr_upper": 0.504
+      },
+      "precision_at_0.0090": {
+       "point": 0.2436,
+       "lower_with_fpr_upper": 0.1911
+      },
+      "precision_at_0.0050": {
+       "point": 0.1513,
+       "lower_with_fpr_upper": 0.1156
+      }
+     }
+    }
    }
   },
   {
@@ -11736,6 +12407,20 @@
       "ap_q1": 0.9167,
       "ap_q3": 1.0
      }
+    }
+   },
+   "diagnostic_auc": {
+    "suspend_then_ai": {
+     "roc": 0.9994,
+     "ap": 0.9861,
+     "roc_ci": [
+      0.9988,
+      0.9998
+     ],
+     "ap_ci": [
+      0.9744,
+      0.9948
+     ]
     }
    },
    "ranking": {
@@ -13645,6 +14330,20 @@
      }
     }
    },
+   "diagnostic_auc": {
+    "suspend_then_ai": {
+     "roc": 0.9958,
+     "ap": 0.9297,
+     "roc_ci": [
+      0.9943,
+      0.9972
+     ],
+     "ap_ci": [
+      0.9126,
+      0.9485
+     ]
+    }
+   },
    "ranking": {
     "anomaly_pct": {
      "precision_at_4_mean": 0.7833,
@@ -15552,6 +16251,20 @@
      }
     }
    },
+   "diagnostic_auc": {
+    "suspend_then_ai": {
+     "roc": 0.9863,
+     "ap": 0.8853,
+     "roc_ci": [
+      0.9746,
+      0.9932
+     ],
+     "ap_ci": [
+      0.866,
+      0.9042
+     ]
+    }
+   },
    "ranking": {
     "anomaly_pct": {
      "precision_at_4_mean": 0.7667,
@@ -17260,6 +17973,197 @@
       "fpr": 0.0621
      }
     }
+   },
+   "prevalence_sensitivity": {
+    "base_prevalence": 0.0376,
+    "draws": 200,
+    "rng": "numpy.random.default_rng(0)",
+    "subsample": {
+     "k1": {
+      "positives_per_month": 1,
+      "prevalence": 0.0097,
+      "level:roc": {
+       "mean": 0.9861,
+       "range": [
+        0.9661,
+        0.9968
+       ]
+      },
+      "level:ap": {
+       "mean": 0.8131,
+       "range": [
+        0.6937,
+        0.9265
+       ]
+      },
+      "anomaly_pct:roc": {
+       "mean": 0.9861,
+       "range": [
+        0.966,
+        0.9969
+       ]
+      },
+      "anomaly_pct:ap": {
+       "mean": 0.8137,
+       "range": [
+        0.6935,
+        0.923
+       ]
+      },
+      "rule:roc": {
+       "mean": 0.8909,
+       "range": [
+        0.8276,
+        0.9611
+       ]
+      },
+      "rule:ap": {
+       "mean": 0.4799,
+       "range": [
+        0.3551,
+        0.6378
+       ]
+      },
+      "suspend:precision": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "suspend:recall": {
+       "mean": 0.7502,
+       "range": [
+        0.6,
+        0.9
+       ]
+      },
+      "review:precision": {
+       "mean": 0.384,
+       "range": [
+        0.3448,
+        0.4242
+       ]
+      },
+      "review:recall": {
+       "mean": 0.792,
+       "range": [
+        0.6667,
+        0.9333
+       ]
+      }
+     },
+     "k2": {
+      "positives_per_month": 2,
+      "prevalence": 0.0191,
+      "level:roc": {
+       "mean": 0.987,
+       "range": [
+        0.9779,
+        0.995
+       ]
+      },
+      "level:ap": {
+       "mean": 0.849,
+       "range": [
+        0.7911,
+        0.9023
+       ]
+      },
+      "anomaly_pct:roc": {
+       "mean": 0.987,
+       "range": [
+        0.978,
+        0.995
+       ]
+      },
+      "anomaly_pct:ap": {
+       "mean": 0.8493,
+       "range": [
+        0.794,
+        0.9039
+       ]
+      },
+      "rule:roc": {
+       "mean": 0.8924,
+       "range": [
+        0.8528,
+        0.9366
+       ]
+      },
+      "rule:ap": {
+       "mean": 0.5694,
+       "range": [
+        0.4856,
+        0.6459
+       ]
+      },
+      "suspend:precision": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "suspend:recall": {
+       "mean": 0.7521,
+       "range": [
+        0.6667,
+        0.8333
+       ]
+      },
+      "review:precision": {
+       "mean": 0.5562,
+       "range": [
+        0.5309,
+        0.5824
+       ]
+      },
+      "review:recall": {
+       "mean": 0.7952,
+       "range": [
+        0.7167,
+        0.8833
+       ]
+      }
+     }
+    },
+    "analytic": {
+     "suspend": {
+      "recall": 0.75,
+      "fpr": 0.0,
+      "fpr_upper_exact": 0.0012,
+      "precision_at_0.0376": {
+       "point": 1.0,
+       "lower_with_fpr_upper": 0.9607
+      },
+      "precision_at_0.0090": {
+       "point": 1.0,
+       "lower_with_fpr_upper": 0.8503
+      },
+      "precision_at_0.0050": {
+       "point": 1.0,
+       "lower_with_fpr_upper": 0.7586
+      }
+     },
+     "review": {
+      "recall": 0.7917,
+      "fpr": 0.0124,
+      "fpr_upper_exact": 0.0169,
+      "precision_at_0.0376": {
+       "point": 0.7145,
+       "lower_with_fpr_upper": 0.6463
+      },
+      "precision_at_0.0090": {
+       "point": 0.3677,
+       "lower_with_fpr_upper": 0.2981
+      },
+      "precision_at_0.0050": {
+       "point": 0.2435,
+       "lower_with_fpr_upper": 0.1903
+      }
+     }
+    }
    }
   },
   {
@@ -17457,6 +18361,20 @@
       "ap_q1": 1.0,
       "ap_q3": 1.0
      }
+    }
+   },
+   "diagnostic_auc": {
+    "suspend_then_ai": {
+     "roc": 1.0,
+     "ap": 1.0,
+     "roc_ci": [
+      1.0,
+      1.0
+     ],
+     "ap_ci": [
+      1.0,
+      1.0
+     ]
     }
    },
    "ranking": {
@@ -19366,6 +20284,20 @@
      }
     }
    },
+   "diagnostic_auc": {
+    "suspend_then_ai": {
+     "roc": 0.9989,
+     "ap": 0.9764,
+     "roc_ci": [
+      0.9983,
+      0.9994
+     ],
+     "ap_ci": [
+      0.9657,
+      0.9876
+     ]
+    }
+   },
    "ranking": {
     "anomaly_pct": {
      "precision_at_4_mean": 0.8167,
@@ -21271,6 +22203,20 @@
       "ap_q1": 0.8409,
       "ap_q3": 0.95
      }
+    }
+   },
+   "diagnostic_auc": {
+    "suspend_then_ai": {
+     "roc": 0.9946,
+     "ap": 0.9117,
+     "roc_ci": [
+      0.993,
+      0.9959
+     ],
+     "ap_ci": [
+      0.899,
+      0.9256
+     ]
     }
    },
    "ranking": {
@@ -23180,6 +24126,20 @@
      }
     }
    },
+   "diagnostic_auc": {
+    "suspend_then_ai": {
+     "roc": 0.9848,
+     "ap": 0.8445,
+     "roc_ci": [
+      0.9816,
+      0.9877
+     ],
+     "ap_ci": [
+      0.8352,
+      0.8551
+     ]
+    }
+   },
    "ranking": {
     "anomaly_pct": {
      "precision_at_4_mean": 0.75,
@@ -25087,6 +26047,20 @@
      }
     }
    },
+   "diagnostic_auc": {
+    "suspend_then_ai": {
+     "roc": 0.8275,
+     "ap": 0.7745,
+     "roc_ci": [
+      0.8058,
+      0.8517
+     ],
+     "ap_ci": [
+      0.7615,
+      0.7921
+     ]
+    }
+   },
    "ranking": {
     "anomaly_pct": {
      "precision_at_4_mean": 0.75,
@@ -26799,7 +27773,7 @@
   },
   {
    "id": "profile_official",
-   "label": "보정 프로필",
+   "label": "보정 프로필(건수·심야 쪽)",
    "params": {
     "camouflage": false,
     "intensity": 1.0,
@@ -26992,6 +27966,20 @@
       "ap_q1": 1.0,
       "ap_q3": 1.0
      }
+    }
+   },
+   "diagnostic_auc": {
+    "suspend_then_ai": {
+     "roc": 1.0,
+     "ap": 1.0,
+     "roc_ci": [
+      1.0,
+      1.0
+     ],
+     "ap_ci": [
+      1.0,
+      1.0
+     ]
     }
    },
    "ranking": {
@@ -28708,7 +29696,7 @@
   },
   {
    "id": "profile_official_camo_50",
-   "label": "보정 프로필·위장 50%",
+   "label": "보정 프로필(건수·심야 쪽)·위장 50%",
    "params": {
     "camouflage": true,
     "intensity": 0.5,
@@ -28901,6 +29889,20 @@
       "ap_q1": 0.8562,
       "ap_q3": 1.0
      }
+    }
+   },
+   "diagnostic_auc": {
+    "suspend_then_ai": {
+     "roc": 1.0,
+     "ap": 1.0,
+     "roc_ci": [
+      1.0,
+      1.0
+     ],
+     "ap_ci": [
+      1.0,
+      1.0
+     ]
     }
    },
    "ranking": {
@@ -30612,9 +31614,260 @@
       "fpr": 0.0514
      }
     }
+   },
+   "prevalence_sensitivity": {
+    "base_prevalence": 0.042,
+    "draws": 200,
+    "rng": "numpy.random.default_rng(0)",
+    "subsample": {
+     "k1": {
+      "positives_per_month": 1,
+      "prevalence": 0.0108,
+      "level:roc": {
+       "mean": 0.9986,
+       "range": [
+        0.997,
+        1.0
+       ]
+      },
+      "level:ap": {
+       "mean": 0.9584,
+       "range": [
+        0.9091,
+        1.0
+       ]
+      },
+      "anomaly_pct:roc": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "anomaly_pct:ap": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "rule:roc": {
+       "mean": 0.9663,
+       "range": [
+        0.9274,
+        0.9983
+       ]
+      },
+      "rule:ap": {
+       "mean": 0.8261,
+       "range": [
+        0.7114,
+        0.925
+       ]
+      },
+      "suspend:precision": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "suspend:recall": {
+       "mean": 0.8788,
+       "range": [
+        0.7667,
+        0.9667
+       ]
+      },
+      "review:precision": {
+       "mean": 0.3157,
+       "range": [
+        0.2989,
+        0.3297
+       ]
+      },
+      "review:recall": {
+       "mean": 0.9385,
+       "range": [
+        0.8667,
+        1.0
+       ]
+      }
+     },
+     "k2": {
+      "positives_per_month": 2,
+      "prevalence": 0.0215,
+      "level:roc": {
+       "mean": 0.9985,
+       "range": [
+        0.9978,
+        0.9996
+       ]
+      },
+      "level:ap": {
+       "mean": 0.9654,
+       "range": [
+        0.9483,
+        0.9916
+       ]
+      },
+      "anomaly_pct:roc": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "anomaly_pct:ap": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "rule:roc": {
+       "mean": 0.9631,
+       "range": [
+        0.9456,
+        0.9887
+       ]
+      },
+      "rule:ap": {
+       "mean": 0.8559,
+       "range": [
+        0.8074,
+        0.9099
+       ]
+      },
+      "suspend:precision": {
+       "mean": 1.0,
+       "range": [
+        1.0,
+        1.0
+       ]
+      },
+      "suspend:recall": {
+       "mean": 0.8736,
+       "range": [
+        0.8167,
+        0.9333
+       ]
+      },
+      "review:precision": {
+       "mean": 0.4783,
+       "range": [
+        0.4694,
+        0.4917
+       ]
+      },
+      "review:recall": {
+       "mean": 0.9322,
+       "range": [
+        0.8996,
+        0.9833
+       ]
+      }
+     }
+    },
+    "analytic": {
+     "suspend": {
+      "recall": 0.875,
+      "fpr": 0.0,
+      "fpr_upper_exact": 0.0013,
+      "precision_at_0.0420": {
+       "point": 1.0,
+       "lower_with_fpr_upper": 0.9661
+      },
+      "precision_at_0.0090": {
+       "point": 1.0,
+       "lower_with_fpr_upper": 0.8551
+      },
+      "precision_at_0.0050": {
+       "point": 1.0,
+       "lower_with_fpr_upper": 0.7655
+      }
+     },
+     "review": {
+      "recall": 0.9333,
+      "fpr": 0.0223,
+      "fpr_upper_exact": 0.0285,
+      "precision_at_0.0420": {
+       "point": 0.6474,
+       "lower_with_fpr_upper": 0.5891
+      },
+      "precision_at_0.0090": {
+       "point": 0.2755,
+       "lower_with_fpr_upper": 0.229
+      },
+      "precision_at_0.0050": {
+       "point": 0.1739,
+       "lower_with_fpr_upper": 0.1412
+      }
+     }
+    }
    }
   }
  ],
+ "diagnostic_scores": {
+  "suspend_then_ai": "(진단) 정지 권고를 맨 앞에, 나머지는 모두 AI 순위(IF 백분위)로 — 3·[정지 권고] + 0.999 × anomaly_pct. 운영 순서 (c) 가 AI 점수 (a) 보다 PR AUC 가 낮은 이유(이유가 붙은 정상 가게가 먼저 올라옴)를 재 보는 대안 정렬. 운영 규칙 아님 — 결과를 본 뒤 추가"
+ },
+ "prevalence_sensitivity_note": "conditions[*].prevalence_sensitivity — PR AUC·정밀도는 유병률 가정(한 달 약 110곳 중 4곳) 위의 값이다. 양성을 달마다 1·2곳만 남긴 부분표본과, 재현율·FPR 을 그대로 둔 해석적 환산(유병률 0.9%·0.5%)을 함께 둔다",
+ "daegu_scale": {
+  "source_id": "D-F18",
+  "label": "대구 아동급식카드 가맹점 공공데이터 (2022-11-01)",
+  "merchants": 4659,
+  "note": "합성 한 달의 음성(정상) 가맹점-월 FPR × 대구 가맹점 수 — 판정 대상 비율·업종 구성·실제 행동이 달라 크기 감각용 단순 비례(합성 데이터 기준)",
+  "conditions": {
+   "base": {
+    "suspend_fpr": 0.0,
+    "suspend_fpr_upper_exact": 0.0012,
+    "monthly_false_suspend_point": 0,
+    "monthly_false_suspend_upper": 5.6,
+    "review_fpr": 0.0157,
+    "monthly_normal_review_point": 73.1,
+    "monthly_normal_review_ci_exact": [
+     54.0,
+     96.0
+    ]
+   },
+   "camo_50": {
+    "suspend_fpr": 0.0,
+    "suspend_fpr_upper_exact": 0.0012,
+    "monthly_false_suspend_point": 0,
+    "monthly_false_suspend_upper": 5.6,
+    "review_fpr": 0.012,
+    "monthly_normal_review_point": 55.9,
+    "monthly_normal_review_ci_exact": [
+     39.6,
+     77.3
+    ]
+   },
+   "camo_10": {
+    "suspend_fpr": 0.0,
+    "suspend_fpr_upper_exact": 0.0012,
+    "monthly_false_suspend_point": 0,
+    "monthly_false_suspend_upper": 5.6,
+    "review_fpr": 0.0127,
+    "monthly_normal_review_point": 59.2,
+    "monthly_normal_review_ci_exact": [
+     41.9,
+     80.6
+    ]
+   },
+   "profile_official": {
+    "suspend_fpr": 0.0,
+    "suspend_fpr_upper_exact": 0.0012,
+    "monthly_false_suspend_point": 0,
+    "monthly_false_suspend_upper": 5.6,
+    "review_fpr": 0.0172,
+    "monthly_normal_review_point": 80.1,
+    "monthly_normal_review_ci_exact": [
+     60.1,
+     105.3
+    ]
+   }
+  }
+ },
  "figures": [
   "roc_pr_base.png",
   "roc_pr_camo_50.png",

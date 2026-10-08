@@ -1,8 +1,23 @@
 {
  "note": "합성 데이터 기준 — 공식 집계는 전국 평균(182개 지자체) 2025.1~8월 취합이며 결제 단위가 달라 '건당 금액'은 비교하지 않는다",
- "generated": "2026-10-07",
- "git": "339fd97",
+ "generated": "2026-10-08",
+ "git": "b2d7057",
  "git_dirty": true,
+ "source": {
+  "git": "b2d7057",
+  "git_dirty": true,
+  "dirty_sources": [
+   "app/fraud.py",
+   "scripts/ai_metrics_common.py",
+   "scripts/calibrate_synthetic.py"
+  ],
+  "sha256": {
+   "app/fraud.py": "c31d81eb08f050c0172fe65b468f3955a8ad61fcd79f2f0010db6ad189cdecd0",
+   "scripts/calibrate_synthetic.py": "d75e782ccb3ac4a4d92208536cfc06bb35385d03499b9d268ff7d05efca358ae",
+   "scripts/ai_metrics_common.py": "55c92600ed5bf31a626ecda73b50a1384ffb258ae74d32d37dc758654f9696da"
+  },
+  "note": "sha256 은 실행된 소스 파일 내용 — render_ai_report.py --check 가 지금 파일과 대조한다(커밋 해시는 결과를 담은 커밋보다 앞설 수밖에 없음)"
+ },
  "args": {
   "seeds": 30,
   "bootstrap": 1000,
@@ -13,7 +28,11 @@
   "결제 단위가 다르다. 공식 '건'은 카드 결제 1건(여러 끼·여러 아동 가능)이고 시연은 1회 한도 9,000원을 결제 단위로 강제한다 — 건당 금액은 맞출 수 없고 맞추지 않는다.",
   "기간이 다르다. 공식 결제 집계는 2025.1~8월 8개월 취합, 충전·집행·미집행은 보도자료 안에서 '24년/'25.1~8월 표기가 갈린다(출처.md D-F06 주). 시연은 한 달이다.",
   "카드 수(156,548장)와 이용 아동(약 15만 명)이 비슷해 카드 1장 ≈ 아동 1명으로 보고 '카드당'을 '아동당'과 비교한다 — 가정이다.",
-  "시연 설정(1회 9,000원 · 아동 1명 월 150,000원)은 바꾸지 않는다. 2024년 대구 단가 9,000원(D-F11), 2026년 단가 10,000원(D-F14)."
+  "시연 설정(1회 9,000원 · 아동 1명 월 150,000원)은 바꾸지 않는다. 2024년 대구 단가 9,000원(D-F11), 2026년 단가 10,000원(D-F14).",
+  "건수 단위도 다르다. 공식 1건은 약 1.7식이라 '아동당 월 결제 건수'는 식수가 아니다 — 건수 행은 '단위 불일치'로 두고 '아동당 월 식수 환산'(집행액 ÷ 1식 단가) 행을 따로 둔다.",
+  "공식 '카드당 월' 값은 D-F07 사용 카드 수(156,548장 — 8개월 동안 한 번이라도 쓴 카드) ÷ 8 로 나눈 것이라, 모든 카드가 8개월 내내 쓰였다고 가정한다 — 활성 카드당 월 값의 하한이다. 미집행 비율(D-F06)의 분모는 발급 카드 160,877장의 충전액이라 분모 카드 수도 다르다.",
+  "범위가 행마다 다르다. 결제·심야·미집행은 전국(182개 지자체) 공식 집계, 편의점 가맹점 비중은 대구 공공데이터(2022-11-01)를 저장소가 직접 계산한 값이다. 합성 가맹점은 대구 서구로 표시한 가상 가맹점 120곳이다(표의 '범위·기간' 열).",
+  "합성 '전체' 열에는 평가용으로 일부러 심은 부정(한 달 부정 가맹점 4곳)이 들어 있어 부정 금액 비중이 공식 허위 결제 비중(1.7억 ÷ 결제 금액 ≈ 0.08%)보다 훨씬 크다. 그래서 공식 값과의 비교·달성 판정은 '정상만' 열로 한다(프로필 손잡이가 바꾸는 것도 정상 분포뿐이다)."
  ],
  "official": {
   "per_tx_amount": {
@@ -61,10 +80,26 @@
    "formula": "D-F07-IMPROPER (금액 기준)",
    "unit": "비율"
   },
+  "meals_per_card_month": {
+   "value": 16.73738454020492,
+   "formula": "D-F07-AMOUNT / D-F07-CARDS / 8 / D-F14(1식 10,000원)",
+   "unit": "식/카드·월"
+  },
   "false_claims": {
    "value": "55명 약 1.7억 원",
    "formula": "D-F08 정성 인용 — 월말 소진·카드깡 패턴의 현실 근거",
    "unit": "명·원"
+  },
+  "false_claims_share": {
+   "value": 0.0008110055320786416,
+   "formula": "D-F08 허위 결제 약 1.7억 / D-F07-AMOUNT",
+   "unit": "비율",
+   "note": "적발분 — 실제 부정 비중의 하한일 뿐이지만, 합성 한 달에 심은 부정 비중과 크기를 대 보는 용도"
+  },
+  "issued_cards": {
+   "value": 160877,
+   "formula": "D-F06 원문 '총 발급카드 N개' — 미집행 비율의 분모 카드 수",
+   "unit": "장"
   },
   "meal_price": {
    "daegu_2024": 9000,
@@ -153,8 +188,9 @@
  },
  "profiles": {
   "default": "profile=None — 시연·기존 테스트와 바이트 단위로 같은 기본 동작",
-  "official_2025": "fraud.PROFILES['official_2025'] (별칭 'official-2026') — 정상 소비 분포 손잡이만 공식 집계에 맞춤, 부정 패턴·주입량·BENIGN_EDGE 불변"
+  "official_2025": "fraud.PROFILES['official_2025'] (별칭 'official-2026') — 공식 건수·심야 비율 쪽으로 옮긴 프로필. 집행액·미사용 비율은 공식 값에서 멀어짐(아래 targets·side_effects). 정상 소비 분포 손잡이만 바꾸고 부정 패턴·주입량·BENIGN_EDGE 는 그대로"
  },
+ "profile_label": "보정 프로필(건수·심야 쪽)",
  "profile_params": {
   "effective": {
    "default": {
@@ -244,6 +280,7 @@
     "knob": "visits_per_household",
     "target": 9.889153007384317,
     "source": "D-F07",
+    "unit_note": "단위 불일치 — 공식 1건 ≈ 1.7식. 건수를 맞추면 식수 환산·집행액은 공식 값에서 멀어진다",
     "achieved": {
      "default": {
       "all": 14.0979,
@@ -252,6 +289,16 @@
      "official_2025": {
       "all": 10.4886,
       "normal": 8.9611
+     }
+    },
+    "gap_normal": {
+     "default": {
+      "abs": 2.9065,
+      "rel": 0.2939
+     },
+     "official_2025": {
+      "abs": -0.928,
+      "rel": -0.0938
      }
     },
     "gap_all": {
@@ -264,12 +311,15 @@
       "rel": 0.0606
      }
     },
-    "closer_than_default": true
+    "closer_than_default": true,
+    "closer_than_default_all": true,
+    "judged_on": "normal (정상 결제만)"
    },
    "unspent_share": {
     "knob": "normal_floor",
     "target": 0.07760260940472954,
     "source": "D-F06",
+    "unit_note": "기준 불일치 — 공식은 충전액 대비 기간 누적, 합성은 월 지원금 대비 한 달",
     "achieved": {
      "default": {
       "all": 0.3569,
@@ -278,6 +328,16 @@
      "official_2025": {
       "all": 0.511,
       "normal": 0.601
+     }
+    },
+    "gap_normal": {
+     "default": {
+      "abs": 0.3556,
+      "rel": 4.5825
+     },
+     "official_2025": {
+      "abs": 0.5234,
+      "rel": 6.7441
      }
     },
     "gap_all": {
@@ -290,12 +350,15 @@
       "rel": 5.5851
      }
     },
-    "closer_than_default": false
+    "closer_than_default": false,
+    "closer_than_default_all": false,
+    "judged_on": "normal (정상 결제만)"
    },
    "night_amount_share": {
     "knob": "conv_late_night_prob",
     "target": 0.044000000000000004,
     "source": "D-F08",
+    "unit_note": "같은 기준(금액, 22~06시)",
     "achieved": {
      "default": {
       "all": 0.0327,
@@ -304,6 +367,16 @@
      "official_2025": {
       "all": 0.0543,
       "normal": 0.0144
+     }
+    },
+    "gap_normal": {
+     "default": {
+      "abs": -0.0363,
+      "rel": -0.8261
+     },
+     "official_2025": {
+      "abs": -0.0296,
+      "rel": -0.6735
      }
     },
     "gap_all": {
@@ -316,12 +389,32 @@
       "rel": 0.2345
      }
     },
-    "closer_than_default": true
+    "closer_than_default": true,
+    "closer_than_default_all": true,
+    "judged_on": "normal (정상 결제만)"
    }
   },
-  "feasibility": "시연 장부 규칙(1건 ≤ 9,000원 · 아동 1명 월 150,000원)에서는 아동당 월 결제 9.9건을 맞추면 월 집행액이 최대 89,002원이라 미사용 비율이 40.7% 아래로 내려갈 수 없다 — 결제 건수(D-F07)와 미집행 비율(D-F06)은 결제 단위가 달라 동시에 맞출 수 없는 목표이며, 보정 프로필은 건수·심야 비율을 맞추고 미사용 비율은 맞추지 않는다(4.1 한계 ②)."
+  "side_effects": {
+   "amount_per_child_month": {
+    "official": 167373.8454,
+    "achieved": {
+     "default": 85016.9887,
+     "official_2025": 59856.1657
+    },
+    "closer_than_default": false
+   },
+   "meals_per_child_month": {
+    "official": 16.7374,
+    "achieved": {
+     "default": 9.4463,
+     "official_2025": 6.6507
+    },
+    "closer_than_default": false
+   }
+  },
+  "feasibility": "시연 장부 규칙(1건 ≤ 9,000원 · 아동 1명 월 150,000원)에서는 아동당 월 결제 9.9건을 맞추면 월 집행액이 최대 89,002원이라 미사용 비율이 40.7% 아래로 내려갈 수 없다 — 결제 건수(D-F07)와 미집행 비율(D-F06)은 결제 단위가 달라 동시에 맞출 수 없는 목표다. 보정 프로필은 미사용 비율도 목표로 두었지만(손잡이 normal_floor), 방문 횟수를 줄인 효과가 더 커서 미사용 비율과 아동당 집행액은 오히려 공식 값에서 멀어졌다 — 공식 건수·심야 비율 쪽으로 옮긴 프로필이지 공식 집계에 맞춘 프로필이 아니다."
  },
- "synthetic_columns": "시드별 값의 mean / min / max · 'all' = 심은 부정 포함(공식 집계와 같은 성격, 비교 대상) · 'normal' = 정상 결제만(프로필 조정의 손잡이)",
+ "synthetic_columns": "시드별 값의 mean / min / max · 'normal' = 정상 결제만 — 공식 값과의 비교·달성 판정 기준(프로필 손잡이가 바꾸는 분포) · 'all' = 평가용으로 심은 부정 포함 — 부정 금액 비중이 공식 적발 비중보다 훨씬 커서 비교 기준으로 쓰지 않음(참고)",
  "rows": [
   {
    "stat": "per_tx_amount",
@@ -329,6 +422,7 @@
    "synthetic_formula": "Σ amount / n_tx (전체 · 정상만)",
    "comparable": false,
    "comparability": "불가 — 시연은 1건 ≤ 9,000원. 보조 지표 '건당 ÷ 1식 단가'(공식 ÷ 10,000, 합성 ÷ 9,000)로만 참고",
+   "official_scope": "전국 · 2025.1~8월(D-F07)",
    "synthetic": {
     "default": {
      "all": {
@@ -367,6 +461,7 @@
    "synthetic_formula": "per_tx_amount / 9,000",
    "comparable": false,
    "comparability": "보조 지표 — 공식 1건이 몇 끼인지(약 1.7식)",
+   "official_scope": "전국 · 2025.1~8월(D-F07) ÷ 대구 2026 단가(D-F14)",
    "synthetic": {
     "default": {
      "all": {
@@ -403,8 +498,9 @@
    "stat": "tx_per_child_month",
    "label": "아동당 월 결제 건수",
    "synthetic_formula": "n_tx / Σ children",
-   "comparable": true,
-   "comparability": "카드 ≈ 아동 가정 하에 비교 가능",
+   "comparable": false,
+   "comparability": "단위 불일치 — 공식 1건 ≈ 1.7식이라 건수는 식수가 아님(아래 '식수 환산' 행을 볼 것). 카드 ≈ 아동 가정, 공식은 사용 카드 ÷ 8개월이라 활성 카드당 값의 하한",
+   "official_scope": "전국 · 2025.1~8월(D-F07)",
    "synthetic": {
     "default": {
      "all": {
@@ -438,11 +534,51 @@
    }
   },
   {
+   "stat": "meals_per_child_month",
+   "label": "아동당 월 식수 환산",
+   "synthetic_formula": "Σ amount / 9,000 / Σ children",
+   "comparable": true,
+   "comparability": "환산 비교 — 집행액 ÷ 1식 단가(공식 10,000원 · 합성 9,000원 가정). 결제 단위와 무관하게 '끼니 수'로 맞춘 비교",
+   "official_scope": "전국 · 2025.1~8월(D-F07) ÷ 대구 2026 단가(D-F14)",
+   "synthetic": {
+    "default": {
+     "all": {
+      "mean": 10.7187,
+      "min": 10.1702,
+      "max": 11.1946
+     },
+     "normal": {
+      "mean": 9.4463,
+      "min": 9.0634,
+      "max": 9.8806
+     }
+    },
+    "official_2025": {
+     "all": {
+      "mean": 8.1496,
+      "min": 7.7191,
+      "max": 8.5693
+     },
+     "normal": {
+      "mean": 6.6507,
+      "min": 6.312,
+      "max": 6.9319
+     }
+    }
+   },
+   "official": {
+    "value": 16.7374,
+    "formula": "D-F07-AMOUNT / D-F07-CARDS / 8 / D-F14(1식 10,000원)",
+    "unit": "식/카드·월"
+   }
+  },
+  {
    "stat": "amount_per_child_month",
    "label": "아동당 월 집행액",
    "synthetic_formula": "Σ amount / Σ children",
    "comparable": true,
-   "comparability": "같음 · 시연은 아동 1명 월 150,000원이 상한이라 공식(약 167,374원)에 닿을 수 없음",
+   "comparability": "비교 가능(금액 — 결제 단위와 무관) · 시연은 아동 1명 월 150,000원이 상한이라 공식(약 167,374원)에 닿을 수 없음",
+   "official_scope": "전국 · 2025.1~8월(D-F07)",
    "synthetic": {
     "default": {
      "all": {
@@ -481,6 +617,7 @@
    "synthetic_formula": "심야 결제 금액 / 전체 금액",
    "comparable": true,
    "comparability": "비교 가능 · 공식도 금액 기준",
+   "official_scope": "전국 · 2025년 조사(D-F08 참고2 표)",
    "synthetic": {
     "default": {
      "all": {
@@ -519,6 +656,7 @@
    "synthetic_formula": "심야 결제 건수 / 전체",
    "comparable": false,
    "comparability": "출처 없음(공식은 금액 기준만)",
+   "official_scope": null,
    "synthetic": {
     "default": {
      "all": {
@@ -552,7 +690,8 @@
    "label": "식사 시간대 결제 비율",
    "synthetic_formula": "MEAL_WINDOWS 안 결제 건수 / 전체",
    "comparable": false,
-   "comparability": "출처 없음 — 내부 가정값",
+   "comparability": "출처 없음 — 내부 가정값(다른 도시·일반 소비자 참고값은 reference_public 의 서울 상권 시간대 매출)",
+   "official_scope": null,
    "synthetic": {
     "default": {
      "all": {
@@ -586,7 +725,8 @@
    "label": "미사용(미집행) 비율",
    "synthetic_formula": "1 − Σ amount / Σ(150,000 × children)",
    "comparable": true,
-   "comparability": "부분 비교 — 공식은 기간 누적·미사용 카드 포함, 합성은 한 달",
+   "comparability": "부분 비교 — 기준이 다름: 공식은 충전액 대비 미집행(기간 누적 · 발급 카드 160,877장, 미사용 카드 포함), 합성은 월 지원금 대비 한 달 미사용",
+   "official_scope": "전국 · '24년/'25.1~8월 표기 혼재(D-F06)",
    "synthetic": {
     "default": {
      "all": {
@@ -624,7 +764,8 @@
    "label": "편의점 비중 — 가맹점 수",
    "synthetic_formula": "40 / 120 (설계값)",
    "comparable": true,
-   "comparability": "비교 가능(가맹점 수 기준) · 권고 상한 20%(D-F31)",
+   "comparability": "비교 가능(가맹점 수 기준) · 권고 상한 20%(D-F31) · 공식 열은 전국 집계가 아니라 대구 공공데이터를 저장소가 계산한 값",
+   "official_scope": "대구 · 2022-11-01 공공데이터(CONV-SHARE)",
    "synthetic": {
     "default": {
      "all": {
@@ -653,6 +794,7 @@
    "synthetic_formula": "편의점 결제 건수 / 전체",
    "comparable": false,
    "comparability": "출처 없음",
+   "official_scope": null,
    "synthetic": {
     "default": {
      "all": {
@@ -687,6 +829,7 @@
    "synthetic_formula": "편의점 결제 금액 / 전체",
    "comparable": false,
    "comparability": "출처 없음",
+   "official_scope": null,
    "synthetic": {
     "default": {
      "all": {
@@ -721,6 +864,7 @@
    "synthetic_formula": "amount ≥ 9,000 건수 / 전체",
    "comparable": false,
    "comparability": "출처 없음",
+   "official_scope": null,
    "synthetic": {
     "default": {
      "all": {
@@ -755,6 +899,7 @@
    "synthetic_formula": "설계로 0 (허용 목록 밖 결제는 컨트랙트가 거부)",
    "comparable": false,
    "comparability": "해당 없음 — 비교하지 않음",
+   "official_scope": "전국 · 2025.1~8월(D-F07)",
    "synthetic": {
     "default": {
      "all": {
@@ -792,7 +937,8 @@
    "label": "심은 부정 결제의 금액 비중",
    "synthetic_formula": "fraud_txs 금액 / 전체 금액",
    "comparable": false,
-   "comparability": "출처 없음 — 공식 '허위 결제 55명 약 1.7억 원'(D-F08)은 적발분이라 비중을 비교하지 않음. 합성 한 달에는 평가용으로 부정 가맹점 4곳을 일부러 심으므로 '전체'와 '정상만' 열의 차이(특히 심야 비율)는 이 비중에서 온다",
+   "comparability": "비교하지 않음 — 공식 값은 허위 결제 적발분(D-F08 약 1.7억 원 ÷ 결제 금액)이라 하한일 뿐. 다만 합성 한 달에는 평가용으로 부정 가맹점 4곳을 일부러 심어 이 비중이 공식 적발 비중보다 두 자릿수 이상 크다 — 그래서 공식 값과의 비교·달성 판정은 '정상만' 열로 한다",
+   "official_scope": "전국 · 2025년 조사(D-F08) ÷ 2025.1~8월 결제(D-F07)",
    "synthetic": {
     "default": {
      "all": {
@@ -819,9 +965,417 @@
      }
     }
    },
-   "official": null
+   "official": {
+    "value": 0.0008,
+    "formula": "D-F08 허위 결제 약 1.7억 / D-F07-AMOUNT",
+    "unit": "비율"
+   }
   }
  ],
+ "summary": {
+  "basis": "정상 결제만 · 보정 프로필 vs 기본 · 공식 값과의 거리",
+  "by_status": {
+   "비교하지 않음(단위·정의 불일치)": [
+    "fraud_amount_share",
+    "improper_share",
+    "per_tx_amount",
+    "per_tx_meals",
+    "tx_per_child_month"
+   ],
+   "공식 값에서 멀어짐": [
+    "amount_per_child_month",
+    "meals_per_child_month",
+    "unspent_share"
+   ],
+   "공식 쪽으로 옮겨감": [
+    "night_amount_share",
+    "tx_per_child_month(목표 — 단위 불일치)"
+   ],
+   "출처 없음": [
+    "at_limit_share",
+    "conv_tx_share_amount",
+    "conv_tx_share_count",
+    "meal_window_share",
+    "night_count_share"
+   ],
+   "프로필이 바꾸지 않음(설계값)": [
+    "conv_merchant_share"
+   ]
+  },
+  "counts": {
+   "비교하지 않음(단위·정의 불일치)": 5,
+   "공식 값에서 멀어짐": 3,
+   "공식 쪽으로 옮겨감": 2,
+   "출처 없음": 5,
+   "프로필이 바꾸지 않음(설계값)": 1
+  },
+  "night_gap_normal_profile": -0.0296
+ },
+ "benign_edge_check": {
+  "popular_lunch": {
+   "described": "정상(주의 사례) — 학교 앞 인기 분식집, 점심 결제가 평소의 3배",
+   "described_ratio": 3.0,
+   "measured": {
+    "default": {
+     "lunch_ratio": {
+      "mean": 10.11,
+      "min": 7.94,
+      "max": 13.53
+     },
+     "total_ratio": {
+      "mean": 10.02,
+      "min": 8.18,
+      "max": 13.31
+     }
+    },
+    "official_2025": {
+     "lunch_ratio": {
+      "mean": 10.07,
+      "min": 6.36,
+      "max": 13.33
+     },
+     "total_ratio": {
+      "mean": 10.07,
+      "min": 7.71,
+      "max": 13.37
+     }
+    }
+   },
+   "note": "설명 문구의 '평소의 3배'와 실제 시뮬레이션 배율이 다르다 — 점심(11~14시) 결제 건수 ÷ 그 밖의 정상 음식점 중앙값(시드 평균)"
+  }
+ },
+ "reference_public": {
+  "note": "참고값 — 다른 도시(서울)·일반 소비자 카드 매출 추정치이며 급식카드 결제가 아니다. 시간대 분포의 모양을 대 보는 비교점일 뿐 보정 목표가 아니고, 달성 판정에도 쓰지 않는다. 합성 쪽은 정상 결제만, 같은 시간대 구간으로 다시 셈",
+  "source": {
+   "name": "서울시 상권분석서비스(추정매출-행정동) 2025년",
+   "provider": "서울특별시 — 서울 열린데이터광장 OA-22175",
+   "page": "https://data.seoul.go.kr/dataList/OA-22175/S/1/datasetView.do",
+   "download": {
+    "method": "POST",
+    "url": "https://datafile.seoul.go.kr/bigfile/iot/inf/nio_download.do?&useCache=false",
+    "form": {
+     "infId": "OA-22175",
+     "seqNo": "",
+     "seq": "7",
+     "infSeq": "3"
+    },
+    "zip_member": "서울시 상권분석서비스(추정매출-행정동)_2025년.csv"
+   },
+   "license": "공공누리 1유형(출처표시 — 상업적 이용·변경 가능)",
+   "industries": {
+    "일반음식점": [
+     "한식음식점",
+     "중식음식점",
+     "분식전문점"
+    ],
+    "편의점": [
+     "편의점"
+    ]
+   },
+   "industry_note": "급식카드 가맹 음식점과 업종이 가까운 것으로 팀이 고른 묶음(한식·중식·분식). 패스트푸드·제과·커피는 넣지 않음",
+   "rows": 67113,
+   "quarters": [
+    20251,
+    20252,
+    20253,
+    20254
+   ],
+   "dongs": 425,
+   "sha256": "1030b432d218a5752bf4d3bf313c8424120bbc7b331926c2fd4205cdfda3e519"
+  },
+  "status": "ok",
+  "rows": [
+   {
+    "kind": "일반음식점",
+    "weight": "amount",
+    "slot": "00~06",
+    "seoul": 0.0326,
+    "synthetic": {
+     "default": 0.0,
+     "official_2025": 0.0
+    }
+   },
+   {
+    "kind": "일반음식점",
+    "weight": "amount",
+    "slot": "06~11",
+    "seoul": 0.0243,
+    "synthetic": {
+     "default": 0.0,
+     "official_2025": 0.0
+    }
+   },
+   {
+    "kind": "일반음식점",
+    "weight": "amount",
+    "slot": "11~14",
+    "seoul": 0.2958,
+    "synthetic": {
+     "default": 0.5731,
+     "official_2025": 0.5746
+    }
+   },
+   {
+    "kind": "일반음식점",
+    "weight": "amount",
+    "slot": "14~17",
+    "seoul": 0.1022,
+    "synthetic": {
+     "default": 0.0,
+     "official_2025": 0.0
+    }
+   },
+   {
+    "kind": "일반음식점",
+    "weight": "amount",
+    "slot": "17~21",
+    "seoul": 0.3986,
+    "synthetic": {
+     "default": 0.4269,
+     "official_2025": 0.4254
+    }
+   },
+   {
+    "kind": "일반음식점",
+    "weight": "amount",
+    "slot": "21~24",
+    "seoul": 0.1465,
+    "synthetic": {
+     "default": 0.0,
+     "official_2025": 0.0
+    }
+   },
+   {
+    "kind": "일반음식점",
+    "weight": "count",
+    "slot": "00~06",
+    "seoul": 0.024,
+    "synthetic": {
+     "default": 0.0,
+     "official_2025": 0.0
+    }
+   },
+   {
+    "kind": "일반음식점",
+    "weight": "count",
+    "slot": "06~11",
+    "seoul": 0.0476,
+    "synthetic": {
+     "default": 0.0,
+     "official_2025": 0.0
+    }
+   },
+   {
+    "kind": "일반음식점",
+    "weight": "count",
+    "slot": "11~14",
+    "seoul": 0.4063,
+    "synthetic": {
+     "default": 0.5729,
+     "official_2025": 0.5746
+    }
+   },
+   {
+    "kind": "일반음식점",
+    "weight": "count",
+    "slot": "14~17",
+    "seoul": 0.1301,
+    "synthetic": {
+     "default": 0.0,
+     "official_2025": 0.0
+    }
+   },
+   {
+    "kind": "일반음식점",
+    "weight": "count",
+    "slot": "17~21",
+    "seoul": 0.3109,
+    "synthetic": {
+     "default": 0.4271,
+     "official_2025": 0.4254
+    }
+   },
+   {
+    "kind": "일반음식점",
+    "weight": "count",
+    "slot": "21~24",
+    "seoul": 0.0812,
+    "synthetic": {
+     "default": 0.0,
+     "official_2025": 0.0
+    }
+   },
+   {
+    "kind": "편의점",
+    "weight": "amount",
+    "slot": "00~06",
+    "seoul": 0.087,
+    "synthetic": {
+     "default": 0.0279,
+     "official_2025": 0.0511
+    }
+   },
+   {
+    "kind": "편의점",
+    "weight": "amount",
+    "slot": "06~11",
+    "seoul": 0.1559,
+    "synthetic": {
+     "default": 0.3158,
+     "official_2025": 0.2868
+    }
+   },
+   {
+    "kind": "편의점",
+    "weight": "amount",
+    "slot": "11~14",
+    "seoul": 0.1523,
+    "synthetic": {
+     "default": 0.1547,
+     "official_2025": 0.1489
+    }
+   },
+   {
+    "kind": "편의점",
+    "weight": "amount",
+    "slot": "14~17",
+    "seoul": 0.1564,
+    "synthetic": {
+     "default": 0.1541,
+     "official_2025": 0.1527
+    }
+   },
+   {
+    "kind": "편의점",
+    "weight": "amount",
+    "slot": "17~21",
+    "seoul": 0.2822,
+    "synthetic": {
+     "default": 0.2716,
+     "official_2025": 0.2621
+    }
+   },
+   {
+    "kind": "편의점",
+    "weight": "amount",
+    "slot": "21~24",
+    "seoul": 0.1662,
+    "synthetic": {
+     "default": 0.0759,
+     "official_2025": 0.0985
+    }
+   },
+   {
+    "kind": "편의점",
+    "weight": "count",
+    "slot": "00~06",
+    "seoul": 0.0814,
+    "synthetic": {
+     "default": 0.0286,
+     "official_2025": 0.0508
+    }
+   },
+   {
+    "kind": "편의점",
+    "weight": "count",
+    "slot": "06~11",
+    "seoul": 0.1918,
+    "synthetic": {
+     "default": 0.3144,
+     "official_2025": 0.289
+    }
+   },
+   {
+    "kind": "편의점",
+    "weight": "count",
+    "slot": "11~14",
+    "seoul": 0.1641,
+    "synthetic": {
+     "default": 0.1547,
+     "official_2025": 0.1467
+    }
+   },
+   {
+    "kind": "편의점",
+    "weight": "count",
+    "slot": "14~17",
+    "seoul": 0.1546,
+    "synthetic": {
+     "default": 0.1551,
+     "official_2025": 0.1526
+    }
+   },
+   {
+    "kind": "편의점",
+    "weight": "count",
+    "slot": "17~21",
+    "seoul": 0.2567,
+    "synthetic": {
+     "default": 0.2716,
+     "official_2025": 0.2614
+    }
+   },
+   {
+    "kind": "편의점",
+    "weight": "count",
+    "slot": "21~24",
+    "seoul": 0.1513,
+    "synthetic": {
+     "default": 0.0755,
+     "official_2025": 0.0994
+    }
+   }
+  ],
+  "highlights_amount": {
+   "일반음식점": {
+    "lunch_11_14": {
+     "seoul": 0.2958,
+     "synthetic": {
+      "default": 0.5731,
+      "official_2025": 0.5746
+     }
+    },
+    "late_00_06": {
+     "seoul": 0.0326,
+     "synthetic": {
+      "default": 0.0,
+      "official_2025": 0.0
+     }
+    },
+    "late_21_24": {
+     "seoul": 0.1465,
+     "synthetic": {
+      "default": 0.0,
+      "official_2025": 0.0
+     }
+    }
+   },
+   "편의점": {
+    "lunch_11_14": {
+     "seoul": 0.1523,
+     "synthetic": {
+      "default": 0.1547,
+      "official_2025": 0.1489
+     }
+    },
+    "late_00_06": {
+     "seoul": 0.087,
+     "synthetic": {
+      "default": 0.0279,
+      "official_2025": 0.0511
+     }
+    },
+    "late_21_24": {
+     "seoul": 0.1662,
+     "synthetic": {
+      "default": 0.0759,
+      "official_2025": 0.0985
+     }
+    }
+   }
+  },
+  "night_note": "공식 심야는 22~06시, 서울 구간은 00~06시와 21~24시로 나뉘어 22~06시를 정확히 자를 수 없다 — 00~06시는 22~06시의 하한, 00~06시 + 21~24시는 상한으로만 읽는다"
+ },
  "detection": {
   "note": "보정 프로필에서의 탐지 지표 — 탐지기 변경 없음, 모집단 A(판정 대상), 양성 = FRAUD_PATTERNS. 읽는 법: 프로필이 바꾸는 것은 정상 소비 분포이고, 그에 따라 월말에 남는 잔액이 달라져 월말 소진·카드깡의 주입량(fraud_tx_share_median)이 저절로 달라진다 — 탐지가 좋아진 것도 나빠진 것도 아니고 심을 수 있는 부정의 양이 달라진 것",
   "unit": "가맹점-월",
@@ -1037,6 +1591,10 @@
        1.0,
        1.0
       ],
+      "precision_ci_exact": [
+       0.9697,
+       1.0
+      ],
       "per_pattern_recall": {
        "card_cashing": [
         60,
@@ -1116,6 +1674,10 @@
       "f1_ci_boot": [
        0.8081,
        0.8451
+      ],
+      "precision_ci_exact": [
+       0.6313,
+       0.7732
       ],
       "per_pattern_recall": {
        "card_cashing": [
@@ -1197,6 +1759,10 @@
        0.5074,
        0.5206
       ],
+      "precision_ci_exact": [
+       0.2958,
+       0.3985
+      ],
       "per_pattern_recall": {
        "card_cashing": [
         60,
@@ -1277,6 +1843,10 @@
        0.5096,
        0.5206
       ],
+      "precision_ci_exact": [
+       0.2967,
+       0.3996
+      ],
       "per_pattern_recall": {
        "card_cashing": [
         60,
@@ -1348,8 +1918,8 @@
       "normal": 0.0
      }
     },
-    "seconds": 15.1,
-    "seconds_total": 25.7
+    "seconds": 16.2,
+    "seconds_total": 26.7
    },
    {
     "id": "camo_50",
@@ -1519,6 +2089,10 @@
        0.8991,
        0.9474
       ],
+      "precision_ci_exact": [
+       0.9648,
+       1.0
+      ],
       "per_pattern_recall": {
        "card_cashing": [
         60,
@@ -1598,6 +2172,10 @@
       "f1_ci_boot": [
        0.824,
        0.8657
+      ],
+      "precision_ci_exact": [
+       0.6804,
+       0.8225
       ],
       "per_pattern_recall": {
        "card_cashing": [
@@ -1679,6 +2257,10 @@
        0.5275,
        0.5333
       ],
+      "precision_ci_exact": [
+       0.3097,
+       0.4157
+      ],
       "per_pattern_recall": {
        "card_cashing": [
         60,
@@ -1759,6 +2341,10 @@
        0.5275,
        0.5333
       ],
+      "precision_ci_exact": [
+       0.3097,
+       0.4157
+      ],
       "per_pattern_recall": {
        "card_cashing": [
         60,
@@ -1831,7 +2417,7 @@
      }
     },
     "seconds": 15.7,
-    "seconds_total": 25.0
+    "seconds_total": 25.9
    },
    {
     "id": "profile_official",
@@ -2001,6 +2587,10 @@
        1.0,
        1.0
       ],
+      "precision_ci_exact": [
+       0.9697,
+       1.0
+      ],
       "per_pattern_recall": {
        "card_cashing": [
         60,
@@ -2082,6 +2672,10 @@
       "f1_ci_boot": [
        0.7869,
        0.8664
+      ],
+      "precision_ci_exact": [
+       0.6272,
+       0.7692
       ],
       "per_pattern_recall": {
        "card_cashing": [
@@ -2165,6 +2759,10 @@
        0.531,
        0.543
       ],
+      "precision_ci_exact": [
+       0.3146,
+       0.4218
+      ],
       "per_pattern_recall": {
        "card_cashing": [
         60,
@@ -2247,6 +2845,10 @@
        0.5357,
        0.5467
       ],
+      "precision_ci_exact": [
+       0.3176,
+       0.4255
+      ],
       "per_pattern_recall": {
        "card_cashing": [
         60,
@@ -2320,8 +2922,8 @@
       "normal": 0.0
      }
     },
-    "seconds": 14.6,
-    "seconds_total": 23.8
+    "seconds": 15.4,
+    "seconds_total": 24.3
    },
    {
     "id": "profile_official_camo_50",
@@ -2491,6 +3093,10 @@
        0.9091,
        0.961
       ],
+      "precision_ci_exact": [
+       0.9655,
+       1.0
+      ],
       "per_pattern_recall": {
        "card_cashing": [
         60,
@@ -2571,6 +3177,10 @@
       "f1_ci_boot": [
        0.7152,
        0.8159
+      ],
+      "precision_ci_exact": [
+       0.5713,
+       0.7184
       ],
       "per_pattern_recall": {
        "card_cashing": [
@@ -2653,6 +3263,10 @@
        0.5492,
        0.5687
       ],
+      "precision_ci_exact": [
+       0.3337,
+       0.4452
+      ],
       "per_pattern_recall": {
        "card_cashing": [
         60,
@@ -2734,6 +3348,10 @@
        0.5687,
        0.5769
       ],
+      "precision_ci_exact": [
+       0.3453,
+       0.4593
+      ],
       "per_pattern_recall": {
        "card_cashing": [
         60,
@@ -2806,10 +3424,10 @@
       "normal": 0.0
      }
     },
-    "seconds": 15.2,
-    "seconds_total": 23.9
+    "seconds": 15.5,
+    "seconds_total": 24.9
    }
   ]
  },
- "seconds": 99.7
+ "seconds": 104.7
 }

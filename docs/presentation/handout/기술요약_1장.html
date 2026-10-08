@@ -133,13 +133,15 @@
       <h2><span class="n">6</span>AI — 복지 매칭 · 부정사용 탐지</h2>
       <p><b>복지 매칭</b>: 복지 목록을 규칙으로 좁힌 뒤 생성형 AI(Claude)가 그 안에서만 고르고 공개할 최소 항목을 정함. API 키가 없으면 규칙 결과로 대체 — 시연 영상은 규칙 기반.</p>
       <p><b>부정사용 탐지</b>(가맹점 단위, 권고만): 결제 기록 → 가맹점 특징 10개(아동 수를 알면 12개) → 같은 업종의 보통 가게보다 튀는 정도·규모 대비 초과 건수 → <b>정지 권고 = 튀는 이유 2개 이상(또는 압도적 1개) 그리고 이상치 모델(Isolation Forest) 점수 상위 10%</b> → 담당자가 누를 때만 체인에 정지 기록.</p>
+      <!-- ai-handout:begin (scripts/render_ai_report.py 가 docs/ai/*.json 에서 생성 — 손으로 고치지 않음) -->
       <div class="kpis">
-        <div class="kpi"><b>120/120</b><span>심은 부정 120건(월 4곳×30회) 모두 정지 권고</span></div>
-        <div class="kpi"><b>0/3,193</b><span>정상 가맹점 판정 3,193번 중 잘못된 정지 권고</span></div>
-        <div class="kpi"><b>28/120</b><span>정상 손님을 섞고 부정 규모를 1/10로 줄였을 때</span></div>
-        <div class="kpi"><b>0→11/30</b><span>8천 원대로 쪼갠 30건, 아동 수 특징 추가 전→후</span></div>
+        <div class="kpi"><b>PR AUC 0.77</b><span>숨기고 부정 1/10일 때(무작위 0.04)</span></div>
+        <div class="kpi"><b>28/120</b><span>같은 조건의 정지 권고 · 정상 가게 오권고 0</span></div>
+        <div class="kpi"><b>2/4</b><span>별도 AI가 따로 만든 새 수법 중 검토 목록에 오른 수</span></div>
+        <div class="kpi"><b>5/5</b><span>외부 사기 데이터 4종에서 지도학습보다 PR AUC 낮음</span></div>
       </div>
-      <p class="syn">합성 데이터 기준(가상 가맹점 120곳 중 4곳에 부정을 심은 한 달 × 30회). 패턴과 특징을 같은 팀이 만든 순환 평가라 실제 성능이 아님.</p>
+      <p class="syn">합성 데이터 기준 · 순환 평가라 실제 성능 아님(기본 120/120·오권고 0은 포화). 외부 데이터는 다른 도메인. 근거 docs/ai/AI_평가.md</p>
+<!-- ai-handout:end -->
     </div>
     <div class="box">
       <h2><span class="n">7</span>실증</h2>
@@ -147,7 +149,7 @@
         <div class="kpi"><b>15건</b><span>Amoy 기록: 배포·초기 설정 6, 시연 중 9(모의 가맹점 등록 3·재연결 2 포함)</span></div>
         <div class="kpi"><b>142,848</b><span>결제 1건 gas(수수료 단위, 원화 환산 전) · 지급 221,134</span></div>
         <div class="kpi"><b>2,486만</b><span>15건 총 gas(서구 가맹점 259곳 등록이 54.9%)</span></div>
-        <div class="kpi"><b>126개</b><span>자동 테스트 통과(컨트랙트 28)</span></div>
+        <div class="kpi"><b>176개</b><span>자동 테스트(컨트랙트 28 · 외부 데이터 1개는 데이터가 있을 때만)</span></div>
       </div>
     </div>
   </div>

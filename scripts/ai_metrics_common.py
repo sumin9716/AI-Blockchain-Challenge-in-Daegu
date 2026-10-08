@@ -63,6 +63,25 @@ def git_dirty() -> bool:
         return True
 
 
+def source_fingerprint(paths: list) -> dict:
+    """결과를 만든 코드의 지문 — git HEAD·작업 트리 변경 여부와, 실제로 실행된 소스 파일의 sha256.
+
+    결과 JSON 은 자기를 담은 커밋의 해시를 미리 알 수 없으므로(커밋 전에 만들어짐) 'git' 만으로는 어느 코드에서 나왔는지 확정할 수 없다.
+    그래서 소스 파일 내용의 sha256 을 함께 적고, scripts/render_ai_report.py --check 가 지금 파일과 같은지 대조한다.
+    """
+    import hashlib
+    files = {}
+    for rel in paths:
+        f = ROOT / rel
+        files[rel] = hashlib.sha256(f.read_bytes()).hexdigest() if f.is_file() else None
+    try:
+        changed = [ln[3:] for ln in subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True).splitlines() if ln.strip()]
+    except Exception:  # noqa: BLE001
+        changed = []
+    return {"git": git_head(), "git_dirty": bool(changed), "dirty_sources": sorted(r for r in paths if r in changed), "sha256": files,
+            "note": "sha256 은 실행된 소스 파일 내용 — render_ai_report.py --check 가 지금 파일과 대조한다(커밋 해시는 결과를 담은 커밋보다 앞설 수밖에 없음)"}
+
+
 # ── 한 달 → 가맹점-월 기록 ─────────────────────────────
 
 
@@ -167,6 +186,14 @@ def condition_metrics(months: list, positives: set, population: str = "scored", 
     seeds = sorted(recs_by_seed)
     all_recs = [r for s in seeds for r in recs_by_seed[s]]
     pattern_names = patterns or sorted({r["role"] for r in all_recs if r["y"] == 1})
+    # 판정 보류 가맹점의 점수는 조건 전체(모든 달)의 판정된 가맹점 최솟값 − 1 — 설계 1.3 '최솟값 미만'.
+    # 달마다 따로 잡으면 여러 달을 합칠 때 다른 달의 판정된 점수보다 높아질 수 있고(anomaly_raw), 규칙 점수 0 과 동률이 된다(rule).
+    for key in ("anomaly_raw", "anomaly_pct", "rule", "level_score"):
+        vals = [r[key] for r in all_recs if r["scored"]]
+        floor = (min(vals) - 1.0) if vals else -1.0
+        for r in all_recs:
+            if not r["scored"]:
+                r[key] = floor
 
     # 시드별 배열 (부트스트랩이 시드-월 단위로 다시 뽑는다)
     arr: dict = {}
@@ -256,6 +283,7 @@ def condition_metrics(months: list, positives: set, population: str = "scored", 
                    "recall_ci_boot": ci(f"{op}:recall"), "recall_ci_exact": _r(clopper_pearson(c["tp"], c["tp"] + c["fn"])),
                    "fpr_ci_boot": ci(f"{op}:fpr"), "fpr_ci_exact": _r(clopper_pearson(c["fp"], c["fp"] + c["tn"])),
                    "precision_ci_boot": ci(f"{op}:precision"), "f1_ci_boot": ci(f"{op}:f1"),
+                   "precision_ci_exact": _r(clopper_pearson(c["tp"], c["tp"] + c["fp"])) if c["tp"] + c["fp"] else None,
                    "per_pattern_recall": per_pat,
                    "per_pattern_recall_ci_exact": {pat: _r(clopper_pearson(v[0], v[1])) for pat, v in per_pat.items()},
                    "benign_edge_levels": {k: dict(v) for k, v in edge.items()},

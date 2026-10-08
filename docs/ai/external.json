@@ -1,14 +1,27 @@
 {
- "note": "다른 도메인(거래 단위 카드 사기) — 방법의 일반 성능 참고이며 대구 증명지갑 부정탐지의 성능이 아님",
+ "note": "다른 도메인(거래 단위 카드 사기·모바일 송금 사기·계좌 개설 사기, 가맹점-월 집계 1종 포함) — 방법의 일반 성능 참고이며 대구 증명지갑 부정탐지의 성능이 아님",
  "notes": [
   "도메인(거래·송금·계좌 개설 사기 vs 가맹점-월 단위 급식카드 오용), 특징, 유병률이 모두 다르다. 공유되는 것은 '강건 z 정규화 + Isolation Forest 로 순위 매기기'라는 단계뿐이다.",
   "sparkov·paysim·baf 는 생성기로 만든 합성 데이터다(creditcard 만 실제 거래를 PCA 로 익명화한 것).",
   "sparkov_mm 의 양성은 '그 달 그 가맹점에서 도난 카드 결제가 k건 이상'이지 가맹점 공모(카드깡)가 아니다 — 탐지기가 노리는 부정과 다르다.",
-  "논문 보고값과 비교하지 않는다(출처 없는 숫자를 들이지 않기 위해). 모든 수치는 이 스크립트가 낸 것이다."
+  "논문 보고값과 비교하지 않는다(출처 없는 숫자를 들이지 않기 위해). 모든 수치는 이 스크립트가 낸 것이다.",
+  "자명 기준선(금액만)을 ROC 와 PR AUC 둘 다로 본다(comparison). Sparkov 거래·가맹점-월 두 평가에서는 우리 방법이 금액만 쓴 기준선보다 PR AUC 가 낮다 — 가맹점-월에서는 ROC AUC 도 낮다. 우리 입력 형태와 가장 닮은 데이터에서 자명 기준선에 진다는 뜻이며, 이 결과를 우리 성능·일반화의 근거로 쓰지 않는다.",
+  "creditcard 의 V1~V28 은 데이터 제공자가 시험 구간까지 포함한 전체 데이터에 PCA 를 적합한 값이라, 시간순 분할로도 피할 수 없는 약한 누수가 있다.",
+  "신뢰구간의 재표본 단위: Sparkov 거래는 카드 단위 군집(같은 카드의 거래는 독립이 아님), creditcard·PaySim·BAF 는 행 단위(카드·계좌 식별자가 없거나 거의 한 번씩만 나옴 — 독립이 아니면 구간이 좁게 나올 수 있음), sparkov_mm 은 시험 월 6개를 군집으로 — 군집이 6개뿐이라 백분위 구간을 믿기 어렵다.",
+  "BAF 는 CC BY-NC-SA 4.0(비상업)이다 — 평가 보고서의 인용에만 쓰고, 사업화를 다루는 발표 자료와 제품 학습 데이터에는 쓰지 않는다."
  ],
  "generated": "2026-10-07",
- "git": "339fd97",
+ "git": "b2d7057",
  "git_dirty": true,
+ "source": {
+  "git": "b2d7057",
+  "git_dirty": true,
+  "sha256": {
+   "app/fraud.py": "c31d81eb08f050c0172fe65b468f3955a8ad61fcd79f2f0010db6ad189cdecd0",
+   "scripts/eval_external.py": "f84f414eee9a80ccea6d8a902b6c70118d275f21815311e75e8c267656a38cb3"
+  },
+  "note": "sha256 은 실행된 소스 파일 내용 — render_ai_report.py --check 가 지금 파일과 대조한다"
+ },
  "script": "scripts/eval_external.py",
  "args": {
   "datasets": [
@@ -95,7 +108,14 @@
   "bootstrap": {
    "n": 1000,
    "rng": "numpy default_rng(0)",
-   "unit": "시험 집합 행(거래·신청) — sparkov_mm 은 월",
+   "unit": "데이터셋별 — unit_by_dataset",
+   "unit_by_dataset": {
+    "creditcard": "행(거래) — 카드 식별자 없음",
+    "sparkov": "카드(cc_num) 군집",
+    "sparkov_mm": "월 군집(시험 6개월 — 군집이 적어 구간을 믿기 어려움)",
+    "paysim": "행(거래) — 출금 계좌가 거의 한 번씩만 나옴",
+    "baf": "행(신청)"
+   },
    "note": "모든 방법이 같은 재표본을 씀(짝지은 비교). 백분위 2.5·97.5"
   },
   "exact": "Clopper-Pearson 95% (경보 예산의 재현율·정밀도)"
@@ -115,6 +135,8 @@
    "url": "https://www.openml.org/d/1597 (ARFF: https://openml.org/data/v1/download/1673544/creditcard.arff) · 원본 https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud",
    "license": "OpenML 표기 Public · Kaggle 원본 ODbL 1.0(Database) + DbCL 1.0(Contents)",
    "citation": "A. Dal Pozzolo, O. Caelen, R. A. Johnson, G. Bontempi, 'Calibrating Probability with Undersampling for Unbalanced Classification', IEEE CIDM 2015",
+   "nature": "실거래(PCA 익명화)",
+   "download_url": "https://openml.org/data/v1/download/1673544/creditcard.arff",
    "files": [
     {
      "path": "openml_creditcard/creditcard.arff",
@@ -151,7 +173,7 @@
      }
     ]
    },
-   "seconds_load": 5.0,
+   "seconds_load": 5.8,
    "counts": {
     "rows": 284807,
     "positives": 492,
@@ -208,6 +230,8 @@
      "positives": 108,
      "positive_rate": 0.001264
     },
+    "bootstrap_unit": "행",
+    "test_clusters": null,
     "ap_random_baseline": 0.001264,
     "methods": {
      "robust_z_iforest": {
@@ -3104,11 +3128,11 @@
      }
     },
     "seconds": {
-     "robust_z": 0.3,
-     "isolation_forest": 7.4,
-     "logreg": 1.5,
-     "metrics_bootstrap": 7.1,
-     "total": 34.3
+     "robust_z": 0.4,
+     "isolation_forest": 7.9,
+     "logreg": 2.2,
+     "metrics_bootstrap": 7.6,
+     "total": 41.1
     },
     "cv": {
      "method": "층화 5겹 교차검증(시간 무시, shuffle random_state=0) — 2차 분할",
@@ -3197,7 +3221,7 @@
     }
    },
    "status": "ok",
-   "seconds": 39.4
+   "seconds": 46.9
   },
   "sparkov": {
    "name": "Sparkov Credit Card Transactions Fraud Detection (kartik2112) — fraudTrain/fraudTest",
@@ -3206,6 +3230,8 @@
    "url": "https://www.kaggle.com/datasets/kartik2112/fraud-detection",
    "license": "CC0 1.0 Public Domain (Kaggle 표기)",
    "citation": "K. Shenoy, 'Credit Card Transactions Fraud Detection Dataset' (Kaggle), B. Harris 의 Sparkov Data Generation 도구로 생성",
+   "nature": "생성기 합성(Sparkov)",
+   "download_url": "https://www.kaggle.com/api/v1/datasets/download/kartik2112/fraud-detection",
    "files": [
     {
      "path": "kaggle_kartik2112_sparkov/fraudTrain.csv",
@@ -3223,7 +3249,7 @@
     }
    ],
    "folder": "kaggle_kartik2112_sparkov",
-   "seconds_load": 7.0,
+   "seconds_load": 8.1,
    "counts": {
     "rows": 1852394,
     "positives": 9651,
@@ -3256,18 +3282,20 @@
      "positives": 2145,
      "positive_rate": 0.00386
     },
+    "bootstrap_unit": "카드 군집",
+    "test_clusters": 924,
     "ap_random_baseline": 0.00386,
     "methods": {
      "robust_z_iforest": {
       "roc_auc": 0.8763,
       "roc_auc_ci": [
-       0.8695,
-       0.8827
+       0.8669,
+       0.8849
       ],
       "ap": 0.043,
       "ap_ci": [
-       0.0396,
-       0.0461
+       0.0367,
+       0.0505
       ],
       "budgets": {
        "0.001": {
@@ -3293,8 +3321,8 @@
          0.0
         ],
         "fpr_ci": [
-         0.0009,
-         0.0011
+         0.0008,
+         0.0012
         ],
         "recall_ci_exact": [
          0.0,
@@ -3320,20 +3348,20 @@
         "f1": 0.05,
         "fpr": 0.0048,
         "precision_ci": [
-         0.0372,
-         0.0523
+         0.0335,
+         0.0569
         ],
         "recall_ci": [
-         0.048,
-         0.0673
+         0.0462,
+         0.0694
         ],
         "f1_ci": [
-         0.042,
-         0.0587
+         0.0393,
+         0.0615
         ],
         "fpr_ci": [
-         0.0046,
-         0.005
+         0.0042,
+         0.0055
         ],
         "recall_ci_exact": [
          0.0479,
@@ -3359,20 +3387,20 @@
         "f1": 0.1158,
         "fpr": 0.0092,
         "precision_ci": [
-         0.0733,
-         0.0869
+         0.0676,
+         0.0951
         ],
         "recall_ci": [
-         0.1914,
-         0.2241
+         0.1869,
+         0.2291
         ],
         "f1_ci": [
-         0.1063,
-         0.1248
+         0.1009,
+         0.1327
         ],
         "fpr_ci": [
-         0.009,
-         0.0095
+         0.0085,
+         0.0101
         ],
         "recall_ci_exact": [
          0.1909,
@@ -3398,20 +3426,20 @@
         "f1": 0.046,
         "fpr": 0.098,
         "precision_ci": [
-         0.0225,
-         0.0251
+         0.0207,
+         0.0275
         ],
         "recall_ci": [
-         0.5999,
-         0.6382
+         0.5947,
+         0.6424
         ],
         "f1_ci": [
-         0.0435,
-         0.0483
+         0.0401,
+         0.0528
         ],
         "fpr_ci": [
-         0.0972,
-         0.0987
+         0.0935,
+         0.1033
         ],
         "recall_ci_exact": [
          0.5982,
@@ -4035,13 +4063,13 @@
      "robust_z_rule": {
       "roc_auc": 0.7318,
       "roc_auc_ci": [
-       0.7208,
-       0.7423
+       0.7188,
+       0.7449
       ],
       "ap": 0.0162,
       "ap_ci": [
-       0.0148,
-       0.0181
+       0.0135,
+       0.0198
       ],
       "budgets": {
        "0.001": {
@@ -4055,20 +4083,20 @@
         "f1": 0.02,
         "fpr": 0.001,
         "precision_ci": [
-         0.0325,
-         0.0684
+         0.0262,
+         0.0761
         ],
         "recall_ci": [
-         0.0084,
-         0.0177
+         0.0067,
+         0.0195
         ],
         "f1_ci": [
-         0.0133,
-         0.0282
+         0.0108,
+         0.0307
         ],
         "fpr_ci": [
-         0.0009,
-         0.001
+         0.0008,
+         0.0011
         ],
         "recall_ci_exact": [
          0.0083,
@@ -4094,20 +4122,20 @@
         "f1": 0.0475,
         "fpr": 0.0048,
         "precision_ci": [
-         0.0352,
-         0.0496
+         0.0305,
+         0.0552
         ],
         "recall_ci": [
-         0.0456,
-         0.0645
+         0.0407,
+         0.0697
         ],
         "f1_ci": [
-         0.0398,
-         0.0561
+         0.0351,
+         0.061
         ],
         "fpr_ci": [
-         0.0046,
-         0.005
+         0.0044,
+         0.0052
         ],
         "recall_ci_exact": [
          0.0453,
@@ -4133,20 +4161,20 @@
         "f1": 0.0771,
         "fpr": 0.0095,
         "precision_ci": [
-         0.0479,
-         0.0589
+         0.0429,
+         0.0645
         ],
         "recall_ci": [
-         0.1245,
-         0.1521
+         0.1168,
+         0.1614
         ],
         "f1_ci": [
-         0.0695,
-         0.0848
+         0.063,
+         0.0913
         ],
         "fpr_ci": [
-         0.0092,
-         0.0098
+         0.0089,
+         0.0102
         ],
         "recall_ci_exact": [
          0.1241,
@@ -4172,20 +4200,20 @@
         "f1": 0.0325,
         "fpr": 0.0987,
         "precision_ci": [
-         0.0158,
-         0.0179
+         0.0144,
+         0.0195
         ],
         "recall_ci": [
-         0.4168,
-         0.457
+         0.3992,
+         0.4727
         ],
         "f1_ci": [
-         0.0304,
-         0.0344
+         0.0279,
+         0.0375
         ],
         "fpr_ci": [
-         0.0979,
-         0.0995
+         0.0965,
+         0.1011
         ],
         "recall_ci_exact": [
          0.4157,
@@ -4765,13 +4793,13 @@
      "logreg": {
       "roc_auc": 0.9341,
       "roc_auc_ci": [
-       0.9284,
-       0.9393
+       0.927,
+       0.9404
       ],
       "ap": 0.1693,
       "ap_ci": [
-       0.1579,
-       0.1812
+       0.148,
+       0.1902
       ],
       "budgets": {
        "0.001": {
@@ -4785,16 +4813,16 @@
         "f1": 0.0096,
         "fpr": 0.001,
         "precision_ci": [
-         0.0111,
-         0.0372
+         0.0119,
+         0.0368
         ],
         "recall_ci": [
-         0.0029,
+         0.0031,
          0.0095
         ],
         "f1_ci": [
-         0.0045,
-         0.015
+         0.005,
+         0.0151
         ],
         "fpr_ci": [
          0.0009,
@@ -4824,20 +4852,20 @@
         "f1": 0.3278,
         "fpr": 0.0036,
         "precision_ci": [
-         0.2733,
-         0.3072
+         0.2602,
+         0.32
         ],
         "recall_ci": [
-         0.3558,
-         0.395
+         0.3478,
+         0.402
         ],
         "f1_ci": [
-         0.311,
-         0.3439
+         0.3011,
+         0.3516
         ],
         "fpr_ci": [
          0.0034,
-         0.0037
+         0.0038
         ],
         "recall_ci_exact": [
          0.3557,
@@ -4863,20 +4891,20 @@
         "f1": 0.3204,
         "fpr": 0.0078,
         "precision_ci": [
-         0.2116,
-         0.2333
+         0.1985,
+         0.2467
         ],
         "recall_ci": [
-         0.5562,
-         0.5955
+         0.5375,
+         0.6078
         ],
         "f1_ci": [
-         0.3075,
-         0.3339
+         0.2929,
+         0.348
         ],
         "fpr_ci": [
          0.0076,
-         0.008
+         0.0081
         ],
         "recall_ci_exact": [
          0.554,
@@ -4902,20 +4930,20 @@
         "f1": 0.0567,
         "fpr": 0.0974,
         "precision_ci": [
-         0.0279,
-         0.0307
+         0.0259,
+         0.0334
         ],
         "recall_ci": [
-         0.7441,
-         0.7804
+         0.7392,
+         0.7825
         ],
         "f1_ci": [
-         0.0538,
-         0.0592
+         0.0501,
+         0.064
         ],
         "fpr_ci": [
-         0.0967,
-         0.0982
+         0.0959,
+         0.0989
         ],
         "recall_ci_exact": [
          0.7436,
@@ -5511,13 +5539,13 @@
      "amount_only": {
       "roc_auc": 0.8332,
       "roc_auc_ci": [
-       0.8213,
-       0.8452
+       0.8179,
+       0.8482
       ],
       "ap": 0.1369,
       "ap_ci": [
-       0.1273,
-       0.1469
+       0.1209,
+       0.1552
       ],
       "budgets": {
        "0.001": {
@@ -5570,19 +5598,19 @@
         "f1": 0.3331,
         "fpr": 0.0035,
         "precision_ci": [
-         0.2777,
-         0.312
+         0.266,
+         0.3287
         ],
         "recall_ci": [
-         0.3616,
-         0.4012
+         0.3592,
+         0.406
         ],
         "f1_ci": [
-         0.3156,
-         0.349
+         0.3092,
+         0.3583
         ],
         "fpr_ci": [
-         0.0034,
+         0.0033,
          0.0037
         ],
         "recall_ci_exact": [
@@ -5609,20 +5637,20 @@
         "f1": 0.2674,
         "fpr": 0.0082,
         "precision_ci": [
-         0.1747,
-         0.195
+         0.1648,
+         0.2092
         ],
         "recall_ci": [
-         0.4591,
-         0.4991
+         0.4575,
+         0.5025
         ],
         "f1_ci": [
-         0.254,
-         0.2792
+         0.2442,
+         0.2927
         ],
         "fpr_ci": [
          0.0079,
-         0.0084
+         0.0085
         ],
         "recall_ci_exact": [
          0.4588,
@@ -5648,20 +5676,20 @@
         "f1": 0.0563,
         "fpr": 0.0975,
         "precision_ci": [
-         0.0278,
-         0.0306
+         0.0255,
+         0.0336
         ],
         "recall_ci": [
-         0.7396,
-         0.7748
+         0.7355,
+         0.7802
         ],
         "f1_ci": [
-         0.0536,
-         0.0588
+         0.0494,
+         0.0642
         ],
         "fpr_ci": [
-         0.0968,
-         0.0982
+         0.0932,
+         0.1014
         ],
         "recall_ci_exact": [
          0.7393,
@@ -6224,15 +6252,15 @@
      }
     },
     "seconds": {
-     "robust_z": 2.4,
-     "isolation_forest": 36.7,
-     "logreg": 5.1,
-     "metrics_bootstrap": 52.3,
-     "total": 97.0
+     "robust_z": 3.0,
+     "isolation_forest": 38.3,
+     "logreg": 5.3,
+     "metrics_bootstrap": 73.7,
+     "total": 120.8
     }
    },
    "status": "ok",
-   "seconds": 104.0
+   "seconds": 128.9
   },
   "sparkov_mm": {
    "name": "Sparkov — 가맹점×월 집계 (탐지기 그대로 적용)",
@@ -6241,6 +6269,8 @@
    "url": "https://www.kaggle.com/datasets/kartik2112/fraud-detection",
    "license": "CC0 1.0 Public Domain (Kaggle 표기)",
    "citation": "K. Shenoy, 'Credit Card Transactions Fraud Detection Dataset' (Kaggle), B. Harris 의 Sparkov Data Generation 도구로 생성",
+   "nature": "생성기 합성(Sparkov) · 가맹점-월 집계",
+   "download_url": "https://www.kaggle.com/api/v1/datasets/download/kartik2112/fraud-detection",
    "files": [
     {
      "path": "kaggle_kartik2112_sparkov/fraudTrain.csv",
@@ -6258,7 +6288,7 @@
     }
    ],
    "folder": "kaggle_kartik2112_sparkov",
-   "seconds_load": 0.4,
+   "seconds_load": 0.5,
    "counts": {
     "transactions": 1852394,
     "fraud_transactions": 9651,
@@ -9657,22 +9687,24 @@
      }
     },
     "seconds": {
-     "detect": 14.3,
-     "logreg": 0.1,
-     "metrics_bootstrap": 1.8,
-     "total": 16.2
+     "detect": 15.1,
+     "logreg": 0.3,
+     "metrics_bootstrap": 1.9,
+     "total": 17.4
     }
    },
    "status": "ok",
-   "seconds": 17.8
+   "seconds": 18.8
   },
   "paysim": {
    "name": "PaySim — Synthetic Financial Datasets For Fraud Detection (ealaxi/paysim1)",
    "domain": "모바일 송금 사기(계좌 탈취 후 이체·현금화) — PaySim 시뮬레이터 합성 데이터 30일(step=1시간). 가맹점 개념이 없어 우리 도메인과 가장 멂",
    "unit": "거래",
-   "url": "https://www.kaggle.com/datasets/ealaxi/paysim1 (같은 파일 HF 미러: https://huggingface.co/datasets/LordNR/AMLGraphX-Paysim)",
+   "url": "https://www.kaggle.com/datasets/ealaxi/paysim1",
    "license": "CC BY-SA 4.0",
    "citation": "E. A. Lopez-Rojas, A. Elmir, S. Axelsson, 'PaySim: A financial mobile money simulator for fraud detection', EMSS 2016",
+   "nature": "생성기 합성(PaySim)",
+   "download_url": "https://www.kaggle.com/api/v1/datasets/download/ealaxi/paysim1",
    "files": [
     {
      "path": "kaggle_ealaxi_paysim1/PS_20174392719_1491204439457_log.csv",
@@ -9683,7 +9715,7 @@
     }
    ],
    "folder": "kaggle_ealaxi_paysim1",
-   "seconds_load": 18.5,
+   "seconds_load": 19.9,
    "counts": {
     "rows": 6362620,
     "positives": 8213,
@@ -9715,6 +9747,8 @@
      "positives": 4570,
      "positive_rate": 0.002406
     },
+    "bootstrap_unit": "행",
+    "test_clusters": null,
     "ap_random_baseline": 0.002406,
     "methods": {
      "robust_z_iforest": {
@@ -12751,15 +12785,15 @@
      }
     },
     "seconds": {
-     "robust_z": 6.7,
-     "isolation_forest": 128.9,
-     "logreg": 10.8,
-     "metrics_bootstrap": 278.5,
-     "total": 426.5
+     "robust_z": 7.8,
+     "isolation_forest": 138.9,
+     "logreg": 12.8,
+     "metrics_bootstrap": 292.9,
+     "total": 454.2
     }
    },
    "status": "ok",
-   "seconds": 445.0
+   "seconds": 474.1
   },
   "baf": {
    "name": "Bank Account Fraud (BAF) Dataset Suite, NeurIPS 2022 — Base.csv",
@@ -12768,6 +12802,8 @@
    "url": "https://www.kaggle.com/datasets/sgpjesus/bank-account-fraud-dataset-neurips-2022 (Base.csv HF 미러: https://huggingface.co/datasets/jAEhEEkIM/operationbench-baf-raw)",
    "license": "CC BY-NC-SA 4.0 — 비상업 조건: 평가·문서 인용에만 쓰고 제품 학습 데이터로 쓰지 않음",
    "citation": "S. Jesus et al., 'Turning the Tables: Biased, Imbalanced, Dynamic Tabular Datasets for ML Evaluation', NeurIPS 2022 Datasets and Benchmarks",
+   "nature": "생성 모형 합성(프라이버시 보존)",
+   "download_url": "https://huggingface.co/datasets/jAEhEEkIM/operationbench-baf-raw/resolve/main/Base.csv",
    "files": [
     {
      "path": "baf_neurips2022/Base.csv",
@@ -12778,7 +12814,7 @@
     }
    ],
    "folder": "baf_neurips2022",
-   "seconds_load": 4.1,
+   "seconds_load": 5.0,
    "counts": {
     "rows": 1000000,
     "positives": 11029,
@@ -12829,6 +12865,8 @@
      "positives": 2878,
      "positive_rate": 0.014038
     },
+    "bootstrap_unit": "행",
+    "test_clusters": null,
     "ap_random_baseline": 0.014038,
     "methods": {
      "robust_z_iforest": {
@@ -15003,15 +15041,15 @@
      }
     },
     "seconds": {
-     "robust_z": 1.9,
-     "isolation_forest": 18.5,
-     "logreg": 4.4,
-     "metrics_bootstrap": 14.2,
-     "total": 39.2
+     "robust_z": 2.0,
+     "isolation_forest": 20.4,
+     "logreg": 4.6,
+     "metrics_bootstrap": 14.7,
+     "total": 41.8
     }
    },
    "status": "ok",
-   "seconds": 43.3
+   "seconds": 46.9
   }
  },
  "summary": [
@@ -15115,13 +15153,13 @@
    "labels_used": false,
    "roc_auc": 0.8763,
    "roc_auc_ci": [
-    0.8695,
-    0.8827
+    0.8669,
+    0.8849
    ],
    "ap": 0.043,
    "ap_ci": [
-    0.0396,
-    0.0461
+    0.0367,
+    0.0505
    ],
    "prevalence": 0.00386,
    "test_n": 555719,
@@ -15138,13 +15176,13 @@
    "labels_used": false,
    "roc_auc": 0.7318,
    "roc_auc_ci": [
-    0.7208,
-    0.7423
+    0.7188,
+    0.7449
    ],
    "ap": 0.0162,
    "ap_ci": [
-    0.0148,
-    0.0181
+    0.0135,
+    0.0198
    ],
    "prevalence": 0.00386,
    "test_n": 555719,
@@ -15161,13 +15199,13 @@
    "labels_used": true,
    "roc_auc": 0.9341,
    "roc_auc_ci": [
-    0.9284,
-    0.9393
+    0.927,
+    0.9404
    ],
    "ap": 0.1693,
    "ap_ci": [
-    0.1579,
-    0.1812
+    0.148,
+    0.1902
    ],
    "prevalence": 0.00386,
    "test_n": 555719,
@@ -15184,13 +15222,13 @@
    "labels_used": false,
    "roc_auc": 0.8332,
    "roc_auc_ci": [
-    0.8213,
-    0.8452
+    0.8179,
+    0.8482
    ],
    "ap": 0.1369,
    "ap_ci": [
-    0.1273,
-    0.1469
+    0.1209,
+    0.1552
    ],
    "prevalence": 0.00386,
    "test_n": 555719,
@@ -15476,7 +15514,283 @@
    "budget_precision": 0.2565
   }
  ],
- "seconds_total": 650.2,
+ "comparison": [
+  {
+   "dataset": "creditcard",
+   "nature": "실거래(PCA 익명화)",
+   "unit": "거래",
+   "bootstrap_unit": "행(거래) — 카드 식별자 없음",
+   "pr_baseline": 0.001264,
+   "ours": {
+    "label": "강건 z + IF (우리 방법)",
+    "roc": 0.9406,
+    "roc_ci": [
+     0.9137,
+     0.9648
+    ],
+    "ap": 0.0306,
+    "ap_ci": [
+     0.0233,
+     0.0403
+    ]
+   },
+   "supervised": {
+    "label": "로지스틱 회귀(지도, 라벨 사용)",
+    "roc": 0.9788,
+    "ap": 0.7637
+   },
+   "trivial": {
+    "label": "금액만",
+    "roc": 0.411,
+    "ap": 0.0016
+   },
+   "beats_trivial_roc": true,
+   "beats_trivial_pr": true,
+   "beats_random_pr": true,
+   "pr_ratio_vs_supervised": 0.0401,
+   "license_deck_ok": true
+  },
+  {
+   "dataset": "sparkov",
+   "nature": "생성기 합성(Sparkov)",
+   "unit": "거래",
+   "bootstrap_unit": "카드(cc_num) 군집",
+   "pr_baseline": 0.00386,
+   "ours": {
+    "label": "강건 z + IF (우리 방법)",
+    "roc": 0.8763,
+    "roc_ci": [
+     0.8669,
+     0.8849
+    ],
+    "ap": 0.043,
+    "ap_ci": [
+     0.0367,
+     0.0505
+    ]
+   },
+   "supervised": {
+    "label": "로지스틱 회귀(지도, 라벨 사용)",
+    "roc": 0.9341,
+    "ap": 0.1693
+   },
+   "trivial": {
+    "label": "금액만",
+    "roc": 0.8332,
+    "ap": 0.1369
+   },
+   "beats_trivial_roc": true,
+   "beats_trivial_pr": false,
+   "beats_random_pr": true,
+   "pr_ratio_vs_supervised": 0.254,
+   "license_deck_ok": true
+  },
+  {
+   "dataset": "sparkov_mm",
+   "nature": "생성기 합성(Sparkov) · 가맹점-월 집계",
+   "unit": "가맹점-월",
+   "bootstrap_unit": "월 군집(시험 6개월 — 군집이 적어 구간을 믿기 어려움)",
+   "pr_baseline": 0.0375,
+   "ours": {
+    "label": "탐지기 (c) 운영 점수(코드 수정 없음)",
+    "roc": 0.6268,
+    "roc_ci": [
+     0.5826,
+     0.6817
+    ],
+    "ap": 0.0572,
+    "ap_ci": [
+     0.0451,
+     0.0737
+    ]
+   },
+   "supervised": {
+    "label": "로지스틱 회귀(지도, 라벨 사용)",
+    "roc": 0.9273,
+    "ap": 0.3186
+   },
+   "trivial": {
+    "label": "평균 금액만",
+    "roc": 0.8917,
+    "ap": 0.1712
+   },
+   "beats_trivial_roc": false,
+   "beats_trivial_pr": false,
+   "beats_random_pr": true,
+   "pr_ratio_vs_supervised": 0.1795,
+   "license_deck_ok": true,
+   "suspend_test": {
+    "flagged": 1,
+    "tp": 0,
+    "fp": 1
+   },
+   "suspend_all_months": {
+    "flagged": 5,
+    "tp": 0,
+    "fp": 5
+   }
+  },
+  {
+   "dataset": "paysim",
+   "nature": "생성기 합성(PaySim)",
+   "unit": "거래",
+   "bootstrap_unit": "행(거래) — 출금 계좌가 거의 한 번씩만 나옴",
+   "pr_baseline": 0.002406,
+   "ours": {
+    "label": "강건 z + IF (우리 방법)",
+    "roc": 0.9057,
+    "roc_ci": [
+     0.9013,
+     0.9099
+    ],
+    "ap": 0.1152,
+    "ap_ci": [
+     0.1058,
+     0.1263
+    ]
+   },
+   "supervised": {
+    "label": "로지스틱 회귀(지도, 라벨 사용)",
+    "roc": 0.9389,
+    "ap": 0.2212
+   },
+   "trivial": {
+    "label": "금액만",
+    "roc": 0.794,
+    "ap": 0.0316
+   },
+   "beats_trivial_roc": true,
+   "beats_trivial_pr": true,
+   "beats_random_pr": true,
+   "pr_ratio_vs_supervised": 0.5208,
+   "license_deck_ok": true
+  },
+  {
+   "dataset": "baf",
+   "nature": "생성 모형 합성(프라이버시 보존)",
+   "unit": "신청",
+   "bootstrap_unit": "행(신청)",
+   "pr_baseline": 0.014038,
+   "ours": {
+    "label": "강건 z + IF (우리 방법)",
+    "roc": 0.5174,
+    "roc_ci": [
+     0.5065,
+     0.5286
+    ],
+    "ap": 0.0158,
+    "ap_ci": [
+     0.0149,
+     0.0169
+    ]
+   },
+   "supervised": {
+    "label": "로지스틱 회귀(지도, 라벨 사용)",
+    "roc": 0.8779,
+    "ap": 0.1581
+   },
+   "trivial": null,
+   "beats_trivial_roc": null,
+   "beats_trivial_pr": null,
+   "beats_random_pr": true,
+   "pr_ratio_vs_supervised": 0.0999,
+   "license_deck_ok": false
+  }
+ ],
+ "seconds_total": 716.5,
+ "acquisition": {
+  "checked_at": "2026-10-07T23:40:56+00:00",
+  "method": "GET(리다이렉트 따라감) → zip 이면 정해진 파일만 꺼냄 → sha256 대조",
+  "note": "Kaggle 원본은 해시를 공개하지 않으므로 '원본과 같다'가 아니라 '이 경로로 다시 받으면 평가에 쓴 파일과 같다'를 확인한다",
+  "sources": {
+   "openml_creditcard": {
+    "dataset": "creditcard",
+    "url": "https://openml.org/data/v1/download/1673544/creditcard.arff",
+    "kind": "공식(OpenML)",
+    "files": {
+     "creditcard.arff": {
+      "sha256_redownload": "fdaf12730dc1fc426f318b71349f24f5c5fd00aa1152940be7e7509ae3d89d2a",
+      "sha256_used": "fdaf12730dc1fc426f318b71349f24f5c5fd00aa1152940be7e7509ae3d89d2a",
+      "identical": true
+     }
+    },
+    "bytes_downloaded": 150829308,
+    "status": "ok",
+    "identical": true,
+    "seconds": 37.0
+   },
+   "kaggle_mlg_ulb_creditcard": {
+    "dataset": "creditcard(대조용 사본)",
+    "url": "https://www.kaggle.com/api/v1/datasets/download/mlg-ulb/creditcardfraud",
+    "kind": "공식(Kaggle 공개 API, 인증 없음)",
+    "files": {
+     "creditcard.csv": {
+      "sha256_redownload": "76274b691b16a6c49d3f159c883398e03ccd6d1ee12d9d8ee38f4b4b98551a89",
+      "sha256_used": "76274b691b16a6c49d3f159c883398e03ccd6d1ee12d9d8ee38f4b4b98551a89",
+      "identical": true
+     }
+    },
+    "bytes_downloaded": 69155672,
+    "status": "ok",
+    "identical": true,
+    "seconds": 2.3
+   },
+   "kaggle_kartik2112_sparkov": {
+    "dataset": "sparkov",
+    "url": "https://www.kaggle.com/api/v1/datasets/download/kartik2112/fraud-detection",
+    "kind": "공식(Kaggle 공개 API, 인증 없음)",
+    "files": {
+     "fraudTrain.csv": {
+      "sha256_redownload": "fd7139200dbfcbed0b6742bbe05a4f1abce532c4fef20918228a651647a3e75d",
+      "sha256_used": "fd7139200dbfcbed0b6742bbe05a4f1abce532c4fef20918228a651647a3e75d",
+      "identical": true
+     },
+     "fraudTest.csv": {
+      "sha256_redownload": "12d553ab19440c752d2531ee1af44bb64f12cc3d3839f1649f19e81c230545f0",
+      "sha256_used": "12d553ab19440c752d2531ee1af44bb64f12cc3d3839f1649f19e81c230545f0",
+      "identical": true
+     }
+    },
+    "bytes_downloaded": 211766662,
+    "status": "ok",
+    "identical": true,
+    "seconds": 7.3
+   },
+   "kaggle_ealaxi_paysim1": {
+    "dataset": "paysim",
+    "url": "https://www.kaggle.com/api/v1/datasets/download/ealaxi/paysim1",
+    "kind": "공식(Kaggle 공개 API, 인증 없음)",
+    "files": {
+     "PS_20174392719_1491204439457_log.csv": {
+      "sha256_redownload": "16910f90577b0d981bf8ff289714510bb89bc71bff7d3f220f024e287e4eea6b",
+      "sha256_used": "16910f90577b0d981bf8ff289714510bb89bc71bff7d3f220f024e287e4eea6b",
+      "identical": true
+     }
+    },
+    "bytes_downloaded": 186385561,
+    "status": "ok",
+    "identical": true,
+    "seconds": 35.0
+   },
+   "baf_neurips2022": {
+    "dataset": "baf",
+    "url": "https://huggingface.co/datasets/jAEhEEkIM/operationbench-baf-raw/resolve/main/Base.csv",
+    "kind": "비공식 미러(Hugging Face) — 원 출처 Kaggle sgpjesus/bank-account-fraud-dataset-neurips-2022",
+    "files": {
+     "Base.csv": {
+      "sha256_redownload": "7bf10a37ce07e72e14c1b09e5efee3d27261baff4facc7da767b0474dcf9b809",
+      "sha256_used": "7bf10a37ce07e72e14c1b09e5efee3d27261baff4facc7da767b0474dcf9b809",
+      "identical": true
+     }
+    },
+    "bytes_downloaded": 213427735,
+    "status": "ok",
+    "identical": true,
+    "seconds": 8.2
+   }
+  },
+  "source_file": "docs/ai/external_acquisition.json"
+ },
  "figures": [
   "docs/ai/fig/external_roc_pr.png",
   "docs/ai/fig/external_roc_pr_sparkov.png",

@@ -1,0 +1,92 @@
+{
+ "checked_at": "2026-10-07T23:40:56+00:00",
+ "method": "GET(리다이렉트 따라감) → zip 이면 정해진 파일만 꺼냄 → sha256 대조",
+ "note": "Kaggle 원본은 해시를 공개하지 않으므로 '원본과 같다'가 아니라 '이 경로로 다시 받으면 평가에 쓴 파일과 같다'를 확인한다",
+ "sources": {
+  "openml_creditcard": {
+   "dataset": "creditcard",
+   "url": "https://openml.org/data/v1/download/1673544/creditcard.arff",
+   "kind": "공식(OpenML)",
+   "files": {
+    "creditcard.arff": {
+     "sha256_redownload": "fdaf12730dc1fc426f318b71349f24f5c5fd00aa1152940be7e7509ae3d89d2a",
+     "sha256_used": "fdaf12730dc1fc426f318b71349f24f5c5fd00aa1152940be7e7509ae3d89d2a",
+     "identical": true
+    }
+   },
+   "bytes_downloaded": 150829308,
+   "status": "ok",
+   "identical": true,
+   "seconds": 37.0
+  },
+  "kaggle_mlg_ulb_creditcard": {
+   "dataset": "creditcard(대조용 사본)",
+   "url": "https://www.kaggle.com/api/v1/datasets/download/mlg-ulb/creditcardfraud",
+   "kind": "공식(Kaggle 공개 API, 인증 없음)",
+   "files": {
+    "creditcard.csv": {
+     "sha256_redownload": "76274b691b16a6c49d3f159c883398e03ccd6d1ee12d9d8ee38f4b4b98551a89",
+     "sha256_used": "76274b691b16a6c49d3f159c883398e03ccd6d1ee12d9d8ee38f4b4b98551a89",
+     "identical": true
+    }
+   },
+   "bytes_downloaded": 69155672,
+   "status": "ok",
+   "identical": true,
+   "seconds": 2.3
+  },
+  "kaggle_kartik2112_sparkov": {
+   "dataset": "sparkov",
+   "url": "https://www.kaggle.com/api/v1/datasets/download/kartik2112/fraud-detection",
+   "kind": "공식(Kaggle 공개 API, 인증 없음)",
+   "files": {
+    "fraudTrain.csv": {
+     "sha256_redownload": "fd7139200dbfcbed0b6742bbe05a4f1abce532c4fef20918228a651647a3e75d",
+     "sha256_used": "fd7139200dbfcbed0b6742bbe05a4f1abce532c4fef20918228a651647a3e75d",
+     "identical": true
+    },
+    "fraudTest.csv": {
+     "sha256_redownload": "12d553ab19440c752d2531ee1af44bb64f12cc3d3839f1649f19e81c230545f0",
+     "sha256_used": "12d553ab19440c752d2531ee1af44bb64f12cc3d3839f1649f19e81c230545f0",
+     "identical": true
+    }
+   },
+   "bytes_downloaded": 211766662,
+   "status": "ok",
+   "identical": true,
+   "seconds": 7.3
+  },
+  "kaggle_ealaxi_paysim1": {
+   "dataset": "paysim",
+   "url": "https://www.kaggle.com/api/v1/datasets/download/ealaxi/paysim1",
+   "kind": "공식(Kaggle 공개 API, 인증 없음)",
+   "files": {
+    "PS_20174392719_1491204439457_log.csv": {
+     "sha256_redownload": "16910f90577b0d981bf8ff289714510bb89bc71bff7d3f220f024e287e4eea6b",
+     "sha256_used": "16910f90577b0d981bf8ff289714510bb89bc71bff7d3f220f024e287e4eea6b",
+     "identical": true
+    }
+   },
+   "bytes_downloaded": 186385561,
+   "status": "ok",
+   "identical": true,
+   "seconds": 35.0
+  },
+  "baf_neurips2022": {
+   "dataset": "baf",
+   "url": "https://huggingface.co/datasets/jAEhEEkIM/operationbench-baf-raw/resolve/main/Base.csv",
+   "kind": "비공식 미러(Hugging Face) — 원 출처 Kaggle sgpjesus/bank-account-fraud-dataset-neurips-2022",
+   "files": {
+    "Base.csv": {
+     "sha256_redownload": "7bf10a37ce07e72e14c1b09e5efee3d27261baff4facc7da767b0474dcf9b809",
+     "sha256_used": "7bf10a37ce07e72e14c1b09e5efee3d27261baff4facc7da767b0474dcf9b809",
+     "identical": true
+    }
+   },
+   "bytes_downloaded": 213427735,
+   "status": "ok",
+   "identical": true,
+   "seconds": 8.2
+  }
+ }
+}

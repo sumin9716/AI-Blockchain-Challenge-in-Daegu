@@ -46,13 +46,23 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from app import fraud  # noqa: E402
 
-NOTE = "다른 도메인(거래 단위 카드 사기) — 방법의 일반 성능 참고이며 대구 증명지갑 부정탐지의 성능이 아님"
+NOTE = "다른 도메인(거래 단위 카드 사기·모바일 송금 사기·계좌 개설 사기, 가맹점-월 집계 1종 포함) — 방법의 일반 성능 참고이며 대구 증명지갑 부정탐지의 성능이 아님"
 NOTES = [
     "도메인(거래·송금·계좌 개설 사기 vs 가맹점-월 단위 급식카드 오용), 특징, 유병률이 모두 다르다. 공유되는 것은 '강건 z 정규화 + Isolation Forest 로 순위 매기기'라는 단계뿐이다.",
     "sparkov·paysim·baf 는 생성기로 만든 합성 데이터다(creditcard 만 실제 거래를 PCA 로 익명화한 것).",
     "sparkov_mm 의 양성은 '그 달 그 가맹점에서 도난 카드 결제가 k건 이상'이지 가맹점 공모(카드깡)가 아니다 — 탐지기가 노리는 부정과 다르다.",
     "논문 보고값과 비교하지 않는다(출처 없는 숫자를 들이지 않기 위해). 모든 수치는 이 스크립트가 낸 것이다.",
+    "자명 기준선(금액만)을 ROC 와 PR AUC 둘 다로 본다(comparison). Sparkov 거래·가맹점-월 두 평가에서는 우리 방법이 금액만 쓴 기준선보다 PR AUC 가 낮다 — "
+    "가맹점-월에서는 ROC AUC 도 낮다. 우리 입력 형태와 가장 닮은 데이터에서 자명 기준선에 진다는 뜻이며, 이 결과를 우리 성능·일반화의 근거로 쓰지 않는다.",
+    "creditcard 의 V1~V28 은 데이터 제공자가 시험 구간까지 포함한 전체 데이터에 PCA 를 적합한 값이라, 시간순 분할로도 피할 수 없는 약한 누수가 있다.",
+    "신뢰구간의 재표본 단위: Sparkov 거래는 카드 단위 군집(같은 카드의 거래는 독립이 아님), creditcard·PaySim·BAF 는 행 단위(카드·계좌 식별자가 없거나 "
+    "거의 한 번씩만 나옴 — 독립이 아니면 구간이 좁게 나올 수 있음), sparkov_mm 은 시험 월 6개를 군집으로 — 군집이 6개뿐이라 백분위 구간을 믿기 어렵다.",
+    "BAF 는 CC BY-NC-SA 4.0(비상업)이다 — 평가 보고서의 인용에만 쓰고, 사업화를 다루는 발표 자료와 제품 학습 데이터에는 쓰지 않는다.",
 ]
+NATURE = {"creditcard": "실거래(PCA 익명화)", "sparkov": "생성기 합성(Sparkov)", "sparkov_mm": "생성기 합성(Sparkov) · 가맹점-월 집계",
+          "paysim": "생성기 합성(PaySim)", "baf": "생성 모형 합성(프라이버시 보존)"}
+BOOT_UNIT = {"creditcard": "행(거래) — 카드 식별자 없음", "sparkov": "카드(cc_num) 군집", "sparkov_mm": "월 군집(시험 6개월 — 군집이 적어 구간을 믿기 어려움)",
+             "paysim": "행(거래) — 출금 계좌가 거의 한 번씩만 나옴", "baf": "행(신청)"}
 BUDGETS = [0.001, 0.005, 0.01, 0.1]
 IF_PARAMS = {"n_estimators": 300, "contamination": "auto"}  # app/fraud.py detect 와 같은 설정
 Z_CLIP = 20.0
@@ -106,10 +116,10 @@ DATASETS = {
         "domain": "모바일 송금 사기(계좌 탈취 후 이체·현금화) — PaySim 시뮬레이터 합성 데이터 30일(step=1시간). 가맹점 개념이 없어 우리 도메인과 가장 멂",
         "unit": "거래",
         "sources": [("kaggle_ealaxi_paysim1", ["PS_20174392719_1491204439457_log.csv"])],
-        "url": "https://www.kaggle.com/datasets/ealaxi/paysim1 (같은 파일 HF 미러: https://huggingface.co/datasets/LordNR/AMLGraphX-Paysim)",
+        "url": "https://www.kaggle.com/datasets/ealaxi/paysim1",
         "license": "CC BY-SA 4.0",
         "citation": "E. A. Lopez-Rojas, A. Elmir, S. Axelsson, 'PaySim: A financial mobile money simulator for fraud detection', EMSS 2016",
-        "download": {"folder": "kaggle_ealaxi_paysim1", "url": "https://huggingface.co/datasets/LordNR/AMLGraphX-Paysim/resolve/main/paysim.zip",
+        "download": {"folder": "kaggle_ealaxi_paysim1", "url": "https://www.kaggle.com/api/v1/datasets/download/ealaxi/paysim1",
                      "zip_members": ["PS_20174392719_1491204439457_log.csv"]},
     },
     "baf": {
@@ -271,6 +281,72 @@ def download(data_dir: Path, ds_ids: Sequence[str]) -> list:
         except Exception as e:  # noqa: BLE001
             report.append({"dataset": ds_id, "status": "실패", "error": f"{type(e).__name__}: {e}", "url": spec["url"]})
     return report
+
+
+VERIFY_SOURCES = {
+    # 폴더 → 인증 없이 받는 경로. 같은 파일인지 sha256 으로 대조한다(--verify-download). Kaggle API 는 GET 이면 302(서명된 저장소 주소)로
+    # 넘겨 주고 HEAD 요청에는 404 를 돌려준다 — 'curl -I' 로 확인하면 없는 것처럼 보이므로 GET 으로 확인한다.
+    "openml_creditcard": {"dataset": "creditcard", "url": DATASETS["creditcard"]["download"]["url"], "file": "creditcard.arff",
+                          "kind": "공식(OpenML)"},
+    "kaggle_mlg_ulb_creditcard": {"dataset": "creditcard(대조용 사본)", "url": "https://www.kaggle.com/api/v1/datasets/download/mlg-ulb/creditcardfraud",
+                                  "zip_members": ["creditcard.csv"], "kind": "공식(Kaggle 공개 API, 인증 없음)"},
+    "kaggle_kartik2112_sparkov": {"dataset": "sparkov", "url": DATASETS["sparkov"]["download"]["url"],
+                                  "zip_members": ["fraudTrain.csv", "fraudTest.csv"], "kind": "공식(Kaggle 공개 API, 인증 없음)"},
+    "kaggle_ealaxi_paysim1": {"dataset": "paysim", "url": DATASETS["paysim"]["download"]["url"],
+                              "zip_members": ["PS_20174392719_1491204439457_log.csv"], "kind": "공식(Kaggle 공개 API, 인증 없음)"},
+    "baf_neurips2022": {"dataset": "baf", "url": DATASETS["baf"]["download"]["url"], "file": "Base.csv",
+                        "kind": "비공식 미러(Hugging Face) — 원 출처 Kaggle sgpjesus/bank-account-fraud-dataset-neurips-2022"},
+}
+
+
+def verify_download(data_dir: Path, verify_dir: Path, folders: Optional[Sequence[str]] = None) -> dict:
+    """인증 없는 경로로 다시 받아(verify_dir — 저장소 밖, 쓰고 나서 지움) 평가에 쓴 파일(data_dir)과 sha256 이 같은지 대조한다.
+
+    결과는 external.json 의 acquisition 으로 들어간다: 어디서(URL·미러 여부)·언제 받았고, 다시 받았을 때 같은 파일이었는지.
+    """
+    out = {"checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "method": "GET(리다이렉트 따라감) → zip 이면 정해진 파일만 꺼냄 → sha256 대조",
+           "note": "Kaggle 원본은 해시를 공개하지 않으므로 '원본과 같다'가 아니라 '이 경로로 다시 받으면 평가에 쓴 파일과 같다'를 확인한다",
+           "sources": {}}
+    for folder, spec in VERIFY_SOURCES.items():
+        if folders and folder not in folders:
+            continue
+        rec = {"dataset": spec["dataset"], "url": spec["url"], "kind": spec["kind"], "files": {}}
+        tgt = verify_dir / folder
+        tgt.mkdir(parents=True, exist_ok=True)
+        t0 = time.time()
+        try:
+            names = spec.get("zip_members") or [spec["file"]]
+            if "zip_members" in spec:
+                zpath = tgt / "archive.zip"
+                rec["bytes_downloaded"] = _http_get(spec["url"], zpath)
+                with zipfile.ZipFile(zpath) as z:
+                    members = {Path(i.filename).name: i for i in z.infolist() if not i.is_dir()}
+                    for member in names:
+                        info = members.get(member)
+                        if info is None or "/" in member or ".." in member:
+                            raise RuntimeError(f"zip 안에 {member} 가 없음")
+                        with z.open(info) as src, open(tgt / member, "wb") as dst:
+                            for chunk in iter(lambda: src.read(1 << 22), b""):
+                                dst.write(chunk)
+                zpath.unlink()
+            else:
+                rec["bytes_downloaded"] = _http_get(spec["url"], tgt / spec["file"])
+            for member in names:
+                new = sha256_file(tgt / member)
+                used_path = data_dir / folder / member
+                used = sha256_file(used_path) if used_path.is_file() else None
+                rec["files"][member] = {"sha256_redownload": new, "sha256_used": used, "identical": used is not None and new == used}
+                (tgt / member).unlink()
+            rec["status"] = "ok"
+            rec["identical"] = all(f["identical"] for f in rec["files"].values())
+        except Exception as e:  # noqa: BLE001
+            rec["status"] = "실패"
+            rec["error"] = f"{type(e).__name__}: {e}"
+            rec["identical"] = None
+        rec["seconds"] = round(time.time() - t0, 1)
+        out["sources"][folder] = rec
+        log(f"verify {folder}: {rec['status']} 동일={rec.get('identical')} ({rec['seconds']}초)")
+    return out
 
 
 def stratified_subsample(y: np.ndarray, max_rows: Optional[int], seed: int = 0) -> Optional[np.ndarray]:
@@ -500,7 +576,7 @@ def _apply_sample(prep: dict, idx: Optional[np.ndarray], max_rows: Optional[int]
         prep["sampling"] = None
         return prep
     n0 = len(prep["y"])
-    for k in ("X", "y", "is_test", "group", "cat", "amount"):
+    for k in ("X", "y", "is_test", "group", "cat", "amount", "cluster"):
         if prep.get(k) is not None:
             prep[k] = prep[k][idx]
     prep["sampling"] = {"method": "층화 부분표본(부류 비율 유지, 행 순서 유지) — numpy default_rng(0)",
@@ -588,7 +664,7 @@ def sparkov_tx_prep(df, max_rows: Optional[int]) -> dict:
     y = df["is_fraud"].to_numpy(int)
     prep = {"X": X, "features": feats, "count_mask": [f == "card_tx_prev_24h" for f in feats], "y": y,
             "is_test": df["is_test"].to_numpy(bool), "group": df["category"].astype(str).to_numpy(), "group_name": "category(업종)",
-            "cat": None, "cat_names": [], "amount": amt,
+            "cat": None, "cat_names": [], "amount": amt, "cluster": card,
             "split": {"method": "공식 분할(시간순)", "desc": "fraudTrain.csv(2019-01-01~2020-06-21) 학습 / fraudTest.csv(2020-06-21~2020-12-31) 시험"},
             "feature_note": "금액(log), 심야(22~6시)·식사 시간 밖 여부(detect 와 같은 창), 카드별 직전 거래 간격·지난 24시간 거래 수·과거 평균 대비 금액·처음 가는 가맹점 여부 — 카드 이력은 그 거래 이전만. 인구통계·위치 열은 우리 입력에 없어 쓰지 않음"}
     return _apply_sample(prep, stratified_subsample(y, max_rows), max_rows)
@@ -697,7 +773,8 @@ def run_tabular(prep: dict, seeds: Sequence[int], n_boot: int, budgets: Sequence
     train, test = ~prep["is_test"], prep["is_test"]
     scores, per_seed, secs = fit_score(prep, train, test, seeds)
     t1 = time.time()
-    res, _ = evaluate_scores(y[test], scores, budgets, n_boot)
+    cluster = prep["cluster"][test] if prep.get("cluster") is not None else None
+    res, _ = evaluate_scores(y[test], scores, budgets, n_boot, cluster=cluster)
     secs["metrics_bootstrap"] = round(time.time() - t1, 1)
     yt = y[test]
     ps = {"seeds": [int(s) for s in seeds], "roc_auc": [], "ap": []}
@@ -712,6 +789,8 @@ def run_tabular(prep: dict, seeds: Sequence[int], n_boot: int, budgets: Sequence
     res["robust_z_iforest"]["ci_on"] = f"random_state={int(seeds[0])} 의 점수 (씨앗 간 변동은 per_seed)"
     out = {
         "split": prep["split"], "train": _counts(y[train]), "test": _counts(yt),
+        "bootstrap_unit": "카드 군집" if cluster is not None else "행",
+        "test_clusters": int(len(np.unique(cluster))) if cluster is not None else None,
         "ap_random_baseline": _r(yt.mean(), 6), "methods": res, "seconds": secs,
     }
     if cv_folds:
@@ -927,13 +1006,17 @@ def run(data_dir: Path, datasets: Sequence[str], seeds: int = 5, n_boot: int = 1
     seed_list = list(range(seeds))
     result = {
         "note": NOTE, "notes": NOTES, "generated": date.today().isoformat(), "git": git_head(), "git_dirty": git_dirty(),
+        "source": {"git": git_head(), "git_dirty": git_dirty(),
+                   "sha256": {rel: sha256_file(ROOT / rel) for rel in ("app/fraud.py", "scripts/eval_external.py")},
+                   "note": "sha256 은 실행된 소스 파일 내용 — render_ai_report.py --check 가 지금 파일과 대조한다"},
         "script": "scripts/eval_external.py",
         "args": {"datasets": list(datasets), "seeds": seeds, "bootstrap": n_boot, "max_rows": max_rows, "cv_folds": cv_folds, "mm_months": mm_months},
         "env": {"python": platform.python_version(), **_versions()},
         "methods": METHODS, "merchant_month_methods": MM_METHODS,
         "budgets": BUDGETS,
         "budget_note": "경보 예산 b = 시험 집합에서 점수 상위 ceil(b·n) 행을 경보로 둔 운영점. 우리 운영점(상위 10%)을 유병률 0.1~1% 데이터에 그대로 쓰면 뜻이 없어 0.1·0.5·1% 를 함께 둠. 동점은 행 순서로 끊음",
-        "ci": {"bootstrap": {"n": n_boot, "rng": "numpy default_rng(0)", "unit": "시험 집합 행(거래·신청) — sparkov_mm 은 월",
+        "ci": {"bootstrap": {"n": n_boot, "rng": "numpy default_rng(0)", "unit": "데이터셋별 — unit_by_dataset",
+                             "unit_by_dataset": BOOT_UNIT,
                              "note": "모든 방법이 같은 재표본을 씀(짝지은 비교). 백분위 2.5·97.5"},
                "exact": "Clopper-Pearson 95% (경보 예산의 재현율·정밀도)"},
         "if_seeds": seed_list,
@@ -943,6 +1026,8 @@ def run(data_dir: Path, datasets: Sequence[str], seeds: int = 5, n_boot: int = 1
     for ds in datasets:
         meta = DATASETS[ds]
         entry = {k: meta[k] for k in ("name", "domain", "unit", "url", "license", "citation")}
+        entry["nature"] = NATURE.get(ds)
+        entry["download_url"] = meta["download"]["url"]
         src = resolve_source(data_dir, ds)
         if src is None:
             entry.update(status="skipped", reason=f"데이터 없음: {data_dir} 아래 {[s[0] for s in meta['sources']]} 중 완전한 폴더가 없음 (--download 로 받기)")
@@ -960,6 +1045,7 @@ def run(data_dir: Path, datasets: Sequence[str], seeds: int = 5, n_boot: int = 1
         result["datasets"][ds] = entry
         log(f"{ds}: 끝 ({entry['seconds']}초)")
     result["summary"] = build_summary(result)
+    result["comparison"] = build_comparison(result)
     result["seconds_total"] = round(time.time() - t_all, 1)
     return _clean(result)
 
@@ -1044,6 +1130,39 @@ def build_summary(result: dict) -> list:
                              "test_pos": t["test"]["positives"], "budget": 0.01, "budget_recall": b.get("recall"),
                              "budget_precision": b.get("precision")})
     return rows
+
+
+def build_comparison(result: dict) -> list:
+    """데이터셋마다 우리 방법 · 지도 기준선 · 자명 기준선(금액만)을 ROC 와 PR AUC 둘 다로 나란히 — '자명 기준선을 넘나'를 두 지표로 판정한다."""
+    out = []
+    for ds in DATASET_ORDER:
+        e = result["datasets"].get(ds)
+        if not e or e.get("status") != "ok":
+            continue
+        if ds == "sparkov_mm":
+            t = e["result"]["test"]
+            ours, sup, triv = t["methods"]["detector_level"], t["methods"]["logreg"], t["methods"].get("mean_amount")
+            ours_label, triv_label, base = "탐지기 (c) 운영 점수(코드 수정 없음)", "평균 금액만", t["ap_random_baseline"]
+            ops = t.get("operating_points", {})
+            extra = {"suspend_test": {k: ops.get("suspend", {}).get(k) for k in ("flagged", "tp", "fp")}}
+            allm = e["result"].get("all_months_detector_only", {}).get("operating_points", {})
+            extra["suspend_all_months"] = {k: allm.get("suspend", {}).get(k) for k in ("flagged", "tp", "fp")}
+        else:
+            t = e["result"]
+            ours, sup, triv = t["methods"]["robust_z_iforest"], t["methods"]["logreg"], t["methods"].get("amount_only")
+            ours_label, triv_label, base = "강건 z + IF (우리 방법)", "금액만", t["ap_random_baseline"]
+            extra = {}
+        row = {"dataset": ds, "nature": NATURE.get(ds), "unit": e["unit"], "bootstrap_unit": BOOT_UNIT.get(ds), "pr_baseline": base,
+               "ours": {"label": ours_label, "roc": ours["roc_auc"], "roc_ci": ours["roc_auc_ci"], "ap": ours["ap"], "ap_ci": ours["ap_ci"]},
+               "supervised": {"label": "로지스틱 회귀(지도, 라벨 사용)", "roc": sup["roc_auc"], "ap": sup["ap"]},
+               "trivial": ({"label": triv_label, "roc": triv["roc_auc"], "ap": triv["ap"]} if triv else None),
+               "beats_trivial_roc": (ours["roc_auc"] > triv["roc_auc"]) if triv else None,
+               "beats_trivial_pr": (ours["ap"] > triv["ap"]) if triv else None,
+               "beats_random_pr": ours["ap"] > base if base is not None else None,
+               "pr_ratio_vs_supervised": round(ours["ap"] / sup["ap"], 4) if sup["ap"] else None,
+               "license_deck_ok": ds != "baf", **extra}
+        out.append(row)
+    return out
 
 
 # ── 그림 (matplotlib Agg · Noto Sans CJK KR) ─────────────────
@@ -1276,6 +1395,10 @@ def main(argv: Optional[list] = None) -> int:
     ap.add_argument("--out", default=str(ROOT / "docs" / "ai" / "external.json"))
     ap.add_argument("--fig-dir", default=str(ROOT / "docs" / "ai" / "fig"), help="그림 폴더 ('none' 이면 그리지 않음)")
     ap.add_argument("--plot-only", action="store_true", help="--out 의 JSON 에서 그림만 다시 그린다(데이터 불필요)")
+    ap.add_argument("--verify-download", default=None, metavar="DIR",
+                    help="인증 없는 경로로 DIR(저장소 밖)에 다시 받아 --data-dir 의 파일과 sha256 을 대조하고 --acquisition 에 기록한 뒤 끝낸다")
+    ap.add_argument("--acquisition", default=str(ROOT / "docs" / "ai" / "external_acquisition.json"),
+                    help="취득 경로 대조 기록(JSON). 있으면 평가 결과의 acquisition 으로 옮긴다")
     a = ap.parse_args(argv)
 
     out = Path(a.out)
@@ -1296,7 +1419,19 @@ def main(argv: Optional[list] = None) -> int:
         rep = download(data_dir, datasets)
         print(json.dumps(rep, ensure_ascii=False, indent=1))
         return 0 if all(r["status"] != "실패" for r in rep) else 1
+    if a.verify_download:
+        vdir = Path(a.verify_download).resolve()
+        if vdir == ROOT or ROOT in vdir.parents:
+            ap.error("--verify-download 폴더는 저장소 밖에 두세요")
+        acq = verify_download(data_dir, vdir)
+        Path(a.acquisition).write_text(json.dumps(acq, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        print(json.dumps({k: {"status": v["status"], "identical": v["identical"]} for k, v in acq["sources"].items()}, ensure_ascii=False))
+        return 0 if all(v["identical"] for v in acq["sources"].values()) else 1
     result = run(data_dir, datasets, seeds=a.seeds, n_boot=a.bootstrap, max_rows=a.max_rows, cv_folds=a.cv_folds, mm_months=a.mm_months)
+    acq_path = Path(a.acquisition)
+    if acq_path.is_file():
+        result["acquisition"] = json.loads(acq_path.read_text(encoding="utf-8"))
+        result["acquisition"]["source_file"] = str(acq_path.relative_to(ROOT)) if acq_path.is_relative_to(ROOT) else str(acq_path)
     if a.fig_dir != "none":
         result["figures"] = make_figures(result, Path(a.fig_dir))
     out.parent.mkdir(parents=True, exist_ok=True)

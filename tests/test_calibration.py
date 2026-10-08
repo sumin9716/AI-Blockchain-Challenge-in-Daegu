@@ -135,13 +135,22 @@ def test_calibration_small_run(tmp_path):
     saved = json.loads(out.read_text(encoding="utf-8"))
     assert saved["rows"] == r["rows"] and "합성 데이터 기준" in r["note"]
     rows = {row["stat"]: row for row in r["rows"]}
-    for stat in ("tx_per_child_month", "amount_per_child_month", "night_amount_share", "unspent_share", "conv_merchant_share"):
+    for stat in ("meals_per_child_month", "amount_per_child_month", "night_amount_share", "unspent_share", "conv_merchant_share"):
         assert rows[stat]["comparable"] and rows[stat]["official"]["value"] > 0
         assert set(rows[stat]["synthetic"]) == {"default", "official_2025"}
+        assert rows[stat]["official_scope"]  # 행마다 공식 값의 범위·기간
     assert rows["per_tx_amount"]["comparable"] is False  # 결제 단위가 달라 비교하지 않음
+    assert rows["tx_per_child_month"]["comparable"] is False and "단위 불일치" in rows["tx_per_child_month"]["comparability"]  # 공식 1건 ≈ 1.7식
+    assert "대구" in rows["conv_merchant_share"]["official_scope"]  # 편의점 비중은 전국 공식 집계가 아님
     assert rows["meal_window_share"]["official"] is None  # 출처 없음은 빈칸
     for t in r["profile_params"]["targets"].values():
-        assert set(t["achieved"]) == {"default", "official_2025"} and "gap_all" in t
+        assert set(t["achieved"]) == {"default", "official_2025"} and "gap_all" in t and "gap_normal" in t
+        # 달성 판정은 정상 결제만(심은 부정이 섞인 전체 열이 아님)
+        assert t["closer_than_default"] == (abs(t["gap_normal"]["official_2025"]["abs"]) < abs(t["gap_normal"]["default"]["abs"]))
+    assert set(r["profile_params"]["side_effects"]) == {"amount_per_child_month", "meals_per_child_month"}
+    assert r["summary"]["counts"] and r["reference_public"]["status"] in ("ok", "skipped")
+    assert r["benign_edge_check"]["popular_lunch"]["measured"]["default"]["lunch_ratio"]["mean"] > 1
+    assert r["source"]["sha256"]["app/fraud.py"]
     conds = {c["id"]: c for c in r["detection"]["conditions"]}
     assert set(conds) == {"base", "camo_50", "profile_official", "profile_official_camo_50"}
     for c in conds.values():
@@ -159,3 +168,24 @@ def test_calibration_figure(tmp_path):
     fig = tmp_path / "calibration.png"
     cal.run(seeds=2, n_boot=5, out=tmp_path / "c.json", fig=fig, detection=False)
     assert fig.exists() and fig.stat().st_size > 10_000
+
+
+def test_seoul_reference_from_tiny_file(tmp_path):
+    """서울 상권 참고값은 업종 묶음·시간대 구간 합계에서 비중을 낸다(cp949 CSV, 열 이름은 원본 그대로)."""
+    pd = pytest.importorskip("pandas")
+    cols = {"기준_년분기_코드": [20251, 20251, 20251], "행정동_코드": [1, 1, 2], "서비스_업종_코드_명": ["한식음식점", "편의점", "분식전문점"]}
+    for i, c in enumerate(cal.SEOUL_AMOUNT_COLS.values()):
+        cols[c] = [10 * (i + 1), 1, 0]
+    for c in cal.SEOUL_COUNT_COLS.values():
+        cols[c] = [1, 1, 1]
+    f = tmp_path / "seoul.csv"
+    pd.DataFrame(cols).to_csv(f, index=False, encoding="cp949")
+    d = cal.load_seoul(f)
+    a = d["shares"]["일반음식점"]["amount"]
+    assert abs(sum(a.values()) - 1) < 1e-9 and a["21~24"] == pytest.approx(60 / 210)
+    assert d["shares"]["편의점"]["count"]["00~06"] == pytest.approx(1 / 6)
+    synth = {p: {"slots": {k: {w: {s: 1 / 6 for s, _a, _b in cal.SEOUL_SLOTS} for w in ("amount", "count")} for k in ("일반음식점", "편의점")}}
+             for p in ("default", "official_2025")}
+    ref = cal.reference_public(f, synth)
+    assert ref["status"] == "ok" and "급식카드 결제가 아니다" in ref["note"] and len(ref["rows"]) == 2 * 2 * 6
+    assert cal.reference_public(tmp_path / "없음.csv", synth)["status"] == "skipped"

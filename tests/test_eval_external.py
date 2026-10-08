@@ -165,6 +165,11 @@ def test_figures_and_summary_from_result(tmp_path, tiny_result, mm_result):
     }}
     result = ee._clean(result)
     result["summary"] = ee.build_summary(result)
+    comp = {x["dataset"]: x for x in ee.build_comparison(result)}
+    assert set(comp) == {"creditcard", "sparkov", "sparkov_mm"}
+    for x in comp.values():
+        assert x["beats_trivial_pr"] in (True, False) and x["beats_trivial_roc"] in (True, False)  # 자명 기준선을 ROC·PR 둘 다로
+        assert x["nature"] and x["bootstrap_unit"]
     assert {r["dataset"] for r in result["summary"]} == {"creditcard", "sparkov", "sparkov_mm"}
     assert all(r["prevalence"] is not None for r in result["summary"])
     made = ee.make_figures(result, tmp_path)

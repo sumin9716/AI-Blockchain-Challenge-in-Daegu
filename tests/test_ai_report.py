@@ -47,6 +47,20 @@ def test_report_numbers_come_from_json(text):
     assert f"{base['tp']} / {base['fp']} / {base['fn']} / {base['tn']:,}" in text
 
 
+def test_report_structure_after_review(text):
+    assert text.index("## 데이터 지도") < text.index("## 요약")  # 첫 화면은 데이터 지도
+    assert "PR AUC(AP)" in text and "계단식 average precision" in text
+    assert "경계" in text and "부록 A 에 드러난 축" in text  # 레드팀 경계 사례 판정
+    assert "자명 기준선을 넘나(PR)" in text  # 외부 벤치마크는 ROC 와 PR 둘 다로 판정
+    assert "합성 16조건과 레드팀 3조건을 합쳐" not in text  # 공유된 정상 한 달을 합산해 독립 증거처럼 쓰지 않는다
+
+
+def test_result_json_sources_match_current_files():
+    # 결과 JSON 이 기록한 소스 sha256 이 지금 파일과 같아야 한다 — 이 커밋의 코드에서 나온 숫자라는 확인
+    for s in rar.source_status(rar.Inputs(AI)):
+        assert s["recorded"] and not s["mismatch"], s
+
+
 def test_saved_report_is_current(text):
     saved = (AI / "AI_평가.md").read_text(encoding="utf-8")
     assert saved == text, "docs/ai/AI_평가.md 가 JSON 과 어긋남 — .venv/bin/python scripts/render_ai_report.py 로 다시 만드세요"
