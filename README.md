@@ -152,7 +152,7 @@ scripts/            fetch_public_data.py · deploy_amoy.py(--network) · compile
                     eval_fraud.py(부정사용 탐지 평가, --real) · exp_children.py(아동 수 공개 실험)
                     eval_metrics.py(표준 지표 — 혼동행렬·ROC/PR AUC·95% CI) · calibrate_synthetic.py(공식 집계 보정표)
                     redteam_sim.py·eval_redteam.py(블라인드 레드팀) · eval_external.py(외부 벤치마크, 데이터는 저장소 밖)
-                    render_ai_report.py(docs/ai/AI_평가.md 생성) · eval_real_metrics.py(실데이터 가맹점-월 지표)
+                    render_ai_report.py(docs/ai/AI_평가.md 생성) · eval_real_metrics.py(실데이터 가맹점-월 지표) · deck_figures.py(덱 B23 그림)
                     build_proposal.py(제안요약서 PDF · 구조도 PNG, Chrome·pypdf 필요)
 docs/
   deck/             발표 덱 12장 (index.html, 서버 없이 열림) · testnet_evidence.js·.md

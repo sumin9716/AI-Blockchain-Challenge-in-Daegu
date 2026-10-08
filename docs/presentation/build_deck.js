@@ -128,6 +128,9 @@ const N_HH = parseInt(grab(/n_households: int = (\d+)/, FRAUD_PY, '모의 가구
 const N_SIM_SHOPS = N_REST + N_CONV; // 120
 const CAMO_HH = parseInt(grab(/if camouflage:[\s\S]*?rng\.sample\(households, k=(\d+)\)/, FRAUD_PY, '위장 손님 가구 수')[1], 10); // 40
 const N_COUNT_FEATURES = (grab(/FEATURES = \{([\s\S]*?)\n\}/, FRAUD_PY, 'FEATURES')[1].match(/^\s*"[a-z_]+":/gm) || []).length;
+// 정지 권고의 AI 조건 — Isolation Forest 이상 점수 그 달 상위 몇 %(app/fraud.py 의 np.quantile 문턱). B15 표 · ★4/Q6 답이 같이 읽는다
+const IF_TOP = 1 - parseFloat(grab(/np\.quantile\(anomaly, ([\d.]+)\)/, FRAUD_PY, 'Isolation Forest 상위 컷')[1]); // 0.1
+const IF_PCT = `${Math.round(IF_TOP * 100)}%`;
 
 // 부정사용 탐지 평가 (fraud_eval.json)
 const FS = FRAUD.summary;
@@ -180,7 +183,12 @@ function aiCond(id, src) {
 }
 const f2 = (x) => Number(x).toFixed(2);
 const f3 = (x) => Number(x).toFixed(3);
-const X_FAMILIES = new Set(Object.values(AIX.datasets).filter((d) => d.status === 'ok').map((d) => d.folder)).size; // 4
+// 발표 자료(덱·대본·청중용 한 장)에는 라이선스가 허락하는 데이터만 — 비상업 라이선스(BAF)는 결과도 개수 집계도 보고서에만
+const X_DECK_DS = Object.entries(AIX.datasets).filter(([k, d]) => d.status === 'ok' && ((AIX.comparison || []).find((t) => t.dataset === k) || {}).license_deck_ok !== false);
+const X_FAMILIES_ALL = new Set(Object.values(AIX.datasets).filter((d) => d.status === 'ok').map((d) => d.folder)).size; // 4 — 보고서
+const X_FAMILIES = new Set(X_DECK_DS.map(([, d]) => d.folder)).size; // 3 — creditcard · Sparkov · PaySim
+const X_GEN_FAMILIES = new Set(X_DECK_DS.filter(([, d]) => !(d.nature || '').startsWith('실거래')).map(([, d]) => d.folder)).size; // 2 — 생성기 합성
+const X_NODECK = Object.entries(AIX.datasets).filter(([k]) => !X_DECK_DS.some(([j]) => j === k)).map(([k]) => k.toUpperCase()); // ['BAF']
 const KOR_N = ['영', '하나', '둘', '셋', '넷', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
 function korN(n) { if (!KOR_N[n]) throw new Error(`한글 수 없음: ${n}`); return KOR_N[n]; }
 const AM_BASE = aiCond('base');
@@ -218,9 +226,21 @@ const BENIGN_RATIO = AIC.benign_edge_check.popular_lunch.measured.default.lunch_
 const calN = (stat, prof) => calRow(stat).synthetic[prof].normal.mean; // 보정표 — 정상 결제만(공식과 비교하는 기준)
 const ACQ_OK = Object.values((AIX.acquisition || {}).sources || {}).filter((v) => v.identical).length;
 const ACQ_N = Object.keys((AIX.acquisition || {}).sources || {}).length;
+// 받은 경로의 종류(external_acquisition.json kind) — '공식(OpenML)' · '공식(Kaggle 공개 API, 인증 없음)' · '비공식 미러(Hugging Face) — 원 출처 …'
+const ACQ_SRC = Object.values((AIX.acquisition || {}).sources || {}).map((v) => {
+  const where = ((/\(([^,)]+)/.exec(v.kind || '') || [])[1] || v.kind || '').replace('Hugging Face', 'HF');
+  return (v.kind || '').startsWith('비공식') ? `${where} 미러(${String(v.dataset).toUpperCase()})` : where;
+});
+const ACQ_WHERE = [...new Set(ACQ_SRC)].join(' · '); // OpenML · Kaggle 공개 API · HF 미러(BAF)
+const ACQ_KINDS = Object.entries(ACQ_SRC.reduce((a, k) => ({ ...a, [k]: (a[k] || 0) + 1 }), {})).map(([k, n]) => `${k} ${n}곳`).join(' · ');
 function calRow(stat) { const r = AIC.rows.find((t) => t.stat === stat); if (!r) throw new Error(`calibration.json 에 ${stat} 가 없습니다`); return r; }
 const pct1 = (x) => `${(x * 100).toFixed(1)}%`;
 const kn2 = (v) => `${v[0]}/${v[1]}`;
+// 보조 B23 덱 전용 그림(scripts/deck_figures.py) — 그림의 범례 값이 지금 metrics.json 과 같은가
+const B23_FIG_PNG = path.join(ROOT, 'docs', 'presentation', 'fig', 'b23_roc_pr.png');
+const B23_FIG = JSON.parse(read('docs/presentation/fig/b23_roc_pr.json'));
+must(fs.existsSync(B23_FIG_PNG) && Object.entries(B23_FIG.conditions).every(([id, v]) => v.roc === lvl(aiCond(id)).roc && v.ap === lvl(aiCond(id)).ap),
+  'B23 그림(docs/presentation/fig/b23_roc_pr.png)의 AUC 가 metrics.json 과 같다 — 다르면 scripts/deck_figures.py 로 다시 그린다');
 const PR_BASE_LO = Math.min(AM_C10.prevalence, RT_B.ap_random_baseline);
 const PR_BASE_HI = Math.max(AM_BASE.prevalence, AM_C10.prevalence);
 // 발표 문장이 데이터와 맞는지 — 어긋나면 빌드 중단
@@ -228,7 +248,7 @@ must(op(AM_BASE, 'suspend').tp === FR_HIT && op(AM_BASE, 'suspend').tp + op(AM_B
   && op(AM_BASE, 'suspend').tn + op(AM_BASE, 'suspend').fp === NON_FRAUD_EVALS, 'metrics.json 기본 조건 정지 권고 = fraud_eval.json 120/120 · 0/3,193');
 must(op(AM_C10, 'suspend').tp === ST10_REC, 'metrics.json 위장 10% 정지 권고 = fraud_eval.json 28건');
 must(op(AM_C50, 'suspend').tp === num(ST50.fraud_recommended), 'metrics.json 위장 50% 정지 권고 = fraud_eval.json');
-must(AI_FP_ALL === 0, '합성 16조건 · 레드팀 3조건 각각 정상 가맹점 정지 권고 0(같은 정상 한 달을 공유 — 합친 0건은 독립 증거가 아님)');
+must(AI_FP_ALL === 0, `합성 ${AIM.conditions.length}조건 · 레드팀 ${AIR.conditions.length}조건 각각 정상 가맹점 정지 권고 0(같은 정상 한 달을 공유 — 합친 0건은 독립 증거가 아님)`);
 must(RT_HIT_STRICT === 1 && RT_N_STRICT === 3 && RT_BORDER.length === 1, "레드팀: 경계 사례를 빼면 '셋 중 하나'");
 must(RT_H.missed_unexposed.length === 2 && RT_AXES.length === 2, '레드팀: 잡힌 둘은 부록 A 에 드러난 축, 드러나지 않은 둘은 0/30');
 must(X_CMP('sparkov').beats_trivial_pr === false && X_CMP('sparkov_mm').beats_trivial_pr === false && X_CMP('sparkov_mm').beats_trivial_roc === false,
@@ -240,6 +260,7 @@ must(calN('night_amount_share', 'official_2025') < calRow('night_amount_share').
 must(calN('unspent_share', 'official_2025') > calN('unspent_share', 'default') && calN('amount_per_child_month', 'official_2025') < calN('amount_per_child_month', 'default'), '보정 프로필에서 미사용·집행액은 공식 값에서 멀어진다');
 must(calRow('tx_per_child_month').comparable === false, '아동당 건수는 단위 불일치(공식 1건 ≈ 1.7식)');
 must(ACQ_N === 5 && ACQ_OK === ACQ_N, '외부 데이터 받은 경로 5곳 모두 다시 받아 sha256 일치');
+must(X_NODECK.join() === 'BAF' && X_FAMILIES === X_FAMILIES_ALL - 1, "발표 자료에서 빼는 외부 데이터는 비상업 라이선스인 BAF 하나('BAF 는 보고서에만')");
 must(RT_HIT === 2 && RT_N === 4, "레드팀: 새 수법 '넷 중 둘'만 검토 목록");
 must(Object.values(RT_H.per_pattern_review).filter((v) => v[0] > 0).length === RT_HIT, '레드팀 검토 목록에 오른 수법 수');
 must(lvl(AM_C10).ap > PR_BASE_HI * 10 && lvl(RT_B).ap > RT_B.ap_random_baseline * 10, 'PR AUC 가 무작위 기준선보다 열 배 이상');
@@ -361,7 +382,7 @@ const BIZ_CAVEAT = `${BIZ_NOT_COUNTED} · 은행·대구시와 합의 전 · 선
 const BIZ_ASSUMED = (ed) => `출처 수치에 가정을 얹어 계산한 시나리오(${PRICE_DATE} 단가 스냅샷) · 1회 ${fmt(PER_PAY)}원·월 ${fmt(MONTHLY)}원은 시연 설정(지급 횟수 추정에만 사용, 2026 대구 단가 ${fmt(bizv('D-F14'))}원) · 식과 출처는 보조 B20·B21(${ed.N + 20}·${ed.N + 21}번), 규제는 B22(${ed.N + 22}번)`;
 
 // 저장소 파일에 없는 값 — 출처를 적어 둔다
-const TESTS = 176; // pytest --collect-only (2026-10-08 재확인 — AI 평가 테스트 포함, 외부 데이터 1개는 EXTDATA_DIR 가 있을 때만 실행)
+const TESTS = 179; // pytest --collect-only (2026-10-08 재확인 — AI 평가·덱 그림 테스트 포함, 외부 데이터 1개는 EXTDATA_DIR 가 있을 때만 실행)
 const CONTRACT_TESTS = 28; // tests/test_contracts.py
 const VIDEO_RUN = { // 시연 영상 회차 — 영상 프레임 기준(저장소 파일에 없음)
   time: '13:34~13:37 KST', blocks: '49006853~49006975', rebind: 49006853, pay: 49006877, payGas: 124908,
@@ -453,7 +474,7 @@ const SAY = {
   after10: `같은 하루를 증명지갑으로 보겠습니다. AI가 사정 글을 읽고 받을 지원과 보여 줄 사실을 미리 넣어 둔 목록 안에서만 골라 주고, 보호자는 구청이 넣어 준 전자 증명의 ${kor(N_CLAIMS)} 가지 중 ${kor(N_SHOWN)} 가지만 은행에 보여 줍니다. 구청이 은행·대구시와 함께 보는 장부에 '끝났다'고 표시하면 다음 결제부터 멈추고, AI는 수상한 가게를 이유와 함께 담당자에게 알립니다.`,
   why10: "왜 블록체인일까요. 대부분은 은행 서버로도 됩니다. 블록체인 몫은 둘입니다. 첫째, 여러 기관이 같은 장부를 보고, 장부의 규칙이 결제 때마다 구청의 '끝났다' 표시를 직접 확인합니다. 둘째, 남긴 기록은 은행도 몰래 못 고칩니다. 기관이 하나면 은행 서버로 충분합니다. 현행 급식카드는 자격과 돈이 카드 한 장에 붙어 있고, 지역화폐 앱은 돈만 다룹니다. 저희는 자격과 돈을 나누고, 자격 종료 확인을 장부 규칙에 맡깁니다.",
   screens10: `실제 서비스는 사람마다 화면이 다릅니다. 보호자 앱은 은행에 보낼 ${kor(N_SHOWN)} 가지에 동의를 받고, 가게 단말은 번호와 금액만 다루며, 기관 콘솔은 구청·은행·대구시·감사 역할마다 권한이 다릅니다. 별도 작업으로 구현했고, 영상은 그 전 통합 화면입니다.`,
-  ai10: `카드깡은 장부 규칙으로 못 막아 AI가 맡습니다. 가게를 판정하고, 정지는 사람이 누릅니다. 같은 업종과 비교해 튀는 정도로 순위를 매기고, 이유가 붙은 것만 권고합니다. 가상 가게 ${N_SIM_SHOPS}곳의 한 달을 ${SEEDS}번 만들어 부정 ${korN(AIM.patterns.length)}을 심었지만 저희가 낸 문제라, 숨기고 10분의 1로 줄이면 PR AUC ${f2(lvl(AM_C10).ap)}에 정지 권고는 ${ST10_REC}건만 남습니다. 특징을 보지 않은 별도 AI가 만든 새 수법은 ${korN(RT_N)} 중 ${korN(RT_HIT)}만 검토 목록에 올랐습니다. 숫자는 합성 데이터 기준이고, 외부 공개 사기 데이터 ${X_FAMILIES}종에선 방법만 점검했습니다.`,
+  ai10: `카드깡은 장부 규칙으로 못 막아 AI가 맡습니다. 가게를 판정하고, 정지는 사람이 누릅니다. 같은 업종보다 튀는 정도로 순위를 매기고, 이유가 붙은 것만 권고합니다. 가상 가게 ${N_SIM_SHOPS}곳의 한 달을 ${SEEDS}번 만들어 부정 ${korN(AIM.patterns.length)}을 심었지만 저희가 낸 문제라, 숨기고 10분의 1로 줄이면 PR AUC ${f2(lvl(AM_C10).ap)}에 정지 권고는 ${ST10_REC}건만 남습니다. 특징을 보지 않은 별도 AI가 만든 새 수법은 ${korN(RT_N)} 중 ${korN(RT_HIT)}만 검토 목록에 올랐습니다. 숫자는 합성 데이터 기준이고, 외부 사기 데이터 ${X_FAMILIES}종에선 방법만 점검했습니다.`,
   limits10: '부족한 점입니다. 장부에 이름과 소득은 없지만, 지갑 번호의 지원 금액, 결제한 가게, 시각은 남습니다. 지금은 은행이 혼자 남은 지원금을 다른 증명에 옮겨 붙이면 구청이 끝낸 가정도 다시 결제됩니다. AI 수치는 합성 데이터 기준이고, 금액과 자격 판정은 시연용입니다. 아이 혼자 결제, 가게 정산과 잔액 회수, 가게 소명 절차는 아직입니다.',
   biz10: `돈은 지자체가 구축비와 운영료를 저희에게, 은행이 수수료를 내는 설계이고 합의 전입니다. 은행은 집행과 정산을 맡아 가맹점과 보호자 접점을 얻는 가설입니다. 급식만으론 운영료 ${BD.seogu_fee_0_1}이라 사업이 아니고, 대구로페이를 한 지갑에 올려야 ${BD.drp_fee_0_1}이 됩니다. 넓히는 방법은 증명 종류와 가게 목록만 바꾸는 것이라, 사업 하나 더 얹는 장부 비용이 천 원이 안 됩니다. 2027년 서구 시범, 이어 대구 전역과 대구로페이, 2029년부터 다른 시로 복제하며 모두 합의 전입니다.`,
   closing10: '아이가 끼니를 거르지 않으면서, 그 사실이 계산대에서 드러나지 않는 하루. 급식 하나가 아니라 대구의 지원금을 한 지갑에 담을 때 사업이 됩니다. 덜 보여주고, 더 받는다. 감사합니다.',
@@ -538,10 +559,10 @@ const RATE_TARGET = 3.8; // 리허설 목표(심사기준_점검.md) — 넘으�
 const A_STAR1 = '기관이 하나라면 맞습니다. 자격을 끝내는 구청과 돈을 내주는 은행이 달라, 결제 때마다 장부의 규칙이 구청의 표시를 직접 보고, 그 기록은 은행도 몰래 못 고칩니다. 은행이 다른 증명에 옮겨 붙여 우회하는 구멍은 구청 승인과 기관별 열쇠로 막겠습니다. 탈중앙이라 주장하지 않습니다.';
 // ★3(Q5)·★4(Q6) — AI 표준 지표·블라인드 레드팀(docs/ai/*.json)에서 읽는다. ★3 과 Q5 는 같은 문장 하나
 const A_STAR3 = `맞습니다. 저희가 낸 문제의 합성 데이터라 실제 성능이 아닙니다. 숨기고 10분의 1로 줄이면 PR AUC ${f2(lvl(AM_C10).ap)}에 정지 권고 ${ST10_REC}건이고, 특징을 보지 않은 별도 AI가 만든 새 수법은 ${korN(RT_N)} 중 ${korN(RT_HIT)}만 검토 목록에 올랐습니다. 실데이터에선 사람이 볼 가게 수부터 재겠습니다.`;
-const A_Q6 = `정지 권고는 같은 업종과 비교하는 규칙이 정하고, AI는 평소와 다른 정도로 순위를 매깁니다. 합성 데이터 기준 PR AUC는 숨긴 조건에서 규칙만 ${f2(AM_C10.auc.rule.ap)}, AI만 ${f2(AM_C10.auc.anomaly_pct.ap)}, 운영 순서 ${f2(lvl(AM_C10).ap)}이고, 따로 만든 새 수법에선 ${f2(RT_HA.rule.ap)}·${f2(RT_HA.anomaly_pct.ap)}·${f2(RT_HA.level.ap)}라 AI 몫은 더 작습니다.`;
+const A_Q6 = `정지 권고는 읽을 수 있는 규칙과 AI 점수 상위 ${IF_PCT}를 함께 만족해야 나오고, AI는 순위도 매깁니다. 숨긴 합성 조건에서 PR AUC는 규칙만 ${f2(AM_C10.auc.rule.ap)}, AI만 ${f2(AM_C10.auc.anomaly_pct.ap)}, 운영 순서 ${f2(lvl(AM_C10).ap)}이고, 새 수법에선 ${f2(RT_HA.rule.ap)}·${f2(RT_HA.anomaly_pct.ap)}·${f2(RT_HA.level.ap)}라 AI 몫이 더 작습니다.`;
 must(AM_C10.auc.anomaly_pct.ap > AM_C10.auc.rule.ap, 'Q6: 숨긴 조건에서 AI 점수만의 PR AUC 가 규칙만보다 높다');
-const MEMO_Q6 = `'AI' = Isolation Forest. 앞 세 숫자는 위장 10% 조건(합성 데이터 기준 · 순환 평가), 뒤 세 숫자는 블라인드 레드팀 기본(모집단 A) — 규칙만 · AI 점수만 · 운영 순서(등급 + 모델 순위)의 PR AUC(AP)(B23·B25). 운영 순서가 AI 점수보다 낮은 이유는 Q27. 정지 권고에서 모델 조건(상위 10%)만 뺀 실험은 하지 않았으므로 '빼도 권고가 같았다'고 말하지 않는다. 외부 데이터를 물으면 Q25(B24).`;
-const A_Q25 = `합성 데이터를 만드는 데가 아니라 방법 점검에 썼습니다. 라벨 있는 공개 사기 데이터 ${X_FAMILIES}종(셋은 생성기 데이터)에서 같은 방법은 PR AUC가 지도학습보다 낮았고, 가장 닮은 Sparkov에선 금액만 본 기준선보다도 낮았습니다. 다른 도메인이라 저희 성능이 아닙니다.`;
+const MEMO_Q6 = `'AI' = Isolation Forest. 앞 세 숫자는 위장 10% 조건(합성 데이터 기준 · 순환 평가), 뒤 세 숫자는 블라인드 레드팀 기본(모집단 A) — 규칙만 · AI 점수만 · 운영 순서(등급 + 모델 순위)의 PR AUC(AP)(B23·B25). 운영 순서가 AI 점수보다 낮은 이유는 Q27. 정지 권고에서 모델 조건(상위 ${IF_PCT})만 뺀 실험은 하지 않았으므로 '빼도 권고가 같았다'고 말하지 않는다. 외부 데이터를 물으면 Q25(B24).`;
+const A_Q25 = `합성 데이터를 만드는 데가 아니라 방법 점검에 썼습니다. 라벨 있는 공개 사기 데이터 ${X_FAMILIES}종(${korN(X_GEN_FAMILIES)}은 생성기 데이터)에서 같은 방법은 PR AUC가 지도학습보다 낮았고, 가장 닮은 Sparkov에선 금액만 본 기준선보다도 낮았습니다. 다른 도메인이라 저희 성능이 아닙니다.`;
 const A_Q26 = `건수와 심야 비율은 공식 집계 쪽으로 옮겼지만 심야는 아직 낮고, 미사용 비율과 집행액은 1회 ${fmt(PER_PAY)}원 한도 구조로 맞출 수 없어 오히려 멀어졌습니다. 그래서 현실과 같다고 하지 않고, 분포를 옮겨도 지표가 무너지지 않는지만 봤습니다.`;
 const A_Q27 = `맞습니다. 운영 순서는 이유가 붙은 가게를 먼저 올려 24시 편의점 같은 정상 가게가 앞에 섭니다. 정지 권고만 앞에 두고 나머지를 AI 순위로 놓으면 합성 데이터 기준 ${f2(DIAG10.ap)}이지만 결과를 본 뒤 잰 것이라, 새 수법으로 따로 재고 바꾸겠습니다.`;
 const A_Q28 = '탐지기를 만들지 않은 별도 AI 세션이 부록만 보고 수법을 먼저 커밋한 뒤 평가했습니다. 같은 계열 모델이라 상식이 겹치고 지시문에 건수 힌트도 있어 하한으로만 쓰고, 사람 외부인 재시험이 다음 과제입니다.';
@@ -577,7 +598,7 @@ const QA = [
   { rubric: 'D', q: '팀 구성과 역할, 개발 기간, 외부 도움(AI 코딩 도구 포함)은 어떻게 됩니까?', a: `1인 팀입니다. 설계·구현·문서를 제가 맡았고, 첫 커밋 ${FIRST_COMMIT.slice(5, 7).replace(/^0/, '')}월 ${FIRST_COMMIT.slice(8).replace(/^0/, '')}일부터 약 3주입니다. 코드와 문서 작성에 AI 코딩 도구를 썼고 저장소 이력에 공동 저자로 남아 있습니다. 은행·대구시와는 합의 전이고 기관 자문은 아직 없습니다.`, b: ['B18', '저장소 커밋 이력(첫 커밋 ' + FIRST_COMMIT + ')'], memo: '인원·기간·도구는 저장소 커밋 이력 기준(AI 도구는 커밋 공동 저자 표기) — 사실대로만. 교수 멘토링이나 외부 자문을 받은 것이 있으면 그 사실을 더해 말하고, 없으면 "없다"고 한다. 숨기지 않는다.' },
   { rubric: 'C1 · B2', q: '가게는 언제 어떻게 원화를 받습니까? 정산 주기·주체·수수료는요?', a: '장부 안 정산까지 구현했고 시험용 블록체인에서는 아직입니다. 별도 브랜치에 은행 콘솔의 일괄 정산과 단말의 정산 내역이 있고, 정지 가맹점 보류는 앱 규칙입니다. 원화 송금은 은행 몫으로 설계 전이라 주기는 미정이고, 가게 수수료 0원이 목표입니다.', b: ['§screens', 'B18', 'B20'], memo: "분리 브랜치 ARCHITECTURE L11 — 장부의 정산 함수는 정지 가맹점도 받는다(보류는 앱 규칙). 가맹점 정산·잔액 회수는 시험용 블록체인에서 돌리지 않았다(본편 '아직 부족한 점' ④). 원화 송금 주체·주기·수수료는 은행과 합의 전." },
   // ---- Q25~Q30 신설 (AI 검토 반영 — 외부 데이터 · 합성 대 현실 · 운영 순서 · 블라인드의 한계 · 놓친 수법 · 유병률)
-  { rubric: 'A1', q: '외부 데이터(캐글 등)로 검증했습니까? 그 숫자가 이 탐지기의 성능입니까?', a: A_Q25, b: ['B24', 'B23'], memo: `creditcard(실거래 PCA): 같은 방법 ROC ${f2(X_OURS.roc_auc)} · PR ${f3(X_OURS.ap)}, 지도 ${f2(X_LR.roc_auc)} · ${f2(X_LR.ap)}. Sparkov 거래: 우리 PR ${f3(X_CMP('sparkov').ours.ap)} < 금액만 ${f3(X_CMP('sparkov').trivial.ap)}. Sparkov 가맹점-월(탐지기 그대로): ROC ${f2(X_MM.roc_auc)} < 평균 금액만 ${f2(X_CMP('sparkov_mm').trivial.roc)}, 정지 권고 전체 월 ${X_CMP('sparkov_mm').suspend_all_months.flagged}건 중 정답 ${X_CMP('sparkov_mm').suspend_all_months.tp} — 양성이 도난 카드가 쓰인 가맹점이라 공모와 다르지만 일반화 근거로도 쓰지 않는다. BAF(계좌 개설)는 비상업 라이선스라 덱에 싣지 않고 보고서에만. 받은 경로 ${ACQ_N}곳 모두 인증 없이 다시 받아 sha256 일치(Kaggle 자격 증명 안 씀).` },
+  { rubric: 'A1', q: '외부 데이터(캐글 등)로 검증했습니까? 그 숫자가 이 탐지기의 성능입니까?', a: A_Q25, b: ['B24', 'B23'], memo: `creditcard(실거래 PCA): 같은 방법 ROC ${f2(X_OURS.roc_auc)} · PR ${f3(X_OURS.ap)}, 지도 ${f2(X_LR.roc_auc)} · ${f2(X_LR.ap)}. Sparkov 거래: 우리 PR ${f3(X_CMP('sparkov').ours.ap)} < 금액만 ${f3(X_CMP('sparkov').trivial.ap)}. Sparkov 가맹점-월(탐지기 그대로): ROC ${f2(X_MM.roc_auc)} < 평균 금액만 ${f2(X_CMP('sparkov_mm').trivial.roc)}, 정지 권고 전체 월 ${X_CMP('sparkov_mm').suspend_all_months.flagged}건 중 정답 ${X_CMP('sparkov_mm').suspend_all_months.tp} — 양성이 도난 카드가 쓰인 가맹점이라 공모와 다르지만 일반화 근거로도 쓰지 않는다. BAF(계좌 개설)는 비상업 라이선스라 결과도 개수 집계도 덱에 싣지 않고 보고서에만(위 ${X_FAMILIES}종은 BAF 제외 — 보고서는 ${X_FAMILIES_ALL}종). 받은 경로 ${ACQ_N}곳 모두 인증 없이 다시 받아 sha256 일치(Kaggle 자격 증명 안 씀).` },
   { rubric: 'A1', q: '가짜(합성) 데이터가 현실과 얼마나 다릅니까?', a: A_Q26, b: ['B24', 'B13'], memo: `정상 결제만 기준(B24): 아동당 월 결제 ${f2(calN('tx_per_child_month', 'default'))}→${f2(calN('tx_per_child_month', 'official_2025'))}건 vs 공식 ${f2(calRow('tx_per_child_month').official.value)}(단, 공식 1건 ≈ ${calRow('per_tx_meals').official.value.toFixed(1)}식이라 단위가 다름) · 심야(금액) ${pct1(calN('night_amount_share', 'default'))}→${pct1(calN('night_amount_share', 'official_2025'))} vs ${pct1(calRow('night_amount_share').official.value)} · 미사용 ${pct1(calN('unspent_share', 'default'))}→${pct1(calN('unspent_share', 'official_2025'))} vs ${pct1(calRow('unspent_share').official.value)}. 공식은 전국, 편의점 비중만 대구 공공데이터.` },
   { rubric: 'A1', q: 'AI 점수만 쓰면 PR AUC가 더 높은데, 규칙이 성능을 깎는 것 아닙니까?', a: A_Q27, b: ['B23'], memo: `숨기고 10분의 1(합성 데이터 기준): AI 점수만 ${f2(AM_C10.auc.anomaly_pct.ap)} · 운영 순서 ${f2(lvl(AM_C10).ap)} · 진단 정렬(정지 권고 먼저 + AI 순위) ${f2(DIAG10.ap)}. 진단 정렬은 결과를 본 뒤 추가 — 운영 규칙 아님. 정지 권고는 설명할 이유가 있어야 해서 그대로 둔다.` },
   { rubric: 'A1', q: '레드팀 작성자가 같은 계열 AI라면 블라인드라고 할 수 있습니까?', a: A_Q28, b: ['B25'], memo: `지시문 원문 docs/ai/redteam_prompt.md(sha256 ${AIR.blind_protocol.prompt_sha256.slice(0, 12)}…, 저장소에 커밋). 건수 힌트('패턴 1곳당 10~60건')는 결제를 판정 문턱 아래로 흩는 회피를 쓰지 않게 이끌었을 수 있다 — 실제로 레드팀 가맹점은 모두 판정 대상이었다. 패턴 선커밋 ${AIR.git.pattern_commit.commit.slice(0, 7)} → 탐지기 수정 없이 평가.` },
@@ -1340,9 +1361,9 @@ DRAW.ai10 = (s) => {
   let px = 0.55;
   pr.forEach(([p, w]) => { chip(s, px, 2.0, w, 0.42, p, C.blueSoft, C.blue, { fontSize: 14 }); px += w + 0.1; });
   text(s, [{ text: '방법  ', options: { bold: true, color: C.blue } }, { text: '같은 업종 가게와 비교해 튀는 정도로 순위(AI 이상 점수) · 읽을 수 있는 이유가 붙은 것만 권고', options: { color: C.ink } }],
-    { x: 0.55, y: 2.52, w: lw, h: 0.78, fontSize: 14, lineSpacingMultiple: 1.05 });
+    { x: 0.55, y: 2.52, w: lw, h: 0.6, fontSize: 14, lineSpacingMultiple: 1.0 });
   // 쓴 데이터 3겹 (A1 — 외부·공개 데이터를 어디에 썼나. 숫자는 docs/ai/*.json)
-  card(s, 0.55, 3.36, lw, 2.18, { fill: { color: C.blueSoft }, line: { color: C.blueSoft, width: 0 } });
+  card(s, 0.55, 3.18, lw, 2.18, { fill: { color: C.blueSoft }, line: { color: C.blueSoft, width: 0 } });
   text(s, [
     { text: '쓴 데이터 3겹', options: { bold: true, color: C.blue, breakLine: true } },
     { text: '① 공개 데이터 ', options: { bold: true, color: C.blue } },
@@ -1351,11 +1372,11 @@ DRAW.ai10 = (s) => {
     { text: '방법만 점검 · 다른 도메인이라 우리 성능 아님(B24)', options: { color: C.ink, breakLine: true } },
     { text: `③ 가상 가게 ${N_SIM_SHOPS}곳의 한 달 × ${SEEDS} `, options: { bold: true, color: C.blue } },
     { text: `부정 ${korN(AIM.patterns.length)}을 심어 오른쪽 표를 잼(수법은 팀이 가정)`, options: { color: C.ink } },
-  ], { x: 0.75, y: 3.42, w: lw - 0.4, h: 2.08, fontSize: 14, valign: 'middle', lineSpacingMultiple: 1.05 });
-  s.addShape('roundRect', { x: 0.55, y: 5.62, w: lw, h: 0.78, fill: { color: C.white }, line: { color: C.accent, width: 1.5 }, rectRadius: 0.08 });
+  ], { x: 0.75, y: 3.24, w: lw - 0.4, h: 2.08, fontSize: 14, valign: 'middle', lineSpacingMultiple: 1.05 });
+  s.addShape('roundRect', { x: 0.55, y: 5.44, w: lw, h: 0.78, fill: { color: C.white }, line: { color: C.accent, width: 1.5 }, rectRadius: 0.08 });
   text(s, [{ text: CIRCULAR, options: { bold: true, breakLine: true } }, { text: '자동 차단이 아니라 담당자가 볼 목록으로만', options: { bold: false } }],
-    { x: 0.72, y: 5.62, w: lw - 0.3, h: 0.78, fontSize: 14, color: C.accent, valign: 'middle', lineSpacingMultiple: 1.05 });
-  text(s, `기본(포화)은 기존 집계와 같음 — 심은 부정 ${FR_ALL}건 모두 정지 권고 · 정상 오권고 ${FALSE_RECS}/${fmt(NON_FRAUD_EVALS)}`, { x: 0.55, y: 6.46, w: lw, h: 0.42, fontSize: 12, color: C.muted, valign: 'middle', lineSpacingMultiple: 1.0 });
+    { x: 0.72, y: 5.44, w: lw - 0.3, h: 0.78, fontSize: 14, color: C.accent, valign: 'middle', lineSpacingMultiple: 1.05 });
+  text(s, `기본(포화)은 기존 집계와 같음 — 심은 부정 ${FR_ALL}건 모두 정지 권고 · 정상 오권고 ${FALSE_RECS}/${fmt(NON_FRAUD_EVALS)}`, { x: 0.55, y: 6.3, w: lw, h: 0.6, fontSize: 14, color: C.muted, valign: 'middle', lineSpacingMultiple: 1.0 });
   // 오른쪽 — 표준 지표 표 (docs/ai/metrics.json · redteam.json). 레드팀 열도 합성 열과 같은 모집단 A(판정 대상)
   const rx = 6.0, rw = 6.78;
   whiteCard(s, rx, 1.42, rw, 5.46);
@@ -1381,12 +1402,12 @@ DRAW.ai10 = (s) => {
   must(cols.every((c) => op(c, 'suspend').fp === 0), '8번 표: 네 열 모두 정상 가게 정지 권고 0');
   must(RT_BA.unscored.pos === 0, '8번 표: 레드팀 모집단 A — 판정 보류된 양성이 없다(보류 = 놓침이 없음)');
   text(s, [
-    { text: `PR AUC = average precision(무작위 ${f2(PR_BASE_LO)}~${f2(PR_BASE_HI)}) · 검토 목록 = 확인 필요 이상`, options: { color: C.muted, breakLine: true } },
+    { text: `PR AUC = AP(무작위 ${f2(PR_BASE_LO)}~${f2(PR_BASE_HI)}) · 검토 목록 = 확인 필요 이상`, options: { color: C.muted, breakLine: true } },
     { text: 'AI 점수의 몫  ', options: { bold: true, color: C.blue } },
     { text: `PR AUC 규칙만 · AI만 — 숨기고 10분의 1 ${f2(AM_C10.auc.rule.ap)} · ${f2(AM_C10.auc.anomaly_pct.ap)}, 새 수법 ${f2(RT_HA.rule.ap)} · ${f2(RT_HA.anomaly_pct.ap)}`, options: { color: C.ink, breakLine: true } },
     { text: '오른쪽 열  ', options: { bold: true, color: C.accent } },
     { text: `블라인드 레드팀(패턴 설계자가 특징을 보지 않음 · 별도 AI 세션) — 잡힌 둘은 부록에 드러난 축(B25)`, options: { color: C.ink } },
-  ], { x: rx + 0.2, y: 5.36, w: rw - 0.4, h: 1.46, fontSize: 13.5, valign: 'top', lineSpacingMultiple: 1.0 });
+  ], { x: rx + 0.2, y: 5.34, w: rw - 0.4, h: 1.5, fontSize: 14, valign: 'top', lineSpacingMultiple: 1.0 });
 };
 
 // 아직 부족한 점 — 칸마다 제목 + 한두 줄 + 고칠 방법 (세부는 대본·노트·보조 B5·B6·B7·B18)
@@ -1955,18 +1976,18 @@ const HIDDEN = [
         ['정상인데 비슷한 행동', '다자녀 연속 결제 60% · 편의점 추가 결제 10% · 디저트 4%'],
         ['평소 소비', '지원금의 50~90%'],
       ];
-      smallTable(s, rows, { fs: 11.5, hfs: 11.5, colOpts: { 0: { bold: true } }, table: { x: 0.55, y: 1.7, w: 7.4, colW: [2.1, 5.3], rowH: 0.47 } });
-      box(s, 8.15, 1.7, 4.63, 2.6, '숫자 읽는 법', lines([
+      smallTable(s, rows, { fs: 12, hfs: 12, colOpts: { 0: { bold: true } }, table: { x: 0.55, y: 1.7, w: 7.4, colW: [2.1, 5.3], rowH: 0.42 } });
+      box(s, 8.15, 1.7, 4.63, 2.75, '숫자 읽는 법', lines([
         `한 달마다(시드마다) ${FRAUD_PER_MONTH}곳에 부정(카드깡 2 · 쪼개기 1 · 월말 1)`,
         `한 달을 ${SEEDS}번 새로 만듦 — 시드 ${SEEDS}, ${SEEDS}개월 아님`,
         `부정 ${FRAUD_PER_MONTH}곳 × ${SEEDS} = ${FR_ALL}건`,
         `정상 판정 약 ${Math.round(NON_FRAUD_EVALS / SEEDS)}곳 × ${SEEDS} = ${fmt(NON_FRAUD_EVALS)}번`,
         `'가맹점 ${N_SIM_SHOPS}곳'과 '부정 ${FR_ALL}건'은 숫자만 같음`,
-      ]), { fs: 12, ls: 1.25 });
+      ]), { fs: 14, ls: 1.05, tfs: 14 });
       text(s, [{ text: '공식 집계와 비교(정상 결제만 · 합성 데이터 기준 · 공식은 전국)  ', options: { bold: true, color: C.blue } },
         { text: `아동당 월 식수 환산 ${f2(calN('meals_per_child_month', 'default'))}끼 vs ${f2(calRow('meals_per_child_month').official.value)}끼 · 심야 결제(금액) ${pct1(calN('night_amount_share', 'default'))} vs ${pct1(calRow('night_amount_share').official.value)} · 미사용 ${pct1(calN('unspent_share', 'default'))} vs ${pct1(calRow('unspent_share').official.value)} — 범위·기간과 보정 프로필은 B24`, options: { color: C.ink } }],
-        { x: 0.55, y: 6.02, w: 7.4, h: 0.8, fontSize: 11.5, lineSpacingMultiple: 1.1, valign: 'top' });
-      box(s, 8.15, 4.45, 4.63, 2.4, '왜 지도학습 분류기가 아닌가', `초기 사업에는 정답 라벨이 없다. 합성 정답으로 학습하면 심은 패턴만 외워 순환이 더 심해진다. 라벨 있는 공개 카드 사기 데이터(다른 도메인)에서도 같은 방법의 PR AUC 는 지도학습보다 낮았다(${f3(X_OURS.ap)} vs ${f2(X_LR.ap)}, B24) — 라벨이 쌓이면 지도 모델을 더한다.`, { fs: 12, fill: C.blueSoft });
+        { x: 0.55, y: 5.6, w: 7.4, h: 1.3, fontSize: 14, lineSpacingMultiple: 1.0, valign: 'top' });
+      box(s, 8.15, 4.57, 4.63, 2.35, '왜 지도학습 분류기가 아닌가', `초기 사업엔 정답 라벨이 없다. 합성 정답으로 배우면 심은 패턴만 외운다. 라벨 있는 공개 카드 사기 데이터(다른 도메인)에서도 같은 방법의 PR AUC 는 지도학습보다 낮았다(${f3(X_OURS.ap)} vs ${f2(X_LR.ap)}, B24) — 라벨이 쌓이면 지도 모델을 더한다.`, { fs: 14, ls: 1.05, tfs: 14, fill: C.blueSoft });
     },
   },
   {
@@ -1991,27 +2012,21 @@ const HIDDEN = [
     id: 'B15', answer: '정지 권고는 읽을 수 있는 규칙이 정하고, 이상 점수는 순위와 필요조건', title: 'AI ② 판정 방법 — 규칙이 정하고, 이상치 점수는 순위를 정한다', when: 'Q6 "그게 AI인가" · "Isolation Forest를 빼면?" · Q8 책임 · 교수 피드백 (3)',
     note: "정지 권고에서 이상 점수 조건만 뺀 실험은 하지 않았다 — '빼도 권고가 같았다'고 말하지 않는다. 점수별 순위 비교(규칙만 · AI 점수만 · 운영 순서의 ROC/PR AUC)는 docs/ai/metrics.json 에 있고 B23 에 띄운다. '이유 2개'는 독립된 증거가 아니다.\n개발 이력(물으면): 비율 특징만 쓰면 위장 때 35/120 → 건수 특징 추가 · 인기 분식집이 30번 중 12번 정지 권고 → 규모 보정과 증거 2개 · 정상 검토 월 7.5곳 → 참고 등급 분리 · 8,900원 쪼개기 → 아동 수 특징(B17).",
     draw(s) {
-      const st = [
-        ['가맹점별 특징', `${N_COUNT_FEATURES}개. 입력은 가명 주소·가맹점·금액·시각 + 업종 + 공개된 아동 수. 결제 8건 미만은 판정 안 함`],
-        ['같은 업종 안에서만 비교', '비율은 중앙값 기준으로 얼마나 튀는지(강건 z — 반 학생 키 줄 세우기), 건수는 규모 대비 기대 건수 초과'],
-        ["z ≥ 4이고 최소 기준을 넘으면 '이유'", '이유마다 사람이 읽을 수 있는 문장으로 화면에 붙임'],
-        ['등급', '정지 권고 = 이상 점수(Isolation Forest) 그 달 상위 10% 그리고 (이유 2개 이상 또는 결정적 이유 1개, z ≥ 8) · 확인 필요 = 이유 1개 이상 · 참고 = 이상 점수 상위 10%만'],
+      const B = (t) => ({ t, o: { bold: true } });
+      const rows = [['단계', '내용'],
+        [B('① 가맹점별 특징'), `${N_COUNT_FEATURES}개. 입력은 가명 주소·가맹점·금액·시각 + 업종 + 공개된 아동 수. 결제 8건 미만은 판정 안 함`],
+        [B('② 같은 업종 안에서만 비교'), '비율은 중앙값에서 얼마나 튀는지(강건 z — 반 학생 키 줄 세우기), 건수는 규모 대비 기대 건수 초과'],
+        [B("③ z ≥ 4이고 최소 기준을\n넘으면 '이유'"), '이유마다 사람이 읽을 수 있는 문장으로 화면에 붙임'],
+        [B('④ 등급'), `정지 권고 = 이상 점수(Isolation Forest) 그 달 상위 ${IF_PCT} 그리고 (이유 2개 이상 또는 결정적 이유 1개, z ≥ 8)\n확인 필요 = 이유 1개 이상 · 참고 = 이상 점수 상위 ${IF_PCT}만`],
       ];
-      st.forEach(([h, b], i) => {
-        const y = 1.7 + i * 0.78;
-        card(s, 0.55, y, 7.4, 0.7);
-        circleGlyph(s, 0.67, y + 0.16, 0.38, String(i + 1), C.blue, C.white, 12);
-        text(s, [{ text: h + '\n', options: { bold: true } }, { text: b, options: { color: C.ink } }], { x: 1.2, y: y + 0.03, w: 6.65, h: 0.66, fontSize: 11, valign: 'middle', lineSpacingMultiple: 1.0 });
-      });
-      box(s, 0.55, 4.88, 7.4, 1.97, 'Isolation Forest(이상 점수)가 하는 일', "순위 · '참고' 등급 · 정지 권고의 필요조건 — 그래서 '해석 가능한 규칙 + 이상치 순위'로 부른다(정지 권고에서 이 조건만 뺀 실험은 하지 않아 주장하지 않음 — 점수별 순위 비교는 B23). '상위 10%'는 상대 기준이라 부정이 없는 달에도 약 11곳이 걸린다. '이유 2개'는 같은 결제 묶음을 다른 각도로 센 경우가 많아 독립된 증거가 아니다. 문턱 값(8건, z 4·8, 10%)은 외부 근거 없는 팀의 정책 값이다.", { fs: 11.5, ls: 1.12 });
-      box(s, 8.15, 1.7, 4.63, 2.3, '기본 결과', lines([
+      smallTable(s, rows, { fs: 12, hfs: 12, table: { x: 0.55, y: 1.7, w: 7.4, colW: [2.05, 5.35], rowH: [0.34, 0.6, 0.6, 0.52, 0.84] } });
+      box(s, 0.55, 4.72, 7.4, 2.2, 'Isolation Forest(이상 점수)가 하는 일', `순위 · '참고' 등급 · 정지 권고의 필요조건 — 그래서 '해석 가능한 규칙 + 이상치 순위'라 부른다. 정지 권고에서 이 조건만 뺀 실험은 하지 않았다(점수별 비교는 B23). '상위 ${IF_PCT}'는 상대 기준이라 부정이 없는 달에도 약 ${Math.round(SCORED_PER_MONTH * IF_TOP)}곳이 걸린다. '이유 2개'는 독립된 증거가 아니고, 문턱 값(8건, z 4·8, ${IF_PCT})은 외부 근거 없는 팀의 정책 값이다.`, { fs: 14, tfs: 14, ls: 1.05 });
+      box(s, 8.15, 1.7, 4.63, 2.98, '기본 결과 (합성 데이터 기준)', lines([
         `부정 ${FS.fraud_recommended} (카드깡 ${FS.by_pattern.card_cashing}, 쪼개기 ${FS.by_pattern.split_payment}, 월말 ${FS.by_pattern.month_end_drain})`,
-        `정상 정지 권고 ${FALSE_RECS}/${fmt(NON_FRAUD_EVALS)}`,
-        `정상 확인 필요 월 ${REVIEWS_PER_MONTH}곳(그중 1곳은 심은 24시 편의점)`,
-        `참고 월 ${STRESS_ALL[0].normal_notes_per_month}곳`,
-        `PR AUC 규칙만 · AI만 · 운영 — 숨기고 10분의 1 ${f2(AM_C10.auc.rule.ap)} · ${f2(AM_C10.auc.anomaly_pct.ap)} · ${f2(lvl(AM_C10).ap)}, 새 수법 ${f2(RT_HA.rule.ap)} · ${f2(RT_HA.anomaly_pct.ap)} · ${f2(RT_HA.level.ap)}(B23·B25)`,
-      ]), { fs: 11.5, ls: 1.12 });
-      box(s, 8.15, 4.15, 4.63, 2.7, '사람의 역할', "AI에는 장부 권한이 없고, 담당자가 '확인했음'을 눌러야 가맹점 정지가 기록된다.\n\n한계: 확인 메모가 고정 문구 · 정지 근거가 해제 때 지워짐 · 녹화 모드는 1순위 자동 선택 · 소명 절차 없음", { fs: 12, ls: 1.15, fill: C.soft, tcolor: C.accent });
+        `정상 정지 권고 ${FALSE_RECS}/${fmt(NON_FRAUD_EVALS)} · 확인 필요 월 ${REVIEWS_PER_MONTH}곳(1곳은 심은 24시 편의점) · 참고 월 ${STRESS_ALL[0].normal_notes_per_month}곳`,
+        `PR AUC 규칙만·AI만·운영: 숨기고 10분의 1 ${f2(AM_C10.auc.rule.ap)}·${f2(AM_C10.auc.anomaly_pct.ap)}·${f2(lvl(AM_C10).ap)}, 새 수법 ${f2(RT_HA.rule.ap)}·${f2(RT_HA.anomaly_pct.ap)}·${f2(RT_HA.level.ap)} (합성 데이터 기준, B23·B25)`,
+      ]), { fs: 14, tfs: 14, ls: 1.05 });
+      box(s, 8.15, 4.8, 4.63, 2.12, '사람의 역할', "AI에는 장부 권한이 없고, 담당자가 '확인했음'을 눌러야 가맹점 정지가 기록된다.\n한계: 확인 메모가 고정 문구 · 정지 근거가 해제 때 지워짐 · 녹화 모드는 1순위 자동 선택 · 소명 절차 없음", { fs: 14, tfs: 14, ls: 1.05, fill: C.soft, tcolor: C.accent });
     },
   },
   {
@@ -2215,81 +2230,80 @@ const HIDDEN = [
     id: 'B23', answer: `숨기고 10분의 1: ROC AUC ${f2(lvl(AM_C10).roc)} · PR AUC ${f2(lvl(AM_C10).ap)}(무작위 ${f2(AM_C10.prevalence)}) — 합성 데이터 기준`,
     title: 'AI ③ 표준 지표 — 혼동행렬 · ROC/PR AUC · 95% CI',
     when: 'Q5 "120/120은 당연하지 않나" · Q6 "AI 모델을 빼면" · Q27 "규칙이 성능을 깎나" · Q30 "유병률" · "AUC·혼동행렬은?" · 팀장·교수 피드백(수치 결과)',
-    note: () => `숫자는 모두 docs/ai/metrics.json(scripts/eval_metrics.py, 시드 ${AIM.seeds}, 부트스트랩 ${AIM.ci.bootstrap.n}회)에서 읽는다. 기본 조건 AUC ${f2(lvl(AM_BASE).roc)}은 포화라 머리기사로 쓰지 않는다 — 변별력은 위장·회피 조건과 블라인드 레드팀(B25)에 있다. 운영 순서(c) = 등급 + 0.999 × IF 백분위(화면 목록 순서). 정지 권고는 (c) ≥ 3 = 'IF 상위 10% 그리고 이유 2개 이상(또는 결정적 1개)'이라 AI 점수 곡선 위의 점이 아니다. 숨긴 조건에서 AI 점수만의 PR AUC(${f2(AM_C10.auc.anomaly_pct.ap)})가 운영 순서(${f2(lvl(AM_C10).ap)})보다 높은 것은, 운영 순서가 이유가 붙은 정상 가게(24시 편의점 등)를 먼저 올리기 때문이다 — 정지 권고만 앞에 두고 나머지를 AI 순위로 놓으면 ${f2(DIAG10.ap)}(사후 진단, 운영 규칙 아님 — Q27). 전체 표는 docs/ai/AI_평가.md 4절.`,
+    note: () => `숫자는 모두 docs/ai/metrics.json(scripts/eval_metrics.py, 시드 ${AIM.seeds}, 부트스트랩 ${AIM.ci.bootstrap.n}회)에서 읽는다. 기본 조건 AUC ${f2(lvl(AM_BASE).roc)}은 포화라 머리기사로 쓰지 않는다 — 변별력은 위장·회피 조건과 블라인드 레드팀(B25)에 있다. 운영 순서(c) = 등급 + 0.999 × IF 백분위(화면 목록 순서). 정지 권고는 (c) ≥ 3 = 'IF 상위 ${IF_PCT} 그리고 이유 2개 이상(또는 결정적 1개)'이라 AI 점수 곡선 위의 점이 아니다. 숨긴 조건에서 AI 점수만의 PR AUC(${f2(AM_C10.auc.anomaly_pct.ap)})가 운영 순서(${f2(lvl(AM_C10).ap)})보다 높은 것은, 운영 순서가 이유가 붙은 정상 가게(24시 편의점 등)를 먼저 올리기 때문이다 — 정지 권고만 앞에 두고 나머지를 AI 순위로 놓으면 ${f2(DIAG10.ap)}(사후 진단, 운영 규칙 아님 — Q27). 전체 표는 docs/ai/AI_평가.md 4절.\n(화면에서 뺀 단서) 구간: 시드-월 부트스트랩 ${fmt(AIM.ci.bootstrap.n)}회 · 비율이 0이나 1인 칸은 정확 구간 — 기본 오권고율 [0, ${op(AM_BASE, 'suspend').fpr_ci_exact[1].toFixed(4)}] → 대구 ${fmt(DAEGU.merchants)}곳이면 월 최대 약 ${Math.round(DAEGU_SUS_UP)}곳(Q8). 유병률: PR AUC·정밀도는 '한 달 ${SCORED_PER_MONTH}곳 중 ${FRAUD_PER_MONTH}곳' 가정 위의 값 — 1곳이면 위장 10% PR AUC ${f2(PS10['level:ap'].mean)}, 검토 정밀도 ${f2(op(AM_C10, 'review').precision)}→${f2(PS10_AN['precision_at_0.0090'].point)}(해석적, Q30). 그림은 덱 전용(scripts/deck_figures.py — 같은 시드로 다시 돌린 곡선, 범례 값은 metrics.json, ○ = 정지 권고). 혼동행렬 그림은 표의 숫자와 같아 덱에서 뺐다(보고서 docs/ai/fig/confusion_suspend.png · confusion_review.png).`,
     draw(s) {
       const ids = ['base', 'camo_50', 'camo_10', 'evasive_base', 'evasive_camo_100_nochild', 'profile_official_camo_50'];
-      const SHORT = { base: '기본(포화)', camo_50: '위장 50%', camo_10: '위장 10%', evasive_base: '회피형 쪼개기', evasive_camo_100_nochild: '회피형·위장 100%\n아동 수 미사용', profile_official_camo_50: '보정 프로필\n위장 50%' };
-      const cm = (o) => `TP ${o.tp} · FP ${o.fp}\nFN ${o.fn} · TN ${fmt(o.tn)}`;
-      const prf = (o) => `${f2(o.precision)}·${f2(o.recall)}·${f2(o.f1)}`;
-      const rows = [['조건 (가맹점-월 · 시드 30)', 'ROC AUC\n[95% CI]', 'PR AUC(AP)\n[95% CI]', '정지 권고\n혼동행렬', '정지 권고\n정밀·재현·F1', '검토 목록\n혼동행렬', '검토 목록\n정밀·재현·F1']];
+      const SHORT = { base: '기본(포화)', camo_50: '위장 50%', camo_10: '위장 10%\n(숨기고 10분의 1)', evasive_base: '회피형 쪼개기', evasive_camo_100_nochild: '회피형·위장 100%\n아동 수 미사용', profile_official_camo_50: '보정 프로필\n위장 50%' };
+      const p2 = (x) => (x == null ? '—' : f2(x));
+      const cm = (o) => `${o.tp}·${o.fp}·${o.fn}·${fmt(o.tn)}\n${p2(o.precision)}·${p2(o.recall)}·${p2(o.f1)}`;
+      const rows = [['조건 · 시드 30\n(가맹점-월)', 'ROC AUC\n[95% CI]', 'PR AUC(AP)\n[95% CI]', '정지 권고\nTP·FP·FN·TN\n정밀·재현·F1', '검토 목록\nTP·FP·FN·TN\n정밀·재현·F1']];
       ids.forEach((id) => {
-        const c = aiCond(id), L = lvl(c), o = op(c, 'suspend'), r = op(c, 'review');
+        const c = aiCond(id), L = lvl(c);
         rows.push([{ t: SHORT[id], o: { bold: true, color: id === 'base' ? C.muted : C.ink } }, `${f2(L.roc)}\n[${f2(L.roc_ci[0])}, ${f2(L.roc_ci[1])}]`, `${f2(L.ap)}\n[${f2(L.ap_ci[0])}, ${f2(L.ap_ci[1])}]`,
-          cm(o), prf(o), cm(r), prf(r)]);
+          cm(op(c, 'suspend')), cm(op(c, 'review'))]);
       });
       const cc = { align: 'center' };
-      smallTable(s, rows, { fs: 9, hfs: 9, colOpts: { 1: cc, 2: cc, 3: cc, 4: cc, 5: cc, 6: cc }, table: { x: 0.55, y: 1.74, w: 7.6, colW: [1.2, 0.85, 0.85, 1.3, 1.05, 1.3, 1.05], rowH: [0.44, 0.46, 0.46, 0.46, 0.46, 0.46, 0.46] } });
+      smallTable(s, rows, { fs: 12, hfs: 12, colOpts: { 1: cc, 2: cc, 3: cc, 4: cc }, table: { x: 0.55, y: 1.72, w: 7.5, colW: [1.8, 1.2, 1.2, 1.65, 1.65], rowH: [0.7, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5] } });
       const sc = (k) => f2(AM_C10.auc[k].ap);
-      box(s, 0.55, 5.06, 7.6, 1.82, '읽는 법', lines([
-        ['이름 ', `위장 10% = 정상 손님 ${CAMO_HH}가구 속에 숨기고 부정 규모 10분의 1(8번의 '숨기고 10분의 1') · PR AUC = 계단식 average precision`],
-        ['점수 ', `(a) AI 점수만 · (b) 규칙만 · (c) 운영 순서. 위장 10% PR AUC (a) ${sc('anomaly_pct')} · (b) ${sc('rule')} · (c) ${sc('level')} — (c) 가 낮은 이유는 Q27`],
-        ['구간 ', `시드-월 부트스트랩 ${AIM.ci.bootstrap.n}회 · 정확 구간 — 기본 오권고율 [0, ${op(AM_BASE, 'suspend').fpr_ci_exact[1].toFixed(4)}] → 대구 ${fmt(DAEGU.merchants)}곳이면 월 최대 약 ${Math.round(DAEGU_SUS_UP)}곳`],
-        ['유병률 ', `PR AUC·정밀도는 '한 달 ${SCORED_PER_MONTH}곳 중 ${FRAUD_PER_MONTH}곳' 가정 위의 값 — 1곳이면 위장 10% PR AUC ${f2(PS10['level:ap'].mean)}, 검토 정밀도 ${f2(op(AM_C10, 'review').precision)}→${f2(PS10_AN['precision_at_0.0090'].point)}(해석적)`],
-      ]), { fs: 9.5, ls: 1.04 });
-      const fig = (f) => path.join(ROOT, 'docs', 'ai', 'fig', f);
-      s.addImage({ path: fig('roc_pr_conditions.png'), x: 8.35, y: 1.74, w: 4.4, h: 4.4 / 1700 * 731 });
-      s.addImage({ path: fig('confusion_suspend.png'), x: 8.35, y: 3.68, w: 4.4, h: 4.4 / 1836 * 612 });
-      s.addImage({ path: fig('confusion_review.png'), x: 8.35, y: 5.16, w: 4.4, h: 4.4 / 1836 * 612 });
-      text(s, '그림: 운영 순서 ROC·PR(원 = 정지 권고) · 정지 권고 / 검토 목록 혼동행렬 — docs/ai/fig · metrics.json', { x: 8.35, y: 6.66, w: 4.4, h: 0.36, fontSize: 8.5, color: C.muted, lineSpacingMultiple: 1.0 });
+      box(s, 0.55, 5.68, 7.5, 1.24, null, lines([
+        ['점수  ', `위장 10% PR AUC — AI 점수만 ${sc('anomaly_pct')} · 규칙만 ${sc('rule')} · 운영 순서 ${sc('level')}(Q27)`],
+        ['기준  ', `무작위 PR AUC = 유병률 ${f2(AM_C10.prevalence)} · CI = 시드-월 부트스트랩 ${fmt(AIM.ci.bootstrap.n)}회 · 모두 합성 데이터 기준`],
+      ]), { fs: 14, ls: 1.05 });
+      // 덱 전용 그림(scripts/deck_figures.py) — 놓일 크기 그대로 그려 글자가 14pt 상당. 범례 값은 metrics.json 과 같은지 위에서 검사
+      s.addImage({ path: B23_FIG_PNG, x: 8.25, y: 1.72, w: B23_FIG.size_in[0], h: B23_FIG.size_in[1] });
     },
   },
   {
     id: 'B24', answer: `가짜 데이터는 공식 집계와 나란히 비교 · 외부 공개 사기 데이터 ${X_FAMILIES}종은 방법 점검(다른 도메인)`,
     title: 'AI ④ 데이터 근거 — 공식 집계 보정표 · 외부 공개 사기 데이터',
     when: 'Q25 "외부(캐글 등) 데이터로 검증했나" · Q26 "합성 데이터가 현실과 얼마나 다른가" · 팀장 피드백',
-    note: () => `외부 벤치마크는 다른 도메인(거래 단위 카드 사기·송금)이라 우리 성능이 아니고, 공유하는 것은 '강건 z + Isolation Forest 로 순위'라는 단계뿐이다. creditcard 만 실거래(PCA 익명화)이고 Sparkov·PaySim 은 생성기 합성이다. Kaggle 자격 증명은 쓰지 않았고 받은 경로 ${ACQ_N}곳을 다시 받아 sha256 이 모두 같은지 확인했다(docs/ai/external_acquisition.json). BAF(계좌 개설)는 비상업 라이선스(CC BY-NC-SA)라 이 덱에 싣지 않고 보고서에만 있다. 보정표의 공식 집계는 전국(편의점 비중만 대구 공공데이터)이고, 합성 '전체' 열에는 평가용으로 심은 부정이 많이 섞여 있어 정상 결제만으로 비교한다.`,
+    note: () => `외부 벤치마크는 다른 도메인(거래 단위 카드 사기·송금)이라 우리 성능이 아니고, 공유하는 것은 '강건 z + Isolation Forest 로 순위'라는 단계뿐이다. creditcard 만 실거래(PCA 익명화)이고 Sparkov·PaySim 은 생성기 합성이다. Kaggle 자격 증명은 쓰지 않았고 받은 경로 ${ACQ_N}곳을 다시 받아 sha256 이 모두 같은지 확인했다(docs/ai/external_acquisition.json). BAF(계좌 개설)는 비상업 라이선스(CC BY-NC-SA)라 결과도 개수 집계도 이 덱에 싣지 않고 보고서에만 있다(덱의 '${X_FAMILIES}종'은 BAF 제외 — 보고서는 ${X_FAMILIES_ALL}종). 받은 경로 ${ACQ_N}곳은 ${ACQ_KINDS}. 보정표의 공식 범위는 행마다 다르다 — 건수·집행액은 전국 2025.1~8월(D-F07), 식수 환산은 그것을 대구 2026 단가(D-F14)로 나눈 값, 심야는 전국 2025 조사(D-F08), 미사용은 '24년/'25.1~8월 표기가 섞인 보도자료(D-F06), 편의점 비중만 대구 공공데이터(2022-11-01). 합성 '전체' 열에는 평가용으로 심은 부정이 많이 섞여 있어 정상 결제만으로 비교한다.${(AIC.reference_public || {}).status === 'ok' ? ` 참고(화면에서 뺌): 음식점 점심(11~14시) 매출 비중 서울 상권 ${pct1(AIC.reference_public.highlights_amount['일반음식점'].lunch_11_14.seoul)} · 가짜 ${pct1(AIC.reference_public.highlights_amount['일반음식점'].lunch_11_14.synthetic.default)} — 다른 도시·일반 소비자라 목표 아님.` : ''} 외부 표의 Sparkov 가맹점-월은 ROC 도 금액만보다 낮다(빨간 칸).`,
     draw(s) {
       const cc = { align: 'center' };
-      // 왼쪽 — 보정표 (calibration.json, 정상 결제만)
-      text(s, [{ text: '공식 집계와 가짜 데이터  ', options: { bold: true, color: C.blue } }, { text: '정상 결제만 · 시드 30 평균 · 합성 데이터 기준', options: { color: C.muted } }], { x: 0.55, y: 1.7, w: 6.0, h: 0.3, fontSize: 12 });
-      const scope = (r) => (/대구/.test(r.official_scope || '') ? '대구 공공 22.11' : /'24년/.test(r.official_scope || '') ? "전국 '24·'25" : /2025\.1~8월/.test(r.official_scope || '') ? '전국 25.1~8월' : '전국 2025');
+      // 왼쪽 — 보정표 (calibration.json, 정상 결제만). 공식 범위는 행마다 다르다(전국 집계 · 대구 단가로 나눈 값 · 대구 공공데이터)
+      text(s, [{ text: '공식 집계와 가짜 데이터  ', options: { bold: true, color: C.blue } }, { text: '정상 결제만 · 시드 30 평균 · 합성 데이터 기준', options: { color: C.muted } }], { x: 0.55, y: 1.7, w: 6.0, h: 0.32, fontSize: 14 });
+      const scope = (r) => {
+        const sc = r.official_scope || '';
+        if (sc.startsWith('대구')) return '대구 공공 22.11';
+        if (/'24년/.test(sc)) return "전국 '24·'25 혼재";
+        if (/2025\.1~8월/.test(sc)) return /단가/.test(sc) ? '전국 25.1~8월\n÷ 대구 단가' : '전국 25.1~8월';
+        if (/2025년/.test(sc)) return '전국 2025 조사';
+        throw new Error(`calibration.json ${r.stat} 의 공식 범위를 줄여 쓸 규칙이 없습니다: ${sc}`);
+      };
       const calLine = (k, lab, fm) => { const r = calRow(k); const v = (prof) => (r.synthetic[prof].normal ? r.synthetic[prof].normal.mean : r.synthetic[prof].all.mean); return [lab, fm(v('default')), fm(v('official_2025')), fm(r.official.value), scope(r)]; };
-      const cr = [['통계', '가짜 기본', '보정 프로필', '공식', '공식 범위'],
+      const cr = [['통계', '가짜\n기본', '보정\n프로필', '공식', '공식 범위'],
         calLine('meals_per_child_month', '아동당 월 식수 환산', (x) => f2(x)),
         calLine('tx_per_child_month', '아동당 월 결제 건수 *', (x) => f2(x)),
-        calLine('amount_per_child_month', '아동당 월 집행액', (x) => `${fmt(Math.round(x))}원`),
-        calLine('night_amount_share', '심야 결제 비율(금액)', pct1),
-        calLine('unspent_share', '미사용(미집행) 비율', pct1),
+        calLine('amount_per_child_month', '아동당 월 집행액(원)', (x) => fmt(Math.round(x))),
+        calLine('night_amount_share', '심야 결제(금액)', pct1),
+        calLine('unspent_share', '미사용(미집행)', pct1),
         calLine('conv_merchant_share', '편의점 가맹점 비중', pct1)];
-      smallTable(s, cr, { fs: 10, hfs: 10, colOpts: { 0: { bold: true }, 1: cc, 2: cc, 3: cc }, table: { x: 0.55, y: 2.02, w: 6.0, colW: [1.75, 0.95, 1.0, 1.05, 1.25], rowH: 0.3 } });
+      smallTable(s, cr, { fs: 12, hfs: 12, colOpts: { 0: { bold: true }, 1: cc, 2: cc, 3: cc }, table: { x: 0.55, y: 2.06, w: 6.0, colW: [1.82, 0.86, 0.86, 0.92, 1.54], rowH: [0.5, 0.52, 0.34, 0.34, 0.34, 0.34, 0.34] } });
       const po = op(aiCond('profile_official'), 'suspend');
-      const rp = AIC.reference_public || {};
-      const lunch = rp.status === 'ok' ? rp.highlights_amount['일반음식점'].lunch_11_14 : null;
-      box(s, 0.55, 4.28, 6.0, 2.58, null, lines([
-        ['요약 ', `공식 쪽으로 옮겨감 ${CAL_SUM['공식 쪽으로 옮겨감'] || 0} · 멀어짐 ${CAL_SUM['공식 값에서 멀어짐'] || 0} · 출처 없음 ${CAL_SUM['출처 없음'] || 0}. 심야는 보정해도 정상 결제만 ${pct1(calN('night_amount_share', 'official_2025'))}로 공식 ${pct1(calRow('night_amount_share').official.value)}에 못 미침`],
-        ['구조상 못 맞춤 ', `1회 ${fmt(PER_PAY)}원 한도라 건수를 맞추면 집행액·미사용은 오히려 멀어짐. * 공식 1건 ≈ ${calRow('per_tx_meals').official.value.toFixed(1)}식이라 건수는 단위가 다름(식수 환산으로 비교)`],
-        ['탐지는 유지 ', `보정 프로필에서도 정지 권고 ${po.tp}/${po.tp + po.fn} · 오권고 ${po.fp} — 현실과 같다는 뜻이 아니라 분포를 옮겨도 무너지지 않는다는 확인`],
-        ...(lunch ? [['참고(서울 상권) ', `음식점 점심(11~14시) 매출 비중 서울 ${pct1(lunch.seoul)} · 가짜 ${pct1(lunch.synthetic.default)} — 다른 도시·일반 소비자라 목표 아님`]] : []),
-      ]), { fs: 12, ls: 1.08, fill: C.soft });
+      box(s, 0.55, 4.96, 6.0, 1.96, null, lines([
+        ['요약 ', `공식 쪽으로 옮겨감 ${CAL_SUM['공식 쪽으로 옮겨감'] || 0} · 멀어짐 ${CAL_SUM['공식 값에서 멀어짐'] || 0} · 출처 없음 ${CAL_SUM['출처 없음'] || 0} — 심야는 보정해도 ${pct1(calN('night_amount_share', 'official_2025'))}로 공식 ${pct1(calRow('night_amount_share').official.value)}보다 낮음`],
+        ['못 맞춤 ', `1회 ${fmt(PER_PAY)}원 한도라 건수를 맞추면 집행액·미사용은 멀어짐 · * 공식 1건 ≈ ${calRow('per_tx_meals').official.value.toFixed(1)}식(단위 다름)`],
+        ['탐지 ', `보정 프로필에서도 정지 권고 ${po.tp}/${po.tp + po.fn} · 오권고 ${po.fp} — 분포를 옮겨도 무너지지 않는다는 확인일 뿐`],
+      ]), { fs: 14, ls: 1.0, fill: C.soft });
       // 오른쪽 — 외부 공개 사기 데이터 (external.json comparison)
-      text(s, [{ text: '외부 공개 사기 데이터(카드·송금)  ', options: { bold: true, color: C.blue } }, { text: '다른 도메인 — 방법 참고, 우리 성능 아님', options: { color: C.accent, bold: true } }], { x: 6.75, y: 1.7, w: 6.03, h: 0.3, fontSize: 12 });
-      const XN = { creditcard: 'creditcard', sparkov: 'Sparkov 카드', paysim: 'PaySim 송금', sparkov_mm: 'Sparkov 가맹점-월 *' };
-      const NAT = (x) => (x.nature || '').startsWith('실거래') ? '실거래' : '생성기 합성';
-      const xr = [['데이터 (시험 집합)', '성격', '우리 방법\nROC·PR', '지도(라벨)\nROC·PR', '금액만\nROC·PR', 'PR\n무작위']];
+      text(s, [{ text: '외부 공개 사기 데이터  ', options: { bold: true, color: C.blue } }, { text: '다른 도메인 — 우리 성능 아님', options: { color: C.accent, bold: true } }], { x: 6.75, y: 1.7, w: 6.03, h: 0.32, fontSize: 14 });
+      const XN = { creditcard: 'creditcard', sparkov: 'Sparkov 카드', paysim: 'PaySim 송금', sparkov_mm: 'Sparkov\n가맹점-월 *' };
+      const NAT = (x) => (x.nature || '').startsWith('실거래') ? '실거래' : '합성';
+      const xr = [['데이터\n(시험 집합)', '성격', '우리 방법\nROC·PR', '지도(라벨)\nROC·PR', '금액만\nROC·PR', 'PR\n무작위']];
       ['creditcard', 'sparkov', 'paysim', 'sparkov_mm'].forEach((ds) => {
         const x = X_CMP(ds);
         const bad = x.beats_trivial_pr === false;
         xr.push([XN[ds], NAT(x), `${f2(x.ours.roc)}·${f3(x.ours.ap)}`, `${f2(x.supervised.roc)}·${f3(x.supervised.ap)}`,
           { t: x.trivial ? `${f2(x.trivial.roc)}·${f3(x.trivial.ap)}` : '—', o: bad ? { color: C.accent, bold: true } : {} }, x.pr_baseline.toFixed(4)]);
       });
-      smallTable(s, xr, { fs: 10, hfs: 9.5, colOpts: { 0: { bold: true }, 1: cc, 2: cc, 3: cc, 4: cc, 5: cc }, table: { x: 6.75, y: 2.02, w: 6.03, colW: [1.55, 0.85, 1.0, 1.0, 1.0, 0.63], rowH: [0.42, 0.3, 0.3, 0.3, 0.3] } });
+      smallTable(s, xr, { fs: 12, hfs: 12, colOpts: { 0: { bold: true }, 1: cc, 2: cc, 3: cc, 4: cc, 5: cc }, table: { x: 6.75, y: 2.06, w: 6.03, colW: [1.35, 0.6, 1.06, 1.06, 1.18, 0.78], rowH: [0.5, 0.34, 0.34, 0.34, 0.5] } });
       const mmx = X_CMP('sparkov_mm');
-      box(s, 6.75, 3.86, 6.03, 3.0, null, lines([
-        ['읽는 법 ', `라벨 없는 방법의 PR AUC 는 모두 지도학습보다 낮음 → 라벨(담당자 확인 결과)이 쌓이면 지도 모델을 더함`],
-        ['빨간 칸 ', `Sparkov 두 평가는 금액만 본 기준선보다도 PR AUC 가 낮음 — 우리 입력과 가장 닮은 데이터에서 자명 기준선에 짐`],
-        ['* 가맹점-월 ', `탐지기를 그대로 적용. 양성은 '도난 카드가 쓰인 가맹점'(공모 아님) · ROC 도 금액만보다 낮음 · 정지 권고 전체 월 ${mmx.suspend_all_months.flagged}건 중 정답 ${mmx.suspend_all_months.tp}`],
-        ['출처 ', `OpenML · Kaggle 공개 API(인증 없음) — ${ACQ_N}곳 모두 다시 받아 sha256 일치 · 계좌 개설(BAF)은 비상업 라이선스라 보고서에만`],
-      ]), { fs: 12, ls: 1.08, fill: C.blueSoft });
+      box(s, 6.75, 4.18, 6.03, 2.74, null, lines([
+        ['읽는 법 ', '라벨 없는 방법의 PR AUC 는 모두 지도학습보다 낮음 → 담당자 확인 결과(라벨)가 쌓이면 지도 모델을 더함'],
+        ['빨간 칸 ', 'Sparkov 두 평가는 금액만 본 기준선보다도 PR AUC 가 낮음 — 우리 입력과 가장 닮은 데이터에서 짐'],
+        ['* 가맹점-월 ', `탐지기를 그대로 적용 · 양성은 도난 카드가 쓰인 가맹점(공모 아님) · 정지 권고 ${mmx.suspend_all_months.flagged}건 중 정답 ${mmx.suspend_all_months.tp}`],
+        ['출처 ', `${ACQ_WHERE} — 인증 없음, ${ACQ_N}곳 다시 받아 sha256 일치 · ${X_NODECK.join('·')} 는 비상업 라이선스라 보고서에만`],
+      ]), { fs: 14, ls: 1.0, fill: C.blueSoft });
     },
   },
   {
@@ -2300,25 +2314,24 @@ const HIDDEN = [
     draw(s) {
       const cc = { align: 'center' };
       const H = ['redteam_base', 'redteam_camo_100', 'redteam_camo_50'].map((id) => AIR.headline[id]);
-      const rr = [['새 수법 (가맹점-월 30)', '기본\n검토 · 정지', '위장 100%\n검토 · 정지', '위장 50%\n검토 · 정지']];
+      const rr = [['새 수법 (가맹점-월 30)\n합성 데이터 기준', '기본\n검토 · 정지', '위장 100%\n검토 · 정지', '위장 50%\n검토 · 정지']];
       Object.keys(AIR.patterns).forEach((k) => rr.push([(RT_NAME[k] || k) + (RT_H.borderline.includes(k) ? ' (경계)' : ''), ...H.map((h) => `${kn2(h.per_pattern_review[k])} · ${kn2(h.per_pattern_suspend[k])}`)]));
       rr.push([{ t: '전체', o: { bold: true } }, ...H.map((h) => `${kn2(h.review_recall)} · ${kn2(h.suspend_recall)}`)]);
       rr.push([{ t: 'ROC · PR (운영 순서, A)', o: { bold: true } }, ...H.map((h) => `${f2(h.auc_population_scored.level.roc)} · ${f2(h.auc_population_scored.level.ap)}`)]);
       rr.push([{ t: 'PR 규칙 · AI (A)', o: { bold: true } }, ...H.map((h) => `${f2(h.auc_population_scored.rule.ap)} · ${f2(h.auc_population_scored.anomaly_pct.ap)}`)]);
-      rr.push([{ t: '대비: 기존 3종 ROC · PR (A)', o: { color: C.muted } }, ...['base', 'camo_100', 'camo_50'].map((id) => ({ t: `${f2(lvl(aiCond(id)).roc)} · ${f2(lvl(aiCond(id)).ap)}`, o: { color: C.muted } }))]);
-      smallTable(s, rr, { fs: 12, hfs: 11, colOpts: { 1: cc, 2: cc, 3: cc }, table: { x: 0.55, y: 1.74, w: 6.9, colW: [2.4, 1.5, 1.5, 1.5], rowH: [0.5, 0.37, 0.37, 0.37, 0.37, 0.37, 0.37, 0.37, 0.37] } });
-      text(s, `합성 데이터 기준. 정상 가게 정지 권고는 세 조건 모두 ${AIR.conditions.reduce((a, c) => a + op(c, 'suspend').fp, 0)}건 — 모르는 수법 앞에서 조용해질 뿐 거짓 경보는 늘지 않음. 대비 열은 같은 시드·설정의 기존 3종(순환 평가, docs/ai/metrics.json).`, { x: 0.55, y: 5.36, w: 6.9, h: 0.6, fontSize: 12, color: C.ink, lineSpacingMultiple: 1.05 });
-      const miss = RT_H.missed_unexposed.map((k) => RT_NAME[k] || k);
-      box(s, 7.65, 1.74, 5.13, 3.3, '무엇을 놓쳤나 (사후 분석 — 탐지기는 고치지 않음)', lines([
-        [`${miss.join(' · ')} `, '— 같은 지갑의 기계적 반복(같은 시각·금액), 평소 동네에서 먼 결제를 보는 특징이 없음(가맹점 단위 특징만 씀)'],
-        ['잡힌 둘 ', `— ${RT_AXES.join('·')}: 부록 A 의 수법·주의 사례 설명에 이미 드러난 축. ${RT_BORDER.join('·')}는 평가자 판정 경계(한도액 수법의 변형일 수 있음) — 빼면 ${korN(RT_N_STRICT)} 중 ${korN(RT_HIT_STRICT)}`],
-        ['작성 ', `같은 계열 모델의 별도 AI 세션 · 지시문 원문 커밋(결제 건수 힌트 포함 — 한계) · 패턴 선커밋 ${AIR.git.pattern_commit.commit.slice(0, 7)} → 평가`],
-      ]), { fs: 12, ls: 1.08, fill: C.soft, tcolor: C.accent });
-      box(s, 7.65, 5.16, 5.13, 1.7, '대책 — 라운드 2 후보(미구현)', lines([
-        '같은 지갑·같은 가게 결제의 시각·금액 규칙성(카드 맡기기)',
-        '평소 결제 동네 대비 거리 — 가명 이력만, 개인정보 검토 뒤(카드 대여)',
-        '고치면 라운드 1 결과는 그대로 두고, 새 작성자(사람 외부인)의 새 수법으로 건수 힌트 없이 다시 블라인드',
-      ]), { fs: 11.5, ls: 1.06, fill: C.blueSoft });
+      rr.push([{ t: `대비: 기존 ${AIM.patterns.length}종 ROC · PR (A)`, o: { color: C.muted } }, ...['base', 'camo_100', 'camo_50'].map((id) => ({ t: `${f2(lvl(aiCond(id)).roc)} · ${f2(lvl(aiCond(id)).ap)}`, o: { color: C.muted } }))]);
+      smallTable(s, rr, { fs: 12, hfs: 12, colOpts: { 1: cc, 2: cc, 3: cc }, table: { x: 0.55, y: 1.74, w: 6.9, colW: [2.4, 1.5, 1.5, 1.5], rowH: [0.56, 0.37, 0.37, 0.37, 0.37, 0.37, 0.37, 0.37, 0.42] } });
+      text(s, `정상 가게 정지 권고는 ${AIR.conditions.length}개 조건 모두 ${AIR.conditions.reduce((a, c) => a + op(c, 'suspend').fp, 0)}건 — 모르는 수법 앞에서 조용해질 뿐 거짓 경보는 늘지 않음. 대비 행은 같은 시드·설정의 기존 ${AIM.patterns.length}종(순환 평가).`, { x: 0.55, y: 5.42, w: 6.9, h: 1.0, fontSize: 14, color: C.ink, lineSpacingMultiple: 1.05 });
+      must(['card_custody', 'card_lending'].every((k) => RT_H.missed_unexposed.includes(k)), 'B25: 놓친 둘은 카드 맡기기 · 카드 대여');
+      box(s, 7.65, 1.74, 5.13, 2.62, '무엇을 놓쳤나 (사후 분석 — 탐지기는 고치지 않음)', lines([
+        ['놓친 둘 ', `— 매일 같은 시각·같은 금액의 기계적 반복(${RT_NAME.card_custody}), 평소 동네에서 먼 결제(${RT_NAME.card_lending})를 보는 특징이 없음(가맹점 단위 특징만 씀)`],
+        ['잡힌 둘 ', `— ${RT_AXES.join('·')}: 부록 A 에 이미 드러난 축. ${RT_BORDER.join('·')}는 평가자 판정 경계라 빼면 ${korN(RT_N_STRICT)} 중 ${korN(RT_HIT_STRICT)}`],
+      ]), { fs: 14, tfs: 14, ls: 1.05, fill: C.soft, tcolor: C.accent });
+      box(s, 7.65, 4.48, 5.13, 2.44, '대책 — 라운드 2 후보(미구현)', lines([
+        `같은 지갑·같은 가게 결제의 시각·금액 규칙성(${RT_NAME.card_custody})`,
+        `평소 결제 동네 대비 거리 — 가명 이력만, 개인정보 검토 뒤(${RT_NAME.card_lending})`,
+        '고쳐도 라운드 1 결과는 그대로 두고, 사람 외부인의 새 수법으로 건수 힌트 없이 다시 블라인드',
+      ]), { fs: 14, tfs: 14, ls: 1.05, fill: C.blueSoft });
     },
   },
 ];

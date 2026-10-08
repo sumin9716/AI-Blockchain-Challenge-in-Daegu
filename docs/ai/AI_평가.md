@@ -107,7 +107,7 @@
 - creditcard 는 두 사본(`openml_creditcard/creditcard.arff` · `kaggle_mlg_ulb_creditcard/creditcard.csv`)을 대조했습니다: 행 284,807 · 284,807, 양성 492 · 492, 특징 최대 차이 0.0, 라벨 동일 예. 대조용 사본 `kaggle_mlg_ulb_creditcard/creditcard.csv` 은 선택입니다 — `--download` 는 받지 않고, 폴더에 없으면 이 대조만 생략합니다(평가는 그대로). 받는 경로: 공식(Kaggle 공개 API, 인증 없음) · https://www.kaggle.com/api/v1/datasets/download/mlg-ulb/creditcardfraud (`--verify-download` 가 같은 경로로 받아 sha256 을 대조).
 - 받은 경로 대조(2026-10-07, `docs/ai/external_acquisition.json`): 위 표의 경로와 대조용 사본 경로로 인증 없이 다시 받아 평가에 쓴 파일과 sha256 을 비교했고 5개 중 5개가 같았습니다. Kaggle 원본은 해시를 공개하지 않으므로 '원본과 같다'가 아니라 '이 경로로 다시 받으면 평가에 쓴 파일과 같다'를 확인한다. Kaggle 공개 API 는 GET 이면 서명된 저장소 주소로 넘겨 주지만 HEAD 요청(`curl -I`)에는 404 를 돌려주므로, 확인은 GET 으로 합니다. BAF 는 Kaggle 묶음이 커서 Hugging Face 의 비공식 미러(Base.csv 하나)로 받았습니다 — 미러이므로 원본과의 동일성은 확인하지 못했습니다.
 - 파일은 저장소 밖(`EXTDATA_DIR`, 데이터셋마다 자기 폴더)에 두고 크기·sha256 을 `external.json` 에 고정해, 다음 실행에서 같은 파일인지 확인합니다. 저장소에는 지표 JSON 과 그림만 있습니다. Kaggle 자격 증명은 쓰지 않았습니다.
-- BAF 는 비상업 라이선스(CC BY-NC-SA 4.0)라 이 평가 보고서의 인용에만 쓰고, 사업화를 다루는 발표 자료와 제품 학습 데이터에는 쓰지 않습니다.
+- BAF 는 비상업 라이선스(CC BY-NC-SA 4.0)라 이 평가 보고서의 인용에만 쓰고, 사업화를 다루는 발표 자료와 제품 학습 데이터에는 쓰지 않습니다. 발표 자료(덱·대본·청중용 한 장)는 결과 표·그림뿐 아니라 '외부 데이터 몇 종'·'몇 개 중 몇 개' 같은 개수 집계에서도 BAF 를 빼므로, 그쪽 숫자는 3종(4개 평가)입니다(이 보고서는 4종).
 - 검토했지만 쓰지 않은 데이터: Fraud-Detection-Handbook 모의 거래(단말 단위 부정 시나리오가 있어 가맹점-월 비교에 맞음) — 파일이 Python pickle 이라 읽는 순간 임의 코드가 실행될 수 있어 내려받은 그대로는 열지 않았습니다. IBM TabFormer · UCI Online Retail II 는 받아 두었지만 이번 평가에는 쓰지 않았습니다.
 
 ### 2.4 합성 데이터 생성 규칙 — 합성 데이터 기준

@@ -147,6 +147,16 @@ def fp_phrase(xs: Sequence[int]) -> str:
 # ── 합성 데이터 생성 규칙(모듈에서 읽음) ─────────────────────
 
 
+def deck_datasets(I: "Inputs") -> Dict[str, dict]:
+    """발표 자료(덱·대본·청중용 한 장)에 싣는 외부 데이터 — comparison 의 license_deck_ok 가 거짓(비상업 라이선스 BAF)이면 결과도 개수 집계도 뺀다."""
+    no = {x["dataset"] for x in I.external.get("comparison", []) if x.get("license_deck_ok") is False}
+    return {k: d for k, d in I.external["datasets"].items() if d.get("status") == "ok" and k not in no}
+
+
+def families(ds) -> int:
+    return len({d["folder"] for d in ds})
+
+
 def generation_rules() -> dict:
     sig = inspect.signature(fraud.simulate_month).parameters
     msig = inspect.signature(fraud.simulated_merchants).parameters
@@ -257,7 +267,7 @@ def summary(I: Inputs) -> List[str]:
     if below_triv:
         trivial_txt = (f" Sparkov 두 평가(거래·가맹점-월)에서는 금액만 쓴 자명 기준선보다도 PR AUC 가 낮고, 탐지기를 그대로 적용한 가맹점-월은 ROC AUC 도 "
                        f"{f(mm.get('ours', {}).get('roc'))} < {f((mm.get('trivial') or {}).get('roc'))} 입니다.")
-    L.append(f"3. **외부 벤치마크 — {OTHER}, 방법 참고이며 우리 성능이 아님** — 라벨 있는 공개 사기 데이터 4종({len(ext_ok)}개 평가; creditcard 만 실거래, Sparkov·PaySim·BAF 는 생성기 합성)에서 "
+    L.append(f"3. **외부 벤치마크 — {OTHER}, 방법 참고이며 우리 성능이 아님** — 라벨 있는 공개 사기 데이터 {families(I.external['datasets'][k] for k in ext_ok)}종({len(ext_ok)}개 평가; creditcard 만 실거래, Sparkov·PaySim·BAF 는 생성기 합성)에서 "
              f"같은 방법(강건 z + Isolation Forest, 라벨 없음)의 PR AUC 는 {len(comp)}개 중 {len(below_sup)}개에서 지도 기준선(로지스틱 회귀)보다 낮습니다.{trivial_txt} "
              "이 결과를 우리 성능의 근거로도 일반화의 근거로도 쓰지 않습니다 — 라벨이 쌓이면 지도 모델을 더해야 한다는 근거로만 씁니다.")
     L.append("")
@@ -352,6 +362,7 @@ def section_sources(I: Inputs, rules: dict) -> List[str]:
     L.append(f"### 2.3 외부 벤치마크 데이터 — {OTHER}")
     L.append("")
     acq = (I.external.get("acquisition") or {}).get("sources", {})
+    deck = deck_datasets(I)
     rows = []
     for key, d in I.external["datasets"].items():
         if d.get("status") != "ok":
@@ -365,7 +376,7 @@ def section_sources(I: Inputs, rules: dict) -> List[str]:
         a = acq.get(d.get("folder"), {})
         got = (f"{a.get('kind', '—')} · {a.get('url', d.get('download_url', '—'))} · 다시 받아 sha256 {'일치' if a.get('identical') else ('불일치' if a.get('identical') is False else '대조 안 함')}"
                if a else d.get("download_url", "—"))
-        lic = d["license"] + (" — 발표 자료에는 싣지 않음" if key == "baf" else "")
+        lic = d["license"] + ("" if key in deck else " — 발표 자료에는 싣지 않음")
         rows.append([f"`{key}`", d["name"], d.get("nature") or "—", d["unit"], size, lic, got, d["citation"], sha])
     L += table(["키", "데이터", "성격", "단위", "행 / 양성 (비율)", "라이선스", "받은 경로 · 재다운로드 대조", "인용", "sha256(앞 12자리)"], rows, "lllllllll")
     L.append("")
@@ -387,7 +398,9 @@ def section_sources(I: Inputs, rules: dict) -> List[str]:
         L.append("- 받은 경로 대조 기록 없음 — `eval_external.py --verify-download` 로 만듭니다.")
     L.append("- 파일은 저장소 밖(`EXTDATA_DIR`, 데이터셋마다 자기 폴더)에 두고 크기·sha256 을 `external.json` 에 고정해, 다음 실행에서 같은 파일인지 확인합니다. 저장소에는 지표 JSON 과 그림만 있습니다. "
              "Kaggle 자격 증명은 쓰지 않았습니다.")
-    L.append("- BAF 는 비상업 라이선스(CC BY-NC-SA 4.0)라 이 평가 보고서의 인용에만 쓰고, 사업화를 다루는 발표 자료와 제품 학습 데이터에는 쓰지 않습니다.")
+    L.append("- BAF 는 비상업 라이선스(CC BY-NC-SA 4.0)라 이 평가 보고서의 인용에만 쓰고, 사업화를 다루는 발표 자료와 제품 학습 데이터에는 쓰지 않습니다. "
+             f"발표 자료(덱·대본·청중용 한 장)는 결과 표·그림뿐 아니라 '외부 데이터 몇 종'·'몇 개 중 몇 개' 같은 개수 집계에서도 BAF 를 빼므로, 그쪽 숫자는 "
+             f"{families(deck.values())}종({len(deck)}개 평가)입니다(이 보고서는 {families(d for d in I.external['datasets'].values() if d.get('status') == 'ok')}종).")
     L.append("- 검토했지만 쓰지 않은 데이터: Fraud-Detection-Handbook 모의 거래(단말 단위 부정 시나리오가 있어 가맹점-월 비교에 맞음) — 파일이 Python pickle 이라 읽는 순간 임의 코드가 실행될 수 있어 "
              "내려받은 그대로는 열지 않았습니다. IBM TabFormer · UCI Online Retail II 는 받아 두었지만 이번 평가에는 쓰지 않았습니다.")
     L.append("")
@@ -1289,6 +1302,7 @@ def a1_block(I: Inputs) -> str:
     b = I.M["base"]["operating_points"]["suspend"]
     gen_n = len({d["folder"] for d in ext if not (d.get("nature") or "").startswith("실거래")})
     triv_names = "·".join(sorted({I.external["datasets"][k]["name"].split()[0] for k in triv if k in I.external["datasets"]})) or "—"
+    deck = deck_datasets(I)
     return (f"팀장 피드백(외부·공개 데이터로 근거를 늘리고 혼동행렬·ROC AUC 같은 수치를 달라)과 A1(적절한 데이터와 AI 기술의 효과적 활용)에 맞춰 "
             f"본편 8번과 보조 B13~B16 을 고치고 B23(표준 지표)·B24(공식 집계 보정표 · 외부 공개 사기 데이터)·B25(블라인드 레드팀)를 더했고, 질의응답에 Q25~Q30(외부 데이터 · 합성 대 현실 · 운영 순서 · 블라인드의 한계 · 놓친 수법 · 유병률)을 신설했습니다. "
             f"포화된 '{b['tp']}/{b['tp'] + b['fn']} · 오권고 {b['fp']}/{n(b['fp'] + b['tn'])}' 집계는 하한 확인으로만 두고 같은 결과를 가맹점-월 혼동행렬 · ROC AUC · PR AUC(AP) · 시드-월 부트스트랩 95% CI 로 다시 쟀습니다"
@@ -1299,7 +1313,8 @@ def a1_block(I: Inputs) -> str:
             f"{h['patterns_reviewed_any']}종만 검토 목록에 올렸고(경계 사례를 빼면 {h['n_patterns_excl_borderline']}종 중 {h['patterns_reviewed_any_excl_borderline']}종, 잡힌 것은 모두 부록 A 에 드러난 축), "
             f"정상 가게 정지 권고는 {fp_phrase(I.fp_each())}입니다(같은 정상 한 달을 공유해 합친 {sum(I.fp_each())}건은 독립 증거가 아님). "
             f"여기에 정부 공식 집계(D-F06~D-F08)와의 보정표(정상 결제만 기준 — 건수·심야 쪽으로는 옮겼고 집행액·미사용은 멀어짐), 라벨 있는 공개 사기 데이터 {len(srcs)}종({len(ext)}개 평가 — 다른 도메인, {gen_n}종은 생성기 합성)에서 "
-            f"같은 방법과 지도·자명 기준선의 비교(PR AUC 는 {len(comp)}개 중 {lower}개에서 지도학습보다 낮고, {len(triv)}개({triv_names})에서는 금액만 쓴 기준선보다도 낮음)를 더했습니다. "
+            f"같은 방법과 지도·자명 기준선의 비교(PR AUC 는 {len(comp)}개 중 {lower}개에서 지도학습보다 낮고, {len(triv)}개({triv_names})에서는 금액만 쓴 기준선보다도 낮음)를 더했습니다"
+            f"(덱·대본·청중용 한 장은 비상업 라이선스인 BAF 를 결과와 개수 집계에서 모두 빼 {families(deck.values())}종 {len(deck)}개 평가). "
             f"근거 문서는 `docs/ai/AI_평가.md`. 7.5의 A1 추정 점수는 올리지 않습니다 — 지표와 근거는 늘었지만 여전히 합성 데이터이고 실데이터 검증은 아직이라, 점수는 심사가 다시 매길 몫입니다.")
 
 
@@ -1309,9 +1324,10 @@ def handout_block(I: Inputs) -> str:
     lv, s10 = c10["auc"]["level"], c10["operating_points"]["suspend"]
     h = I.redteam["headline"]["redteam_base"]
     up = max(c["operating_points"]["suspend"]["fpr_ci_exact"][1] for c in I.metrics["conditions"])
-    comp = I.external.get("comparison", [])
+    deck = deck_datasets(I)  # 청중용 한 장도 발표 자료 — 비상업 라이선스(BAF)는 개수 집계에서도 뺀다
+    comp = [x for x in I.external.get("comparison", []) if x["dataset"] in deck]
     lower = sum(1 for x in comp if x["supervised"]["ap"] is not None and x["ours"]["ap"] < x["supervised"]["ap"])
-    fams = len({d["folder"] for d in I.external["datasets"].values() if d.get("status") == "ok"})
+    fams = families(deck.values())
     b = I.M["base"]["operating_points"]["suspend"]
     kpis = [
         (f"PR AUC {f(lv['ap'], 2)}", f"숨기고 부정 1/10일 때(무작위 {f(c10['prevalence'], 2)})"),

@@ -73,6 +73,20 @@ def test_doc_blocks_current():
     assert "120/120 정지 권고" in arch and "3,193건 중 **오탐 0**" in arch  # 기존 표현 유지
 
 
+def test_presentation_counts_exclude_noncommercial_data():
+    # 비상업 라이선스(license_deck_ok 거짓 — BAF)는 '발표 자료에는 싣지 않음' — 청중용 한 장의 개수 집계에서도 빠져야 한다
+    I = rar.Inputs(AI)
+    no = {x["dataset"] for x in I.external["comparison"] if x.get("license_deck_ok") is False}
+    assert no == {"baf"}
+    deck = rar.deck_datasets(I)
+    assert not (set(deck) & no) and deck
+    block = rar.handout_block(I)
+    comp = [x for x in I.external["comparison"] if x["dataset"] in deck]
+    assert f"/{len(comp)}</b>" in block  # 몇 개 중 몇 개 — 분모는 발표 자료에 싣는 평가 수
+    assert f"외부 사기 데이터 {rar.families(deck.values())}종" in block
+    assert "BAF" not in block
+
+
 def test_check_flag(tmp_path, capsys):
     out = tmp_path / "r.md"
     with pytest.raises(SystemExit):
