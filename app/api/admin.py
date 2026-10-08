@@ -19,7 +19,7 @@ from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from pydantic import BaseModel, Field
 
-from ..services import enrollment, issuance, oversight, payments, sessions
+from ..services import codes, enrollment, issuance, oversight, payments, public_demo, sessions
 from . import deps
 
 router = APIRouter(prefix="/api/admin")
@@ -92,7 +92,11 @@ def me(request: Request):
     sess = deps.admin(request)
     out = sessions.admin_view(world, sess)
     out.update({"program": {"name": world.settings.program_name, "ended": world.now() > world.valid_until},
-                "world_id": world.store.world_id, "todo": oversight.todo(world, sess["role"])})
+                "world_id": world.store.world_id, "todo": oversight.todo(world, sess["role"]),
+                "public_demo": bool(world.settings.public_demo)})   # 공개 시연 서버 — 대구시 첫 화면의 [시연 초기화]
+    if world.settings.public_demo:   # 모두에게 영향을 주는 조치의 확인창이 자동 복구 시간을 알린다
+        with world.lock:
+            out["public_demo_status"] = public_demo.status(world)
     return out
 
 
@@ -130,10 +134,12 @@ class RevokeBody(BaseModel):
 class RotateBody(BaseModel):
     compromised: bool = False
     note: str = _note()
+    confirm_public: bool = False   # 공개 시연 서버의 유출 대응 교체 — 모든 방문자의 증명이 멈춘다
 
 
 class NoteBody(BaseModel):
     note: str = _note()
+    confirm_public: bool = False   # 공개 시연 서버의 과거 키 폐기 · 발급기관 정지 — 모든 방문자에게 영향
 
 
 def _identity(check: Optional[IdentityCheck]) -> Optional[dict]:
@@ -185,12 +191,12 @@ def issuer_keys(request: Request):
 
 @router.post("/issuer/keys/rotate", dependencies=ISSUER)
 def issuer_rotate(request: Request, body: RotateBody):
-    return issuance.rotate(deps.get_world(request), _staff(request), body.compromised, body.note)
+    return issuance.rotate(deps.get_world(request), _staff(request), body.compromised, body.note, body.confirm_public)
 
 
 @router.post("/issuer/keys/{thumbprint}/retire", dependencies=ISSUER)
 def issuer_retire(request: Request, body: NoteBody, thumbprint: str = _thumbprint()):
-    return issuance.retire(deps.get_world(request), _staff(request), thumbprint, body.note)
+    return issuance.retire(deps.get_world(request), _staff(request), thumbprint, body.note, body.confirm_public)
 
 
 # iM뱅크 (operator) ---------------------------------------------------
@@ -201,6 +207,7 @@ class SuspendBody(BaseModel):
     note: str = _note()                                         # 내부 메모(필수 — 서비스가 NOTE_REQUIRED)
     checked: List[str] = Field(default_factory=list, max_length=10)
     level_seen: Optional[str] = Field(default=None, max_length=20)
+    confirm_public: bool = False   # 공개 시연 서버에서 방문자가 결제하는 가게를 정지할 때
 
 
 class SettleItem(BaseModel):
@@ -291,9 +298,13 @@ def operator_program(request: Request):
     return oversight.program(deps.get_world(request))
 
 
+class AdvanceBody(BaseModel):
+    confirm_public: bool = False   # 공개 시연 서버에서만 필요 — 모든 방문자의 화면이 사업 종료 상태가 된다
+
+
 @router.post("/operator/program/advance-to-end", dependencies=OPERATOR)
-def operator_advance(request: Request):
-    return oversight.advance(deps.get_world(request), _staff(request))
+def operator_advance(request: Request, body: Optional[AdvanceBody] = None):
+    return oversight.advance(deps.get_world(request), _staff(request), bool(body and body.confirm_public))
 
 
 @router.post("/operator/program/burn", dependencies=OPERATOR)
@@ -310,12 +321,28 @@ def city_issuers(request: Request):
 
 @router.post("/city/issuers/{kid}/suspend", dependencies=CITY)
 def city_issuer_suspend(request: Request, body: NoteBody, kid: str = _kid()):
-    return oversight.set_issuer_active(deps.get_world(request), kid, False, _staff(request), body.note)
+    return oversight.set_issuer_active(deps.get_world(request), kid, False, _staff(request), body.note, body.confirm_public)
 
 
 @router.post("/city/issuers/{kid}/resume", dependencies=CITY)
 def city_issuer_resume(request: Request, body: NoteBody, kid: str = _kid()):
     return oversight.set_issuer_active(deps.get_world(request), kid, True, _staff(request), body.note)
+
+
+class DemoResetBody(BaseModel):
+    confirm: bool = False
+
+
+@router.post("/city/demo-reset", dependencies=CITY)
+def city_demo_reset(request: Request, body: DemoResetBody):
+    """공개 시연 서버만: 시연 세계를 처음 상태로(모든 방문자의 세션·신청·지급이 지워진다). 누른 담당자의 로그인은 잇는다."""
+    world = deps.get_world(request)
+    if not world.settings.public_demo:
+        raise codes.error("NOT_PUBLIC_DEMO")
+    if not body.confirm:
+        raise codes.error("PUBLIC_CONFIRM_REQUIRED")
+    sess = deps.admin(request)
+    return public_demo.reset(world, "대구시 담당자가 시연 초기화", role="city", staff=sess["staff_name"], keep_admin=sess)
 
 
 # 공용 — 예산 (operator · city · auditor) ------------------------------------

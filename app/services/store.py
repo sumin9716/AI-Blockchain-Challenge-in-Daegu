@@ -54,6 +54,11 @@ class Store:
     payment_views: dict = field(default_factory=dict)      # (admin token, shop_id) → 결제 기록 탭을 연 시각 — 정지 전 확인 근거
     actions: list = field(default_factory=list)            # AuditAction  (모든 관리 조치 — 개인정보 없음)
 
+    # 공개 시연 (public_demo.py)
+    demo_disrupted_at: Optional[int] = None                 # 모두에게 영향을 준 조치(사업 종료·유출 대응 키 교체·과거 키 폐기)의 벽시계 — 자동 초기화 기준
+    demo_disrupted_what: str = ""                           # 그 조치 이름 — 자동 초기화 사유에 쓴다
+    demo_restores: dict = field(default_factory=dict)      # ("issuer"|"merchant", 대상) → 자동 재개·해제할 벽시계
+
     def sweep(self, now: Optional[int] = None) -> None:
         """만료된 세션·구청 창구 번호·수령 대기 증명·속도 제한 창·로그인 잠금을 지운다(각 서비스 진입 때 부른다).
 

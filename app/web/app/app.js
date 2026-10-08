@@ -605,8 +605,20 @@
     const next = ctx.query.next;
     const [list, me] = await Promise.all([api.get("/api/citizen/residents"), officeMe().catch(() => null)]);
     const out = h("div", { "aria-live": "polite" });
+    const pool = !!list.pool;   // 공개 시연 서버: 고른 주민의 빈 가구(번호)를 서버가 배정한다
+    const startSession = async (residentId, name) => {
+      const res = await api.post("/api/citizen/office/session", { resident_id: residentId });
+      const to = afterVerify(next);
+      // ① 신청·재발급 화면은 본문(identityLine)에 같은 문장이 있다 — 그때는 토스트로 한 번 더 띄우지 않는다
+      if (to !== "#/apply/eligibility" && to !== "#/recover") {
+        toast(res.notice || `시연 주민 ${name || res.resident.display_name}으로 진행합니다 — 실제 본인확인은 하지 않았습니다.`);
+      } else if (pool && res.resident) {
+        toast(`시연 주민 번호 ${res.resident.resident_id} — 다른 폰에서 이어 할 때 이 번호를 넣으세요.`);
+      }
+      go(to);
+    };
     const cards = list.items.map((r) => {
-      const current = me && me.resident.resident_id === r.resident_id;
+      const current = me && (me.resident.persona || me.resident.resident_id) === r.resident_id;
       const btn = h("button", { type: "button", class: "resident" + (current ? " current" : ""), testid: `resident-${r.resident_id}`,
         "aria-describedby": `hint-${r.resident_id}` },
       h("span", { class: "resident-name" }, r.display_name),
@@ -614,28 +626,52 @@
       current ? h("span", { class: "chip info" }, "지금 진행 중") : null);
       btn.addEventListener("click", () => busy(btn, async () => {
         try {
-          const res = await api.post("/api/citizen/office/session", { resident_id: r.resident_id });
-          const to = afterVerify(next);
-          // ① 신청·재발급 화면은 본문(identityLine)에 같은 문장이 있다 — 그때는 토스트로 한 번 더 띄우지 않는다
-          if (to !== "#/apply/eligibility" && to !== "#/recover") {
-            toast(res.notice || `시연 주민 ${r.display_name}으로 진행합니다 — 실제 본인확인은 하지 않았습니다.`);
-          }
-          go(to);
+          await startSession(r.resident_id, pool ? null : r.display_name);
         } catch (e) {
           fill(out, h("p", { class: "banner danger", role: "alert" }, say(e)));
         }
       }));
       return h("li", null, btn);
     });
+    let resume = null;
+    if (pool) {
+      // 다른 폰(다른 브라우저)에서 같은 가구로 이어 하기 — 분실·기기 변경 재발급 시연
+      const code = h("input", { id: "resident-code", type: "text", testid: "resident-code", maxlength: 20, autocomplete: "off",
+        placeholder: "예: R-101-007", "aria-describedby": "resident-code-help" });
+      const go2 = h("button", { type: "button", class: "btn ghost", testid: "resident-code-go" }, "이 번호로 이어 하기");
+      go2.addEventListener("click", () => busy(go2, async () => {
+        const v = code.value.trim().toUpperCase();
+        if (!/^R-\d{3}-\d{3}$/.test(v)) {
+          fill(out, h("p", { class: "banner danger", role: "alert" }, "시연 주민 번호는 R-101-007 모양입니다."));
+          return;
+        }
+        try {
+          await startSession(v, null);
+        } catch (e) {
+          fill(out, h("p", { class: "banner danger", role: "alert" }, say(e)));
+        }
+      }));
+      // 새 폰으로 옮기는 중(재발급)이면 처음부터 펼친다 — 카드를 고르면 빈 가구(새 번호)가 배정돼 예전 지원금과 이어지지 않는다
+      const recovering = next === "recover" || (!next && journey().mode === "recover");
+      resume = h("details", { class: "card stack tight", testid: "resident-resume", open: recovering },
+        h("summary", null, "다른 폰에서 이어 하기"),
+        h("div", { class: "field" }, h("label", { for: "resident-code" }, "시연 주민 번호"), code,
+          h("p", { class: "help", id: "resident-code-help" }, "처음 폰의 본인 확인 화면이나 안내에 나온 번호(R-101-007 모양)를 넣으세요.")),
+        go2);
+    }
     show(ctx, [
       backLink(S.status && S.status.exists ? "#/home" : "#/welcome", S.status && S.status.exists ? "홈" : "처음으로"),
       h("h1", null, "본인 확인 (모의)"),
       h("p", { class: "banner warn demo-band", testid: "demo-identity-notice" }, list.notice),
       me ? h("div", { class: "card stack tight" },
         h("p", null, `지금 시연 주민 ${me.resident.display_name}으로 진행 중입니다.`),
+        pool ? h("p", { class: "help", testid: "resident-number" }, `시연 주민 번호 ${me.resident.resident_id} — 다른 폰에서 이어 할 때 넣으세요.`) : null,
         h("button", { type: "button", class: "btn primary wide", testid: "verify-continue", onclick: () => go(afterVerify(next)) }, "이대로 계속")) : null,
       h("p", { class: "help" }, "시연에 쓸 데모 주민을 고르세요. 고른 주민의 가구 정보로 서구청이 자격을 확인합니다."),
+      pool ? h("p", { class: "help", testid: "resident-pool-note" },
+        "공개 시연 서버라 여러 사람이 함께 씁니다. 같은 주민을 골라도 사람마다 번호가 다른 가구를 배정하므로 서로 막히지 않습니다(주민마다 500가구, 매일 새벽 초기화).") : null,
       h("ul", { class: "residents" }, cards),
+      resume,
       out,
     ]);
   }

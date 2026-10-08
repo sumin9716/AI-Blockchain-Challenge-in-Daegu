@@ -4,14 +4,20 @@ HOST 가 이 컴퓨터(127.0.0.1 · localhost · ::1)가 아니면 — 같은 �
 기본 관리자 비밀번호·기본 단말 PIN 이면 시작하지 않고, 폰에서 여는 주소(PUBLIC_HOST 또는 PUBLIC_ORIGIN)가
 없으면 Host 허용 목록을 만들 수 없어 시작하지 않는다. 기존 통합 시연 화면(/demo)의 API 는 그래도 이 컴퓨터에서만 받는다.
 
+공개 시연(PUBLIC_DEMO — Render 에서는 기본, 인터넷 누구나 접속)이면 더 엄격하다: 관리자 비밀번호는 역할마다 12자 이상이고
+서로 달라야 하며, 단말 PIN 은 6자리 이상이어야 한다. 실패 잠금은 (클라이언트, 역할)마다 60초 5회라 짧은 비밀번호는 원격에서
+맞혀질 수 있다. 공개 주소는 PUBLIC_ORIGIN → RENDER_EXTERNAL_URL(Render 가 정함) 순서로 찾는다(app/config.py).
+
 uvicorn 의 X-Forwarded-For 처리는 TRUSTED_PROXY 를 적었을 때만 켠다 — 기본값(127.0.0.1 의 전달 헤더를 믿음)이면
-같은 컴퓨터에서 보낸 헤더 한 줄로 클라이언트 주소(루프백 판정·속도 제한 키)가 바뀐다.
+같은 컴퓨터에서 보낸 헤더 한 줄로 클라이언트 주소(루프백 판정·속도 제한 키)가 바뀐다. Render 에서는 TRUSTED_PROXY=render
+(Render 내부망 + Cloudflare 대역, app/config.RENDER_PROXIES)로 둔다.
 """
 import logging
 import os
 import socket
 import sys
 import warnings
+from urllib.parse import urlsplit
 
 import uvicorn
 
@@ -30,6 +36,10 @@ def _port_free(host: str, port: int) -> bool:
         except OSError:
             return False
     return True
+
+
+PUBLIC_PASSWORD_MIN = 12
+PUBLIC_PIN_MIN = 6
 
 
 def startup_check(settings) -> tuple:
@@ -51,6 +61,18 @@ def startup_check(settings) -> tuple:
             problems.append("폰에서 여는 주소를 PUBLIC_HOST 에 적어 주세요.")
         if settings.demo_api_enabled:
             notes.append("기존 통합 시연 화면(/demo)의 API 는 이 컴퓨터에서만 받습니다.")
+    if settings.public_demo and not settings.local_only:
+        passwords = [settings.admin_password(r) for r in ADMIN_ROLES]
+        short = [r for r in ADMIN_ROLES if len(settings.admin_password(r)) < PUBLIC_PASSWORD_MIN]
+        if short:
+            problems.append(f"공개 시연 서버의 관리자 비밀번호는 {PUBLIC_PASSWORD_MIN}자 이상이어야 합니다: "
+                            + ", ".join(f"ADMIN_PASSWORD_{r.upper()}" for r in short))
+        if len(set(passwords)) != len(passwords):
+            problems.append("공개 시연 서버의 ADMIN_PASSWORD_* 네 개는 서로 달라야 합니다.")
+        if len(settings.pos_pin) < PUBLIC_PIN_MIN:
+            problems.append(f"공개 시연 서버의 POS_PIN 은 {PUBLIC_PIN_MIN}자리 이상이어야 합니다.")
+    if settings.public_origin and urlsplit(settings.public_origin).scheme not in ("http", "https"):
+        problems.append("PUBLIC_ORIGIN 은 https://주소 모양이어야 합니다.")
     if settings.public_origin and settings.demo_api_enabled:
         notes.append("리버스 프록시를 거친 요청은 기존 통합 시연 화면(/demo)의 API 를 쓸 수 없습니다.")
     if settings.public_origin and not settings.trusted_proxy:
@@ -69,6 +91,8 @@ def main() -> int:
         return 1
     for line in notes:
         print(line)
+    if settings.public_demo:
+        print("공개 시연 모드: 데모 주민 가구 배정 · 대기 신청 자동 반려 · 모두에게 영향을 주는 조치의 확인과 자동 복구 · 자동 초기화를 켭니다.")
     host, port = settings.host, settings.port
     if not _port_free(host, port):
         print(f"포트 {port} 이 이미 사용 중입니다. PORT={port + 1} 로 다시 켜 주세요.")

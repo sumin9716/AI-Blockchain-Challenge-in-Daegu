@@ -1,14 +1,16 @@
 """고정 창 계수기와 실패 잠금(APP_SPLIT 4.5). 상태는 `world.store` 에 두므로 `World.reset()` 이 함께 지운다.
 
-클라이언트 키는 라우터가 넘기는 `request.client.host` 다(`app.api.deps.client_key`). 잠금 키에 클라이언트를 넣어,
-남이 틀려서 그 역할·가게 전체가 잠기는 일(잠금의 악용)을 막는다.
+클라이언트 키는 라우터가 넘기는 `request.client.host` 다(`app.api.deps.client_key` — IPv6 는 /64 대역으로 묶는다).
+잠금 키에 클라이언트를 넣어, 남이 틀려서 그 역할·가게 전체가 잠기는 일(잠금의 악용)을 막는다.
 
 | 대상 | 한도 | 넘으면 | 부르는 곳 |
 |---|---|---|---|
 | 결제 번호 조회 실패 | 클라이언트별 1분 20회 · 전체 1분 300회(넘으면 그 1분에 실패가 있는 클라이언트만) | 429 TOO_MANY_ATTEMPTS | `check_payment_lookup` → (번호 없음) `note_payment_lookup_failure` |
 | 지원 신청 요청 번호 | 클라이언트별 1분 30회 | 429 TOO_MANY_ATTEMPTS | `check_application_challenge` |
+| 구청 창구 모의 로그인(공개 시연만) | 클라이언트별 1분 20회 | 429 TOO_MANY_ATTEMPTS | `check_office_session` |
 | 관리자 로그인 실패 | (클라이언트, 역할) 60초 5회 → 60초 잠금 | 429 LOGIN_LOCKED | services/sessions.py |
 | 단말 로그인 실패 | (클라이언트, 가게) 60초 5회 → 60초, (클라이언트) 10분 20회 → 10분 | 429 LOGIN_LOCKED | services/sessions.py |
+| 단말 로그인 실패(전체) | 전체 10분 200회(넘으면 그 10분에 실패가 있는 클라이언트만) | 429 TOO_MANY_ATTEMPTS | `check_pos_global` → `note_pos_failure` |
 """
 from __future__ import annotations
 
@@ -19,6 +21,9 @@ from . import clock, codes
 PAY_LOOKUP_PER_CLIENT = 20
 PAY_LOOKUP_GLOBAL = 300
 APP_CHALLENGE_PER_CLIENT = 30
+OFFICE_SESSION_PER_CLIENT = 20   # 한 클라이언트가 10분(residents.POOL_IDLE_SECONDS)에 잡을 수 있는 가구 200 < 주민당 500
+POS_FAIL_GLOBAL = 200            # 단말 PIN 실패 전체 한도(10분) — 주소를 바꿔 가며 PIN 을 맞히는 것을 늦춘다
+POS_FAIL_WINDOW = 600
 MINUTE = 60
 
 
@@ -68,6 +73,33 @@ def check_application_challenge(store, client: str) -> None:
     """요청 번호를 만들 때마다 부른다(이 호출도 센다). 대기 1,000개 상한(CHALLENGE_LIMIT)은 요청 번호 저장소의 몫이다."""
     if hit(store, "app-challenge", client, MINUTE) > APP_CHALLENGE_PER_CLIENT:
         raise codes.error("TOO_MANY_ATTEMPTS")
+
+
+# 구청 창구 모의 로그인 ---------------------------------------------
+
+
+def check_office_session(store, client: str) -> None:
+    """창구 세션을 만들 때마다 부른다(이 호출도 센다). 세션 수 상한(sessions.CITIZEN_SESSION_LIMIT)은 세션 저장소의 몫이다."""
+    if hit(store, "office-session", client, MINUTE) > OFFICE_SESSION_PER_CLIENT:
+        raise codes.error("TOO_MANY_ATTEMPTS", "본인 확인을 너무 자주 했습니다. 1분 뒤 다시 해 주세요.")
+
+
+# 단말 PIN 실패 전체 한도 --------------------------------------------
+
+
+def check_pos_global(store, client: str) -> None:
+    """단말 로그인 전에 부른다. 전체 실패가 10분에 POS_FAIL_GLOBAL 번을 넘으면, 그 10분에 실패한 적 있는 클라이언트만 429.
+
+    실패한 적 없는 클라이언트(처음 PIN 을 바르게 넣는 가게)는 막지 않는다 — 전체 한도가 서비스 거부가 되지 않게(D12 와 같다).
+    """
+    if count(store, "pos-fail", client, POS_FAIL_WINDOW) and count(store, "pos-fail-all", "*", POS_FAIL_WINDOW) >= POS_FAIL_GLOBAL:
+        raise codes.error("TOO_MANY_ATTEMPTS", "단말 로그인 실패가 너무 많습니다. 10분 뒤 다시 해 주세요.")
+
+
+def note_pos_failure(store, client: str) -> None:
+    """PIN 이 틀렸을 때 부른다."""
+    hit(store, "pos-fail", client, POS_FAIL_WINDOW)
+    hit(store, "pos-fail-all", "*", POS_FAIL_WINDOW)
 
 
 # 실패 잠금 -----------------------------------------------------

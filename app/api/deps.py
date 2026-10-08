@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import ipaddress
 import re
 from urllib.parse import urlsplit
 
@@ -28,8 +29,19 @@ def get_world(request: Request):
 
 
 def client_key(request: Request) -> str:
-    """속도 제한·로그인 잠금의 클라이언트 키."""
-    return request.client.host if request.client else "unknown"
+    """속도 제한·로그인 잠금의 클라이언트 키. IPv6 는 /64 대역으로 묶는다 — 가정·휴대폰 하나가 /64 를 통째로 받으므로,
+    주소 끝을 바꿔 가며 잠금(단말 PIN 등)을 피하지 못하게. IPv4 에 실린 IPv6(::ffff:a.b.c.d)는 IPv4 로 본다."""
+    host = request.client.host if request.client else "unknown"
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return host
+    if ip.version == 6:
+        if ip.ipv4_mapped is not None:
+            return str(ip.ipv4_mapped)
+        if not ip.is_loopback:
+            return str(ipaddress.ip_network(f"{ip}/64", strict=False))
+    return host
 
 
 def _session(request: Request, kind: str) -> dict:
@@ -97,8 +109,8 @@ def is_https(request: Request) -> bool:
     """브라우저가 https 로 연 요청인가 — 세션 쿠키의 Secure 기준.
 
     uvicorn 이 본 scheme 이 https 이면(직접 TLS, 또는 TRUSTED_PROXY 가 넘긴 X-Forwarded-Proto) 그렇다. 리버스 프록시
-    (Hugging Face Space 등)가 그 헤더를 넘기지 않거나 프록시 주소를 TRUSTED_PROXY 로 믿지 않아 앱에는 http 로 보여도,
-    공개 주소(PUBLIC_ORIGIN)가 https 이고 요청의 Host 가 그 호스트면 브라우저는 https 로 연 것이다.
+    (Render 등)가 그 헤더를 넘기지 않거나 프록시 주소를 TRUSTED_PROXY 로 믿지 않아 앱에는 http 로 보여도,
+    공개 주소(PUBLIC_ORIGIN — 없으면 RENDER_EXTERNAL_URL)가 https 이고 요청의 Host 가 그 호스트면 브라우저는 https 로 연 것이다.
     """
     if request.url.scheme == "https":
         return True

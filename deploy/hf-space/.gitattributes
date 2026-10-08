@@ -1,5 +1,0 @@
-# Space 에 올리는 실행 설정은 윈도우에서 받아도 LF 로 둔다(CRLF 면 컨테이너의 sh 가 start.sh 를 읽지 못한다)
-*.sh        text eol=lf
-Dockerfile  text eol=lf
-*.py        text eol=lf
-*.md        text eol=lf

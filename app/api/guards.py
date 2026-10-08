@@ -5,7 +5,8 @@
    testserver(TestClient 기본값) 중 하나가 아니면 400 BAD_HOST. DNS rebinding(evil.example 을 127.0.0.1 로 풀어
    같은 출처인 척하기)을 막는다. Starlette TrustedHostMiddleware 는 `[::1]:8700` 을 `[` 로 잘라 IPv6 를 다루지
    못해 직접 만들었다. `[::1]` 로 여는 것은 지원하지 않는다(127.0.0.1 로 연다). 막은 Host 는 서로 다른 값 5개까지
-   서버 로그에 남긴다(리버스 프록시가 공개 주소와 다른 Host 를 넘길 때 원인을 찾게).
+   서버 로그에 남긴다(리버스 프록시가 공개 주소와 다른 Host 를 넘길 때 원인을 찾게). 상태 확인 경로(/healthz)는
+   Host 를 보지 않는다 — 아무것도 바꾸지 않고 "ok" 만 돌려주므로, 배포 플랫폼의 상태 확인이 어떤 Host 로 와도 맞게.
 2. **DEMO_API_ENABLED=0** 이면 /demo · /static/demo/* · 기존 /api/* 17개를 404 로 닫는다.
    `SERVE_SELFTEST=1` 이 아니면 /static/shared/selftest.html 도 404 다(같은 출처의 지갑 DB 를 건드리는 시험 화면).
 3. **기존 /api/* 17개는 루프백 클라이언트만**(127.0.0.1 · ::1 · testclient) — 아니면 403 DEMO_LOCAL_ONLY.
@@ -19,9 +20,9 @@
 5. **응답 헤더** — 모든 응답에 nosniff. 새 화면·정적 파일·새 API 에 CSP · Referrer-Policy · COOP ·
    Permissions-Policy, /demo · /static/demo/* 에는 frame-ancestors 'none' 과 X-Frame-Options 만(지금 화면이
    Google Fonts·style 속성을 써서 전체 CSP 는 걸지 않는다). 구청 창구 · 관리자 · 단말 API 는 Cache-Control: no-store.
-   Hugging Face Space(SPACE_HOST 가 있을 때)에서만 frame-ancestors 를 'none' 대신 https://huggingface.co 로 둔다 —
-   Space 페이지가 앱을 iframe 으로 싣는다. /demo 의 X-Frame-Options 는 그때 뺀다(DENY 는 출처를 골라 허용할 수 없다).
-   iframe 안은 제3자 문맥이라 SameSite=Strict 세션 쿠키가 실리지 않는다 — 로그인은 직접 주소(https://<SPACE_HOST>)에서 한다.
+
+리버스 프록시(TRUSTED_PROXY) 뒤에서는 첫 요청 한 번만 프록시 진단 한 줄을 서버 로그에 남긴다 — 프록시 주소를 믿었는지,
+X-Forwarded-For 가 몇 단계였는지, 손님 주소로 무엇을 골랐는지(공인/사설만). 손님마다 속도 제한 키가 따로 잡히는지 확인용이다.
 
 CORS 미들웨어는 두지 않는다 — 다른 출처의 스크립트는 응답을 읽지 못하고, 프리플라이트가 필요한 요청은 실패한다.
 경로는 비교하기 전에 정규화한다(`//` 줄이기 · `.`·`..` 풀기 · 소문자) — 정적 파일은 `/static//shared/selftest.html`
@@ -62,7 +63,7 @@ DEMO_HEADERS = (
     ("content-security-policy", "frame-ancestors 'none'"),
     ("x-frame-options", "DENY"),
 )
-HF_SPACE_EMBEDDER = "https://huggingface.co"   # Space 페이지(huggingface.co/spaces/…)가 앱을 iframe 으로 싣는 곳
+HEALTH_PATH = "/healthz"   # 배포 플랫폼의 상태 확인(render.yaml healthCheckPath) — Host 검사를 하지 않는다
 
 # 리버스 프록시가 붙이는 헤더 — 하나라도 있으면 실제 클라이언트는 이 컴퓨터가 아니다
 FORWARD_HEADERS = ("forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip")
@@ -72,10 +73,11 @@ _fallback_settings = None
 log = logging.getLogger("daegu-wallet")
 BAD_HOST_LOG_LIMIT = 5
 _bad_hosts_logged: set = set()
+_proxy_noted = False   # 프록시 진단을 남겼는가(서버마다 한 번)
 
 
 def note_bad_host(value: Optional[str]) -> None:
-    """막은 Host 를 서버 로그에 남긴다(서로 다른 값 BAD_HOST_LOG_LIMIT 개까지). 리버스 프록시(Hugging Face Space 등)가
+    """막은 Host 를 서버 로그에 남긴다(서로 다른 값 BAD_HOST_LOG_LIMIT 개까지). 리버스 프록시(Render 등)가
     공개 주소와 다른 Host 를 넘기면 손님 화면에는 400 만 보이므로, 서버를 켠 사람이 여기서 원인을 찾는다."""
     shown = (value or "")[:100]
     if shown in _bad_hosts_logged or len(_bad_hosts_logged) >= BAD_HOST_LOG_LIMIT:
@@ -83,6 +85,36 @@ def note_bad_host(value: Optional[str]) -> None:
     _bad_hosts_logged.add(shown)
     log.warning("허용하지 않는 Host 로 온 요청을 400 으로 막았습니다: %r — 손님이 여는 주소라면 PUBLIC_HOST 나 PUBLIC_ORIGIN 에 "
                 "적어 주세요.", shown)
+
+
+def _ip_kind(value) -> str:
+    try:
+        ip = ipaddress.ip_address(str(value or ""))
+    except ValueError:
+        return "주소 아님"
+    return "공인" if ip.is_global else "사설"
+
+
+def note_proxy(scope, settings) -> None:
+    """TRUSTED_PROXY 를 켠 서버에서 전달 헤더가 붙은 첫 요청 한 번만 진단 한 줄을 남긴다(주소 값은 남기지 않는다).
+
+    uvicorn 이 프록시를 믿었으면 scope 의 client 가 손님(공인 주소)으로, scheme 이 https 로 바뀌어 있다. 손님 자리에
+    사설 주소가 남아 있으면 프록시 주소가 TRUSTED_PROXY 밖이다 — 모든 손님이 한 클라이언트로 세어진다.
+    """
+    global _proxy_noted
+    if _proxy_noted or not settings.trusted_proxy:
+        return
+    headers = Headers(scope=scope)
+    xff = headers.get("x-forwarded-for")
+    if xff is None:
+        return
+    _proxy_noted = True
+    client = (scope.get("client") or (None,))[0]
+    kind = _ip_kind(client)
+    log.warning("프록시 진단(첫 요청 한 번): X-Forwarded-For %d단계 · 손님 주소로 고른 값은 %s 주소 · scheme=%s · "
+                "X-Forwarded-Proto=%s%s", len([x for x in xff.split(",") if x.strip()]), kind, scope.get("scheme"),
+                headers.get("x-forwarded-proto") or "없음",
+                "" if kind == "공인" else " — 프록시 주소가 TRUSTED_PROXY 밖이면 모든 손님이 한 클라이언트로 세어집니다")
 
 
 def canonical(path: str) -> str:
@@ -96,24 +128,14 @@ def is_demo_path(path: str) -> bool:
     return path == "/demo" or path.startswith("/static/demo/")
 
 
-def frame_ancestors(settings) -> str:
-    """CSP frame-ancestors 값. Hugging Face Space(SPACE_HOST)에서만 Space 페이지 한 곳을 허용하고, 그 밖에는 'none'."""
-    return HF_SPACE_EMBEDDER if getattr(settings, "space_host", "") else "'none'"
-
-
-def headers_for(path: str, settings=None) -> list:
-    """이 경로의 응답에 붙일 보안 헤더(이름은 소문자). settings 가 없으면 iframe 을 막는 기본 정책이다."""
+def headers_for(path: str) -> list:
+    """이 경로의 응답에 붙일 보안 헤더(이름은 소문자)."""
     path = canonical(path)
     out = [("x-content-type-options", "nosniff")]
-    ancestors = frame_ancestors(settings)
     if is_demo_path(path):
-        out += DEMO_HEADERS if ancestors == "'none'" else [("content-security-policy", f"frame-ancestors {ancestors}")]
+        out += DEMO_HEADERS
     elif path not in LEGACY_PATHS:
-        if ancestors == "'none'":
-            out += APP_HEADERS
-        else:
-            csp = CSP_APP.replace("frame-ancestors 'none'", f"frame-ancestors {ancestors}")
-            out += [(k, csp if k == "content-security-policy" else v) for k, v in APP_HEADERS]
+        out += APP_HEADERS
     if path.startswith(NO_STORE_PREFIXES):
         out.append(("cache-control", "no-store"))
     return out
@@ -202,6 +224,8 @@ def problem(scope, settings) -> Optional[tuple]:
     """막아야 하면 (HTTP 상태, 코드, 메시지)."""
     path, method = canonical(scope["path"]), scope["method"]
     headers = Headers(scope=scope)
+    if path == HEALTH_PATH and method in ("GET", "HEAD"):
+        return None
     if host_of(headers.get("host")) not in allowed_hosts(settings):
         return 400, "BAD_HOST", "허용하지 않는 주소로 들어온 요청입니다."
     if not settings.demo_api_enabled and (path in LEGACY_PATHS or is_demo_path(path)):
@@ -231,7 +255,8 @@ class GuardMiddleware:
             await self.app(scope, receive, send)
             return
         settings = _settings(scope)
-        extra = headers_for(scope["path"], settings)
+        extra = headers_for(scope["path"])
+        note_proxy(scope, settings)
         blocked = problem(scope, settings)
         if blocked:
             status, code, message = blocked

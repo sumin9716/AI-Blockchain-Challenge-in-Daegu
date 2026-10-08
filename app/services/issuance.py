@@ -20,7 +20,7 @@ import jwt
 
 from .. import sdjwt
 from ..chain import to_bytes32
-from . import clock, codes, residents
+from . import clock, codes, public_demo, residents
 from .common import note_ok as _note_ok
 from .common import tx_view as _tx_view
 
@@ -40,12 +40,13 @@ _THUMB = re.compile(r"^0x[0-9a-fA-F]{64}$")
 
 def _st(world):
     world.store.sweep()
+    public_demo.expire_stale_requests(world)   # 공개 시연에서만 — 오래된 대기 신청을 닫는다
     return world.store
 
 
 def _mask(name: str) -> str:
-    """'박서연 (데모)' → '박*연'. 대장 화면에 이름 전체를 펼치지 않는다."""
-    base = (name or "").replace("(데모)", "").strip()
+    """'박서연 (데모)'·'박서연 (데모 007)' → '박*연'. 대장 화면에 이름 전체를 펼치지 않는다."""
+    base = re.sub(r"\(데모[^)]*\)", "", name or "").strip()
     if len(base) <= 1:
         return base or "—"
     if len(base) == 2:
@@ -584,27 +585,37 @@ def keys(world) -> dict:
         return {"current": current, "items": items}
 
 
-def rotate(world, staff: str, compromised: bool = False, note: Optional[str] = None) -> dict:
-    """POST /api/admin/issuer/keys/rotate — 정기 교체는 이전 키 증명을 유지, 유출 대응은 그 증명과 지원금 사용을 바로 멈춘다."""
+def rotate(world, staff: str, compromised: bool = False, note: Optional[str] = None, confirm_public: bool = False) -> dict:
+    """POST /api/admin/issuer/keys/rotate — 정기 교체는 이전 키 증명을 유지, 유출 대응은 그 증명과 지원금 사용을 바로 멈춘다.
+
+    공개 시연: 유출 대응 교체는 모든 방문자의 증명을 멈추므로 confirm_public 이 있어야 하고, 정해 둔 시간 뒤 세계가 처음
+    상태로 돌아간다(public_demo.note_disrupted).
+    """
     with world.lock:
         _st(world)
+        if compromised:
+            public_demo.require_confirm(world, confirm_public)
         old = "0x" + world.issuer.thumbprint.hex()
         affected = _valid_with_key(world, old) if compromised else 0
         out = world.rotate_issuer_key(bool(compromised), timeline=False)   # 새 흐름은 /demo 타임라인에 쓰지 않는다
+        if compromised:
+            public_demo.note_disrupted(world, "유출 대응 키 교체")
         _record(world, staff, "issuer.rotate_key", out["new"],
                 (note or "").strip() or ("유출 대응 교체" if compromised else "정기 교체"), out["tx"])
         return {"old": out["old"], "new": out["new"], "old_retired": out["old_retired"], "affected_credentials": affected,
                 "tx": _tx_view(out["tx"])}
 
 
-def retire(world, staff: str, thumbprint: str, note: Optional[str] = None) -> dict:
-    """POST /api/admin/issuer/keys/{thumbprint}/retire — 유출된 과거 키 폐기."""
+def retire(world, staff: str, thumbprint: str, note: Optional[str] = None, confirm_public: bool = False) -> dict:
+    """POST /api/admin/issuer/keys/{thumbprint}/retire — 유출된 과거 키 폐기(공개 시연은 rotate 의 유출 대응과 같다)."""
     with world.lock:
         _st(world)
         if not isinstance(thumbprint, str) or not _THUMB.match(thumbprint):
             raise codes.error("BAD_REQUEST", "키 지문 형식이 올바르지 않습니다.")
+        public_demo.require_confirm(world, confirm_public)
         affected = _valid_with_key(world, thumbprint)
         out = world.retire_issuer_key(thumbprint)
+        public_demo.note_disrupted(world, "과거 키 폐기")
         _record(world, staff, "issuer.retire_key", out["retired"], (note or "").strip() or "과거 키 폐기", out["tx"])
         return {"retired": out["retired"], "affected_credentials": affected, "tx": _tx_view(out["tx"])}
 

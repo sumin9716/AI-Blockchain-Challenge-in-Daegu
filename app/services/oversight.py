@@ -19,7 +19,7 @@ from typing import Optional
 from .. import evidence
 from ..chain import to_bytes32
 from ..world import OUTSIDE_MERCHANT, MerchantDirectory
-from . import clock, codes
+from . import clock, codes, public_demo
 from .common import KST
 from .common import directory as _directory
 from .common import note_ok as _note_ok
@@ -69,6 +69,7 @@ def todo(world, role: str) -> list:
     with world.lock:
         st = world.store
         if role == "issuer":
+            public_demo.expire_stale_requests(world)
             pending = [q for q in st.requests.values() if q["status"] == "pending"]
             return [{"key": "issuer.requests", "label": "발급 신청", "count": sum(1 for q in pending if not q["report_lost"])},
                     {"key": "issuer.lost", "label": "분실 신고", "count": sum(1 for q in pending if q["report_lost"])}]
@@ -181,11 +182,18 @@ def scan(world, staff: str) -> dict:
     """POST /api/admin/operator/fraud/scan — 모의 가맹점 120곳의 한 달치 모의 거래와 실제 결제를 함께 분석한다(시연).
 
     걸러 낸 가맹점마다 검토 사건을 연다. 체인에 아무것도 정지하지 않는다 — 정지는 담당자가 결제 기록을 본 뒤에 한다.
+
+    world.lock 은 짧게만 잡는다: 모의 거래 생성·Isolation Forest 계산은 잠금 밖에서, 모의 가맹점 등록은 10곳씩 나눠서
+    (World.monitor_prepare · monitor_run). 공개 시연 서버(0.1 CPU)에서 첫 분석이 수십 초 걸려도 다른 방문자는 멈추지 않는다.
     """
+    registered = world.monitor_prepare()
     with world.lock:
-        world.monitor_simulate(timeline=False)
-        registered = int(world.sim_registered)
-        rep = world.monitor_scan(timeline=False)
+        if not world.sim:   # 준비와 이 사이에 세계가 초기화됐다
+            raise codes.error("SCAN_STALE")
+        job = world.monitor_job()
+    report = world.monitor_run(job)
+    with world.lock:
+        rep = world.monitor_finish(job, report, timeline=False)
         for r in rep["rows"]:
             if r["level"] in ("정지 권고", "확인 필요"):
                 _case(world, r["shop_id"], fresh=True)
@@ -283,12 +291,18 @@ def _decision_view(d: dict) -> dict:
 
 
 def suspend(world, shop_id: str, staff: str, viewer: Optional[str], body: dict) -> dict:
-    """POST …/merchants/{shop_id}/suspend — 이용 정지. 결제 기록을 이 로그인에서 30분 안에 연 뒤에만."""
+    """POST …/merchants/{shop_id}/suspend — 이용 정지. 결제 기록을 이 로그인에서 30분 안에 연 뒤에만.
+
+    공개 시연: 방문자가 결제하는 가게(모의 가맹점이 아닌 곳)는 confirm_public 이 있어야 하고, 정지는 모두
+    restore_minutes 뒤 자동 해제된다(public_demo.schedule_restore).
+    """
     with world.lock:
         body = body or {}
         m = _merchant(world, shop_id)
         if m.get("demo"):
             raise codes.error("NO_MERCHANT", "화이트리스트 밖 업소는 정지할 대상이 아닙니다.")
+        if not m.get("simulated"):
+            public_demo.require_confirm(world, bool(body.get("confirm_public")))
         note, public_reason = body.get("note"), body.get("public_reason")
         if not _note_ok(note) or not _note_ok(public_reason):
             raise codes.error("NOTE_REQUIRED")
@@ -309,6 +323,7 @@ def suspend(world, shop_id: str, staff: str, viewer: Optional[str], body: dict) 
         d = _decision(world, c, "suspend", staff, note, tx=out["tx"], checked=checked, level_seen=body.get("level_seen"),
                       viewed_at=viewed, public_reason=public_reason.strip())
         record_action(world, "operator", staff, "operator.suspend", shop_id, note.strip(), out["tx"])
+        public_demo.schedule_restore(world, "merchant", shop_id)
         return {"shop_id": shop_id, "suspended": True, "case": _case_view(c), "tx": _tx_view(out["tx"]),
                 "decision": _decision_view(d)}
 
@@ -324,6 +339,7 @@ def restore(world, shop_id: str, staff: str, body: dict) -> dict:
         if _active(world, shop_id):
             raise codes.error("NOT_SUSPENDED", "정지된 가맹점이 아닙니다.")
         out = world.set_merchant_suspended(shop_id, False, note.strip(), staff, timeline=False)
+        public_demo.cancel_restore(world, "merchant", shop_id)
         c = _case(world, shop_id)
         c.update(status="restored")
         d = _decision(world, c, "restore", staff, note, tx=out["tx"])
@@ -433,15 +449,20 @@ def program(world) -> dict:
         return {"valid_until": int(world.valid_until), "chain_now": now, "ended": now > world.valid_until,
                 "days_left": max(0, math.ceil((world.valid_until - now) / 86400)), "beneficiaries": len(holding),
                 "outstanding": int(v.totalSupply().call()), "expired_total": int(v.expiredTotal().call()),
-                "local": world.settings.chain_mode == "local"}
+                "local": world.settings.chain_mode == "local", "public_demo": public_demo.status(world)}
 
 
-def advance(world, staff: str) -> dict:
-    """POST …/program/advance-to-end — 로컬 EVM 시각을 종료일 뒤로(되돌릴 수 없다)."""
+def advance(world, staff: str, confirm_public: bool = False) -> dict:
+    """POST …/program/advance-to-end — 로컬 EVM 시각을 종료일 뒤로(되돌릴 수 없다).
+
+    공개 시연(여러 방문자가 한 세계를 씀)에서는 confirm_public 이 있어야 하고, 정해 둔 시간 뒤 세계가 처음 상태로 돌아간다.
+    """
     with world.lock:
+        public_demo.require_confirm(world, confirm_public)
         out = world.advance_to_end()
+        public_demo.note_ended(world)
         record_action(world, "operator", staff, "operator.advance", "사업 종료", "시연: 체인 시각을 종료일 뒤로")
-        return out
+        return {**out, "public_demo": public_demo.status(world)}
 
 
 def burn(world, staff: str) -> dict:
@@ -482,18 +503,27 @@ def issuers(world) -> dict:
         return {"items": items}
 
 
-def set_issuer_active(world, kid: str, active: bool, staff: str, note: str) -> dict:
-    """POST /api/admin/city/issuers/{kid}/suspend|resume — governor 의 setIssuerActive. 사유 필수."""
+def set_issuer_active(world, kid: str, active: bool, staff: str, note: str, confirm_public: bool = False) -> dict:
+    """POST /api/admin/city/issuers/{kid}/suspend|resume — governor 의 setIssuerActive. 사유 필수.
+
+    공개 시연: 정지는 모든 방문자의 신청·결제를 멈추므로 confirm_public 이 있어야 하고 restore_minutes 뒤 자동 재개된다.
+    """
     with world.lock:
         if kid != world.issuer.kid:
             raise codes.error("UNKNOWN_ISSUER", "신뢰 목록에 없는 발급기관입니다.")
         if not _note_ok(note):
             raise codes.error("NOTE_REQUIRED")
+        if not active:
+            public_demo.require_confirm(world, confirm_public)
         now_active = bool(world.chain.registry.functions.isActiveIssuer(to_bytes32(kid)).call())
         if now_active == bool(active):
             raise codes.error("ALREADY_ACTIVE" if active else "ALREADY_SUSPENDED",
                               "이미 신뢰 목록에서 활성인 발급기관입니다." if active else "이미 정지된 발급기관입니다.")
         out = world.set_issuer_active(kid, bool(active))
+        if active:
+            public_demo.cancel_restore(world, "issuer", kid)
+        else:
+            public_demo.schedule_restore(world, "issuer", kid)
         record_action(world, "city", staff, "city.issuer_resume" if active else "city.issuer_suspend", kid, note.strip(), out["tx"])
         return {"kid": kid, "active": bool(active), "tx": _tx_view(out["tx"])}
 

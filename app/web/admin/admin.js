@@ -462,6 +462,23 @@
   const PUBLIC_HELP = "대상자 화면에 그대로 보입니다.";
   const MEMO_HELP = "기관 안에서만 봅니다. 대상자에게 보이지 않습니다.";
 
+  /** 공개 시연 서버(여러 방문자가 한 세계를 씀)에서 모두에게 영향을 주는 조치의 확인창 덧붙임 — 아니면 null.
+   *  what: 무엇이 멈추는지, undo(status): 언제 저절로 돌아가는지. 서버도 confirm_public 이 없으면 422 로 거절한다. */
+  function publicGuard(what, undo) {
+    if (!S.me || !S.me.public_demo) return null;
+    const st = S.me.public_demo_status || {};
+    const back = undo ? undo(st) : "";
+    return {
+      body: [h("p", { class: "banner warn", testid: "public-warning" }, `공개 시연 서버입니다 — ${what}`),
+        back ? h("p", { class: "muted small" }, back) : null],
+      checks: [{ name: "public", label: "모든 방문자의 시연에 영향을 주는 것을 압니다", required: true, testid: "confirm-public" }],
+    };
+  }
+  const resetLater = (st) => (st.end_reset_minutes
+    ? `${num(st.end_reset_minutes)}분 뒤 시연 세계가 자동으로 처음 상태로 돌아갑니다(대구시 담당자는 바로 초기화할 수 있습니다).`
+    : "대구시 담당자가 [시연 초기화]를 누르거나 다음 자동 초기화 때까지 이 상태가 이어집니다.");
+  const restoreLater = (what) => (st) => (st.restore_minutes ? `${num(st.restore_minutes)}분 뒤 자동으로 ${what}.` : "");
+
   async function programInfo(force) {
     if (!S.program || force) S.program = await api.get("/api/admin/operator/program");
     return S.program;
@@ -1133,27 +1150,31 @@
     }, (ans) => api.post("/api/admin/issuer/keys/rotate", { compromised: false, note: ans.values.note }),
     (out) => ({ parts: ["서명키를 바꿨습니다", `새 키 ${hex(out.new)}`, "이전 키로 발급한 증명은 계속 쓸 수 있습니다"], tx: out.tx })));
 
-    leak.addEventListener("click", () => act(ctx, leak, {
+    let leakGuard = null;
+    leak.addEventListener("click", () => act(ctx, leak, (leakGuard = publicGuard("지금 접속한 모든 방문자의 증명과 지원금 사용이 멈춥니다.", resetLater), {
       title: "유출 대응으로 서명키를 바꿀까요?",
       body: [h("p", null, "새 서명키를 만들고, 지금 키를 신뢰 목록에서 바로 뺍니다."),
         h("p", { class: "strong" }, `이전 키로 발급한 증명 ${num(current.valid_credentials || 0)}건과 그 지원금 사용이 바로 멈춥니다. 해당 가구는 재발급을 받아야 합니다.`),
-        h("p", { class: "muted small" }, "되돌릴 수 없습니다.")],
+        h("p", { class: "muted small" }, "되돌릴 수 없습니다."), ...(leakGuard ? leakGuard.body : [])],
       fields: [{ name: "note", label: "사유", required: true, minLength: 5, multiline: true, rows: 2, testid: "reason-input", help: MEMO_HELP }],
+      checks: leakGuard ? leakGuard.checks : undefined,
       okLabel: "유출 대응 교체", danger: true,
-    }, (ans) => api.post("/api/admin/issuer/keys/rotate", { compromised: true, note: ans.values.note }),
+    }), (ans) => api.post("/api/admin/issuer/keys/rotate", { compromised: true, note: ans.values.note, confirm_public: !!leakGuard }),
     (out) => ({ parts: ["서명키를 바꿨습니다", `새 키 ${hex(out.new)}`, `이전 키로 발급한 증명 ${num(out.affected_credentials)}건 사용 멈춤`], tx: out.tx })));
 
     const rows = data.items.map((k) => {
       const retire = !k.current && k.trusted_onchain ? h("button", { type: "button", class: "btn danger small", testid: "action-retire" }, "과거 키 폐기…") : null;
       if (retire) {
-        retire.addEventListener("click", () => act(ctx, retire, {
+        let guard = null;
+        retire.addEventListener("click", () => act(ctx, retire, (guard = publicGuard("이 키로 발급받은 모든 방문자의 증명과 지원금 사용이 멈춥니다.", resetLater), {
           title: "과거 서명키를 폐기할까요?",
           body: [h("p", { class: "mono" }, k.thumbprint),
             h("p", { class: "strong" }, `이 키로 발급한 유효 증명 ${num(k.valid_credentials)}건과 그 지원금 사용이 바로 멈춥니다. 해당 가구는 재발급을 받아야 합니다.`),
-            h("p", { class: "muted small" }, "되돌릴 수 없습니다.")],
+            h("p", { class: "muted small" }, "되돌릴 수 없습니다."), ...(guard ? guard.body : [])],
           fields: [{ name: "note", label: "사유", required: true, minLength: 5, multiline: true, rows: 2, testid: "reason-input", help: MEMO_HELP }],
+          checks: guard ? guard.checks : undefined,
           okLabel: "과거 키 폐기", danger: true,
-        }, (ans) => api.post(url("/api/admin/issuer/keys", k.thumbprint, "retire"), { note: ans.values.note }),
+        }), (ans) => api.post(url("/api/admin/issuer/keys", k.thumbprint, "retire"), { note: ans.values.note, confirm_public: !!guard }),
         (out) => ({ parts: ["과거 서명키를 폐기했습니다", `${hex(out.retired)}`, `이 키로 발급한 증명 ${num(out.affected_credentials)}건 사용 멈춤`], tx: out.tx })));
       }
       return h("tr", { testid: `row-${k.thumbprint}` },
@@ -1192,6 +1213,7 @@
     if (!ctx.alive()) return;
     renderChrome(ctx.path);
     body.append(todoPanel(S.me.todo, true));
+    if (S.me.role === "city" && S.me.public_demo) body.append(demoResetCard(ctx));
     if (S.me.role === "operator") {
       // 마지막 분석 한 줄(다시 분석하지 않는다)
       try {
@@ -1205,6 +1227,23 @@
             idleTodo(S.me.todo) ? null : h("a", { href: "#/operator/review", class: "btn primary", testid: "start-review" }, "부정 의심 검토에서 시작")));
       } catch (_) { /* 한 줄 안내라 실패해도 첫 화면은 그대로 */ }
     }
+  }
+
+  /** 공개 시연 서버(PUBLIC_DEMO)에서만: 대구시 담당자의 [시연 초기화] — 모든 방문자의 세션·신청·지급을 지우고 처음 상태로. */
+  function demoResetCard(ctx) {
+    const btn = h("button", { type: "button", class: "btn danger", testid: "action-demo-reset" }, "시연 초기화");
+    btn.addEventListener("click", () => act(ctx, btn, {
+      title: "시연 세계를 처음 상태로 돌릴까요?",
+      body: [h("p", { class: "strong" }, "공개 시연 서버의 모든 기록(시민 신청·발급·지급·결제·관리 조치)이 지워지고 체인도 새로 시작합니다."),
+        h("p", null, "다른 방문자의 로그인은 끊기고, 시민 앱의 지갑은 [처음부터 다시]로 새로 만들어야 합니다. 이 로그인은 이어집니다.")],
+      checks: [{ name: "confirm", label: "모든 방문자의 시연이 처음으로 돌아가는 것을 압니다", required: true, testid: "confirm-public" }],
+      okLabel: "초기화", danger: true,
+    }, () => api.post("/api/admin/city/demo-reset", { confirm: true }),
+    () => ({ parts: ["시연 세계를 처음 상태로 돌렸습니다", "새 시연 환경이 시작됐습니다"] })));
+    return h("section", { class: "card stack tight", testid: "demo-reset" },
+      h("h2", null, "공개 시연 초기화"),
+      h("p", { class: "muted small" }, "여러 방문자가 함께 쓰는 공개 시연 서버입니다. 매일 새벽에도 자동으로 처음 상태로 돌아갑니다."),
+      h("div", { class: "row" }, btn));
   }
 
   // ── 지원 신청 결과 ──────────────────────────────────────────
@@ -1568,7 +1607,11 @@
     }
 
     if (suspend) {
-      suspend.addEventListener("click", () => act(ctx, suspend, {
+      // 공개 시연: 방문자가 결제하는 가게(모의 가맹점이 아닌 곳)는 확인 체크를 받는다. 정지는 모두 정해 둔 시간 뒤 자동 해제된다.
+      const simulated = !!shop && shop.source === "모의";
+      let guard = null;
+      suspend.addEventListener("click", () => act(ctx, suspend, (guard = simulated ? null
+        : publicGuard("이 가게에서 결제하는 모든 방문자의 결제가 멈춥니다.", restoreLater("해제합니다")), {
         title: `${name} 이용을 정지할까요?`,
         body: [
           h("p", null, `확인한 항목: ${checkedLabels().join(" · ")}${item ? " · 분석 등급 " + item.level : ""}`),
@@ -1577,15 +1620,19 @@
             ? "실존 가맹점입니다 — 시연이라도 의심 표시를 남기지 않는 것이 원칙입니다."
             : MESSAGES.REAL_MERCHANT_PROTECTED) : null,
           presets(["결제 기록 확인 중입니다."]),
+          ...(guard ? guard.body : []),
+          simulated && S.me.public_demo && (S.me.public_demo_status || {}).restore_minutes
+            ? h("p", { class: "muted small" }, `공개 시연 서버라 ${num(S.me.public_demo_status.restore_minutes)}분 뒤 자동으로 해제됩니다.`) : null,
         ],
         fields: [
           { name: "public_reason", label: "가맹점에 보일 사유", required: true, minLength: 5, multiline: true, rows: 2, maxLength: 200, testid: "public-reason-input", help: "가맹점 단말의 정지 띠에 그대로 보입니다." },
           { name: "note", label: "내부 메모", required: true, minLength: 5, multiline: true, rows: 3, testid: "reason-input", help: "iM뱅크 안에서만 봅니다. 결정 기록에 남습니다." },
         ],
+        checks: guard ? guard.checks : undefined,
         okLabel: "이용 정지", danger: true,
-      }, (ans) => api.post(url("/api/admin/operator/merchants", shopId, "suspend"), {
+      }), (ans) => api.post(url("/api/admin/operator/merchants", shopId, "suspend"), {
         public_reason: ans.values.public_reason, note: ans.values.note, checked: CHECKS.map(([k]) => k).filter((k) => checked.has(k)),
-        level_seen: item ? item.level : null,
+        level_seen: item ? item.level : null, confirm_public: !!guard,
       }), (out) => ({ parts: ["이용을 정지했습니다", out.case ? `사건 번호 ${out.case.case_no}` : null], tx: out.tx })));
     }
     if (dismiss) {
@@ -1853,13 +1900,20 @@
     if (!ctx.alive()) return;
     const advance = p.local ? h("button", { type: "button", class: "btn danger", testid: "action-advance", disabled: p.ended }, "시연: 체인 시각을 종료일 뒤로") : null;
     const burn = h("button", { type: "button", class: "btn primary", testid: "action-burn", disabled: !p.ended || !p.outstanding }, "미사용 잔액 소각");
+    const pub = p.public_demo && p.public_demo.enabled ? p.public_demo : null;   // 공개 시연 서버(여러 방문자가 한 세계를 씀)
     if (advance) {
       advance.addEventListener("click", () => act(ctx, advance, {
         title: "체인 시각을 사업 종료일 뒤로 옮길까요?",
-        body: [h("p", { class: "strong" }, "되돌릴 수 없습니다. 이 서버의 모든 화면(/demo 포함)에서 사업이 끝난 상태가 됩니다. 처음부터 하려면 서버를 다시 켜야 합니다."),
-          h("p", { class: "muted small" }, "로컬 시연 체인에서만 할 수 있습니다.")],
+        body: pub
+          ? [h("p", { class: "strong" }, "공개 시연 서버입니다. 지금 접속한 모든 방문자의 시민 앱·단말·콘솔이 사업 종료 상태가 됩니다."),
+            h("p", null, pub.end_reset_minutes
+              ? `${num(pub.end_reset_minutes)}분 뒤 시연 세계가 자동으로 처음 상태로 돌아갑니다(대구시 담당자는 바로 초기화할 수 있습니다).`
+              : "대구시 담당자가 [시연 초기화]를 누르거나 다음 자동 초기화 때까지 이 상태가 이어집니다.")]
+          : [h("p", { class: "strong" }, "되돌릴 수 없습니다. 이 서버의 모든 화면(/demo 포함)에서 사업이 끝난 상태가 됩니다. 처음부터 하려면 서버를 다시 켜야 합니다."),
+            h("p", { class: "muted small" }, "로컬 시연 체인에서만 할 수 있습니다.")],
+        checks: pub ? [{ name: "public", label: "모든 방문자의 시연이 사업 종료 상태가 되는 것을 압니다", required: true, testid: "confirm-public" }] : undefined,
         okLabel: "종료일 뒤로 옮기기", danger: true,
-      }, () => api.post("/api/admin/operator/program/advance-to-end", {}),
+      }, () => api.post("/api/admin/operator/program/advance-to-end", pub ? { confirm_public: true } : {}),
       () => ({ parts: ["체인 시각을 사업 종료일 뒤로 옮겼습니다", "사업 기간이 끝났습니다"] })));
     }
     burn.addEventListener("click", () => act(ctx, burn, {
@@ -1989,18 +2043,21 @@
       const btn = it.active
         ? h("button", { type: "button", class: "btn danger small", testid: "action-issuer-suspend" }, "정지…")
         : h("button", { type: "button", class: "btn primary small", testid: "action-issuer-resume" }, "재개…");
-      btn.addEventListener("click", () => act(ctx, btn, it.active ? {
+      let guard = null;
+      btn.addEventListener("click", () => act(ctx, btn, it.active ? (guard = publicGuard("지금 접속한 모든 방문자의 지원 신청·결제가 멈춥니다.", restoreLater("재개합니다")), {
         title: `${it.name} — 신뢰 목록에서 정지할까요?`,
         body: [h("p", { class: "strong" }, "정지하면 서구청 증명으로 하는 지원 신청·결제가 모두 멈추고, 서구청의 폐기도 막힙니다."),
-          h("p", { class: "muted small" }, "재개하면 다시 쓸 수 있습니다.")],
+          h("p", { class: "muted small" }, "재개하면 다시 쓸 수 있습니다."), ...(guard ? guard.body : [])],
         fields: [{ name: "note", label: "사유", required: true, minLength: 5, multiline: true, rows: 2, testid: "reason-input", placeholder: "예: 발급 절차 점검" }],
+        checks: guard ? guard.checks : undefined,
         okLabel: "정지", danger: true,
-      } : {
+      }) : {
         title: `${it.name} — 다시 신뢰 목록에 올릴까요?`,
         body: [h("p", null, "재개하면 서구청 증명으로 하는 지원 신청·결제와 폐기가 다시 됩니다.")],
         fields: [{ name: "note", label: "사유", required: true, minLength: 5, multiline: true, rows: 2, testid: "reason-input", placeholder: "예: 점검 완료" }],
         okLabel: "재개",
-      }, (ans) => api.post(url("/api/admin/city/issuers", it.kid, it.active ? "suspend" : "resume"), { note: ans.values.note }),
+      }, (ans) => api.post(url("/api/admin/city/issuers", it.kid, it.active ? "suspend" : "resume"),
+        it.active ? { note: ans.values.note, confirm_public: !!guard } : { note: ans.values.note }),
       (out) => ({ parts: [out.active ? "발급기관을 다시 신뢰 목록에 올렸습니다" : "발급기관을 신뢰 목록에서 정지했습니다", it.name], tx: out.tx })));
       return h("tr", { testid: `row-${it.kid}` },
         h("td", null, h("div", { class: "strong" }, it.name),

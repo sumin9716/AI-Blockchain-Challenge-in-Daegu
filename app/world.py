@@ -34,6 +34,8 @@ from .config import ROOT, Settings
 
 log = logging.getLogger("daegu-wallet.world")
 LOG_BATCH = 2000   # 공개 RPC(Amoy)는 넓은 블록 범위의 get_logs 를 거부한다 — 이 크기로 나눠 읽는다
+SIM_REGISTER_CHUNK = 10   # 결제 분석(monitor_prepare)이 모의 가맹점을 체인에 올릴 때 한 번에 잠금을 잡는 곳 수
+SCAN_STALE_MESSAGE = "분석하는 동안 시연 세계가 초기화됐습니다. [결제 분석]을 다시 눌러 주세요."
 _RANGE_ERROR_HINTS = ("range", "limit", "exceed", "too many", "too large", "response size", "10000", "-32005")
 _NOT_RANGE_HINTS = ("rate limit", "rate-limit", "ratelimit", "429", "compute unit", "quota")   # 속도 제한 — 범위 문제가 아니다
 
@@ -330,14 +332,18 @@ class World:
     # 초기화 ------------------------------------------------
 
     def reset(self) -> None:
-        """처음 상태로. /api/demo/reset 도 이것을 부르므로 새 앱의 세션·신청·기록(store)도 함께 지워진다(설계 L8)."""
+        """처음 상태로. /api/demo/reset 도 이것을 부르므로 새 앱의 세션·신청·기록(store)도 함께 지워진다(설계 L8).
+
+        로컬 체인은 새 EVM 배포·화이트리스트 등록(가장 무거운 부분)을 잠금 밖에서 끝낸 뒤 잠금 안에서 한 번에 바꿔 끼운다 —
+        공개 시연 서버(0.1 CPU)에서 초기화가 수십 초 걸려도 그동안 다른 방문자의 요청이 멈추지 않게(초기화 전 세계로 답한다).
+        """
+        s = self.settings
+        fresh = self._fresh_local_chain() if s.chain_mode == "local" else None
         with self.lock:
             from .services import residents
 
-            s = self.settings
             self.wallet = HolderWallet()
             self.operator = ProgramOperator()
-            self.merchants = MerchantDirectory.load(s.whitelist_gungu)
             self.timeline: list = []
             self.last_disclose: list = []
             self.monitor_report: Optional[dict] = None
@@ -345,21 +351,26 @@ class World:
             self.sim_registered = 0   # 마지막 monitor_simulate 가 체인에 새로 등록한 모의 가맹점 수
             residents.reset()         # 모의 판정의 자격 상실 표시도 메모리다(설계 L18)
 
-            if s.chain_mode != "local":
+            if fresh is None:
+                self.merchants = MerchantDirectory.load(s.whitelist_gungu)
                 self._attach_testnet()
             else:
-                self.chain = Chain.connect(s)   # local: 프로세스 안 EVM 에 매번 새로 배포
+                self.chain, self.issuer, self.merchants = fresh   # local: 프로세스 안 EVM 에 매번 새로 배포
                 self.valid_until = int(self.chain.valid_until)
                 self.deploy_block = 0
-                self.issuer = IssuerOffice(kid="daegu-seogu", name="대구광역시 서구청", gungu="서구")
-                r = self.chain.registry.functions
-                self.chain.transact(
-                    "서구청을 발급기관 신뢰 목록에 등록",
-                    r.registerIssuer(self.issuer.issuer_id, self.chain.roles["issuer"], self.issuer.thumbprint, self.issuer.name),
-                    "governor",
-                )
-                self._register_whitelist()
             self._new_store()
+
+    def _fresh_local_chain(self) -> tuple:
+        """새 로컬 EVM 배포 + 서구청 등록 + 공공데이터 가맹점 화이트리스트 → (chain, issuer, merchants). 세계를 건드리지 않는다."""
+        s = self.settings
+        merchants = MerchantDirectory.load(s.whitelist_gungu)
+        chain = Chain.connect(s)
+        issuer = IssuerOffice(kid="daegu-seogu", name="대구광역시 서구청", gungu="서구")
+        r = chain.registry.functions
+        chain.transact("서구청을 발급기관 신뢰 목록에 등록",
+                       r.registerIssuer(issuer.issuer_id, chain.roles["issuer"], issuer.thumbprint, issuer.name), "governor")
+        self._register_whitelist(chain, merchants)
+        return chain, issuer, merchants
 
     def _new_store(self) -> None:
         """새 앱의 메모리 상태(Store)와 체인 색인(ChainIndex). 색인은 처음 부를 때 배포 블록부터 읽는다."""
@@ -421,12 +432,13 @@ class World:
         write_private(tmp, json.dumps(doc, indent=1))
         tmp.replace(path)
 
-    def _register_whitelist(self) -> None:
-        v = self.chain.voucher.functions
-        rows = self.merchants.eligible_for_whitelist()
+    @staticmethod
+    def _register_whitelist(chain: Chain, merchants: "MerchantDirectory") -> None:
+        v = chain.voucher.functions
+        rows = merchants.eligible_for_whitelist()
         for i in range(0, len(rows), 100):
             chunk = rows[i:i + 100]
-            self.chain.transact(
+            chain.transact(
                 f"공공데이터 가맹점 화이트리스트 반영 ({i + 1}–{i + len(chunk)})",
                 v.setMerchants(
                     [MerchantDirectory.address(m["shop_id"]) for m in chunk],
@@ -437,7 +449,7 @@ class World:
                 "operator",
             )
             for m in chunk:
-                self.merchants.whitelist[m["shop_id"]] = m
+                merchants.whitelist[m["shop_id"]] = m
 
     def _event(self, step: str, title: str, detail: str = "", tx: Optional[dict] = None) -> None:
         """/demo 시연 타임라인. 새 흐름(시민 앱·관리자 콘솔)은 여기에 쓰지 않는다 — /api/state 로 나가기 때문이다."""
@@ -846,17 +858,10 @@ class World:
             payments, truth, merchants, children, _labels = fraud.simulate_month(
                 seed=seed, max_per_payment=self.settings.max_per_payment,
                 monthly_amount=self.settings.monthly_amount, window_end=end)
-            v = self.chain.voucher.functions
-            # 체인에 이미 활성인 모의 가맹점은 건너뛴다 — rpc 모드에서 서버를 켤 때마다 120곳(약 0.23 POL)을 다시 등록하던 문제
-            new = [m for m in merchants if m["shop_id"] not in self.merchants.extra
-                   and not v.merchants(MerchantDirectory.address(m["shop_id"])).call()[0]]
+            new = self._unregistered_sim(merchants)
             self.sim_registered = len(new)
             for i in range(0, len(new), 100):
-                chunk = new[i:i + 100]
-                self._tx(f"모의 가맹점 화이트리스트 등록 ({i + 1}–{i + len(chunk)}, 부정사용 탐지 시연용)", v.setMerchants(
-                    [MerchantDirectory.address(m["shop_id"]) for m in chunk],
-                    [to_bytes32(f"sim:{m['shop_id']}") for m in chunk],
-                    [to_bytes32(m["type"]) for m in chunk], True), "operator")
+                self._register_sim(new[i:i + 100], i)
             for m in merchants:
                 self.merchants.extra[m["shop_id"]] = m
             self.sim = {"seed": seed, "window_end": end, "payments": payments, "truth": truth, "children": children, "real": None}
@@ -864,6 +869,57 @@ class World:
             if timeline:
                 self._event("simulate", f"모의 거래 {len(payments):,}건 생성 (가맹점 {len(merchants)}곳, 30일)")
             return self._sim_summary()
+
+    def _unregistered_sim(self, merchants: list) -> list:
+        """아직 체인에 올리지 않은 모의 가맹점(잠금 안에서 부른다). 체인에 이미 활성인 곳은 건너뛴다 — rpc 모드에서 서버를
+        켤 때마다 120곳(약 0.23 POL)을 다시 등록하던 문제."""
+        v = self.chain.voucher.functions
+        return [m for m in merchants if m["shop_id"] not in self.merchants.extra
+                and not v.merchants(MerchantDirectory.address(m["shop_id"])).call()[0]]
+
+    def _register_sim(self, chunk: list, start: int) -> None:
+        v = self.chain.voucher.functions
+        self._tx(f"모의 가맹점 화이트리스트 등록 ({start + 1}–{start + len(chunk)}, 부정사용 탐지 시연용)", v.setMerchants(
+            [MerchantDirectory.address(m["shop_id"]) for m in chunk],
+            [to_bytes32(f"sim:{m['shop_id']}") for m in chunk],
+            [to_bytes32(m["type"]) for m in chunk], True), "operator")
+
+    def monitor_prepare(self, seed: int = 7, chunk: int = SIM_REGISTER_CHUNK) -> int:
+        """monitor_simulate 와 같은 결과를 잠금을 짧게 여러 번 잡아 만든다(관리자 콘솔의 결제 분석 — services/oversight.scan).
+
+        공개 시연 서버(0.1 CPU)에서 모의 가맹점 120곳 등록을 한 트랜잭션으로 하면 잠금을 수십 초 잡아 모든 방문자가 멈춘다.
+        모의 거래 생성은 잠금 밖에서, 체인 등록은 chunk 곳씩 나눠 그사이 다른 요청이 잠금을 얻게 한다. 체인에 새로 등록한 수.
+        그사이 세계가 초기화되면 409 SCAN_STALE(다시 누르면 된다).
+        """
+        with self.lock:
+            if self._real_configured() or (self.sim and self.sim["seed"] == seed):
+                self.monitor_simulate(seed, timeline=False)   # 실데이터 적재(한 번) 또는 이미 만든 모의 거래
+                return int(self.sim_registered)
+            chain = self.chain
+        end = _now()
+        payments, truth, merchants, children, _labels = fraud.simulate_month(
+            seed=seed, max_per_payment=self.settings.max_per_payment, monthly_amount=self.settings.monthly_amount, window_end=end)
+        registered = 0
+        for i in range(0, len(merchants), chunk):
+            with self.lock:
+                if self.chain is not chain:
+                    raise DemoError("SCAN_STALE", SCAN_STALE_MESSAGE, 409)
+                new = self._unregistered_sim(merchants[i:i + chunk])
+                if new:
+                    self._register_sim(new, i)
+                    registered += len(new)
+                for m in merchants[i:i + chunk]:
+                    self.merchants.extra[m["shop_id"]] = m
+            time.sleep(0.001)   # 기다리던 요청이 잠금을 얻을 틈
+        with self.lock:
+            if self.chain is not chain:
+                raise DemoError("SCAN_STALE", SCAN_STALE_MESSAGE, 409)
+            if not (self.sim and self.sim["seed"] == seed):   # 동시에 누른 다른 분석이 먼저 만들었으면 그것을 쓴다
+                self.sim = {"seed": seed, "window_end": end, "payments": payments, "truth": truth, "children": children,
+                            "real": None}
+                self.monitor_report = None
+            self.sim_registered = registered
+            return registered
 
     # 실데이터 ------------------------------------------------
 
@@ -969,36 +1025,53 @@ class World:
         with self.lock:
             if not self.sim:
                 self.monitor_simulate(timeline=timeline)
-            payments = self.sim["payments"] + self._onchain_payments()
-            directory = {**self.merchants.whitelist, **self.merchants.extra, OUTSIDE_MERCHANT["shop_id"]: OUTSIDE_MERCHANT}
-            children = {**self.sim["children"], **self.operator.children}
-            report = fraud.detect(payments, directory, max_per_payment=self.settings.max_per_payment,
-                                  window_end=self.sim["window_end"] if self.sim.get("real") else max(self.sim["window_end"], _now()),
-                                  seed=self.sim["seed"],
-                                  children=children or None)
-            for r in report["rows"]:
-                r["real"] = bool(directory.get(r["shop_id"], {}).get("real"))
-            if self.sim["truth"]:   # 합성 거래에만 정답지가 있다. 실데이터에는 심어 둔 패턴이 없으므로 평가하지 않는다
-                ev = fraud.evaluate(report, self.sim["truth"])
-                patterns = {**fraud.FRAUD_PATTERNS, **fraud.BENIGN_EDGE}
-                rows = {r["shop_id"]: r for r in report["rows"]}
-                report["answer_key"] = [
-                    {"shop_id": sid, "name": self.merchants.extra[sid]["name"], "pattern": role, "description": patterns[role],
-                     "fraud": role in fraud.FRAUD_PATTERNS, "detected_level": rows[sid]["level"] if sid in rows else "데이터 부족"}
-                    for sid, role in self.sim["truth"].items()
-                ]
-                report["evaluation"] = ev
-                report["source"] = "simulated"
-            else:
-                report["source"] = "real"
-                report["real"] = {k: self.sim["real"].get(k) for k in ("source_file", "rows_in", "rows_out", "date_range", "dropped")}
-            report["scanned_at"] = _now()
-            self.monitor_report = report
-            n = report["counts"]
-            if timeline:
-                self._event("scan", "AI가 30일 결제 패턴을 분석",
-                            f"정지 권고 {n.get('정지 권고', 0)} · 확인 필요 {n.get('확인 필요', 0)} — 온체인 조치는 담당자가 결정합니다.")
-            return report
+            job = self.monitor_job()
+            return self.monitor_finish(job, self.monitor_run(job), timeline=timeline)
+
+    def monitor_job(self) -> dict:
+        """탐지 입력의 사본(잠금 안에서 부른다, 모의 거래가 있어야 한다). 무거운 계산(monitor_run)은 잠금 밖에서 할 수 있다."""
+        sim = self.sim
+        return {"sim": sim, "payments": list(sim["payments"]) + self._onchain_payments(),
+                "directory": {**self.merchants.whitelist, **self.merchants.extra, OUTSIDE_MERCHANT["shop_id"]: OUTSIDE_MERCHANT},
+                "children": {**sim["children"], **self.operator.children},
+                "window_end": sim["window_end"] if sim.get("real") else max(sim["window_end"], _now()),
+                "max_per_payment": self.settings.max_per_payment}
+
+    @staticmethod
+    def monitor_run(job: dict) -> dict:
+        """Isolation Forest 탐지와 정답지 대조. 세계를 건드리지 않으므로 잠금 없이 돈다(공개 시연에서 다른 방문자를 세우지 않게)."""
+        sim, directory = job["sim"], job["directory"]
+        report = fraud.detect(job["payments"], directory, max_per_payment=job["max_per_payment"],
+                              window_end=job["window_end"], seed=sim["seed"], children=job["children"] or None)
+        for r in report["rows"]:
+            r["real"] = bool(directory.get(r["shop_id"], {}).get("real"))
+        if sim["truth"]:   # 합성 거래에만 정답지가 있다. 실데이터에는 심어 둔 패턴이 없으므로 평가하지 않는다
+            ev = fraud.evaluate(report, sim["truth"])
+            patterns = {**fraud.FRAUD_PATTERNS, **fraud.BENIGN_EDGE}
+            rows = {r["shop_id"]: r for r in report["rows"]}
+            report["answer_key"] = [
+                {"shop_id": sid, "name": directory[sid]["name"], "pattern": role, "description": patterns[role],
+                 "fraud": role in fraud.FRAUD_PATTERNS, "detected_level": rows[sid]["level"] if sid in rows else "데이터 부족"}
+                for sid, role in sim["truth"].items()
+            ]
+            report["evaluation"] = ev
+            report["source"] = "simulated"
+        else:
+            report["source"] = "real"
+            report["real"] = {k: sim["real"].get(k) for k in ("source_file", "rows_in", "rows_out", "date_range", "dropped")}
+        report["scanned_at"] = _now()
+        return report
+
+    def monitor_finish(self, job: dict, report: dict, *, timeline: bool = True) -> dict:
+        """계산한 결과를 싣는다(잠금 안). 계산하는 사이 세계가 초기화됐거나 모의 거래가 바뀌었으면 409 SCAN_STALE."""
+        if self.sim is not job["sim"]:
+            raise DemoError("SCAN_STALE", SCAN_STALE_MESSAGE, 409)
+        self.monitor_report = report
+        n = report["counts"]
+        if timeline:
+            self._event("scan", "AI가 30일 결제 패턴을 분석",
+                        f"정지 권고 {n.get('정지 권고', 0)} · 확인 필요 {n.get('확인 필요', 0)} — 온체인 조치는 담당자가 결정합니다.")
+        return report
 
     def set_merchant_suspended(self, shop_id: str, suspended: bool, note: str = "", staff: Optional[str] = None,
                                *, timeline: bool = True) -> dict:

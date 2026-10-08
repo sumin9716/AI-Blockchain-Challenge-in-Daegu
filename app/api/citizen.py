@@ -16,7 +16,8 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from pydantic import BaseModel, Field
 
 from .. import matching
-from ..services import enrollment, issuance, payments, residents, sessions
+from ..world import DemoError
+from ..services import enrollment, issuance, payments, ratelimit, residents, sessions
 from . import deps
 
 router = APIRouter(prefix="/api/citizen")
@@ -37,8 +38,10 @@ def match(body: matching.Situation):
 
 
 @router.get("/residents")
-def demo_residents():
-    return residents.list_demo()
+def demo_residents(request: Request):
+    out = residents.list_demo()
+    out["pool"] = bool(deps.get_world(request).settings.public_demo)   # 공개 시연: 고른 주민의 빈 가구(번호)를 배정한다
+    return out
 
 
 @router.get("/merchants")
@@ -67,9 +70,24 @@ class OfficeSessionBody(BaseModel):
 @router.post("/office/session")
 def office_login(request: Request, response: Response, body: OfficeSessionBody):
     world = deps.get_world(request)
-    resident = residents.get(body.resident_id)   # 없으면 404 UNKNOWN_RESIDENT
-    out = sessions.create_citizen(world, body.resident_id, resident=resident)
     old = request.cookies.get(deps.COOKIES["citizen"][0])
+    resident_id = body.resident_id
+    with world.lock:   # 가구 배정과 세션 만들기를 한 번에 — 같은 카드를 동시에 고른 두 사람이 같은 가구를 받지 않게
+        if world.settings.public_demo:
+            # 속도 제한은 공개 시연에서만(같은 와이파이 시연·시험은 지금처럼) — 누구나 할 수 있는 모의 로그인이 가구·세션을
+            # 불리지 못하게. 가구 배정보다 먼저 센다(막힌 요청이 가구를 잡거나 오래된 세션을 끊지 않게).
+            ratelimit.check_office_session(world.store, deps.client_key(request))
+        if world.settings.public_demo and resident_id in residents.RESIDENTS:
+            # 공개 시연: 카드(데모 주민)를 고르면 그 주민의 빈 가구를 준다. 지금 세션이 같은 주민의 가구면 그대로 잇는다.
+            keep = ""
+            if old:
+                try:
+                    keep = sessions.get(world, "citizen", old)["resident_id"]
+                except DemoError:
+                    keep = ""
+            resident_id = residents.assign(world, resident_id, keep=keep)   # 다 찼으면 409 POOL_EXHAUSTED
+        resident = residents.get(resident_id)   # 없으면 404 UNKNOWN_RESIDENT
+        out = sessions.create_citizen(world, resident_id, resident=resident)
     if old:
         sessions.delete(world, "citizen", old)   # 다른 데모 주민을 고르면 예전 창구 세션은 끝낸다
     deps.set_session_cookie(response, request, "citizen", out.pop("token"), sessions.CITIZEN_TTL)

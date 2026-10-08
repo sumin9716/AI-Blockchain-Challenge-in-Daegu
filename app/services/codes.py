@@ -74,6 +74,11 @@ ERRORS = {
     "ALREADY_SUSPENDED": (409, "이미 그 상태입니다."),
     "NOT_SUSPENDED": (409, "이미 그 상태입니다."),
     "ALREADY_ACTIVE": (409, "이미 그 상태입니다."),
+    # 공개 시연(app/services/public_demo.py)
+    "PUBLIC_CONFIRM_REQUIRED": (422, "공개 시연 서버에서는 모든 방문자에게 영향을 주는 조치라 확인 항목을 체크해야 합니다."),
+    "NOT_PUBLIC_DEMO": (404, "공개 시연 서버에서만 쓰는 기능입니다."),
+    "SCAN_STALE": (409, "분석하는 동안 시연 세계가 초기화됐습니다. [결제 분석]을 다시 눌러 주세요."),
+    "POOL_EXHAUSTED": (409, "오늘 시연 가구를 모두 썼습니다 — 대구시 담당자가 [시연 초기화]를 누르면 다시 쓸 수 있습니다."),
     # 기존 코드(app/world.py) — 상태는 그대로 400
     "NOT_LOCAL": (400, "테스트넷에서는 체인 시각을 옮길 수 없습니다."),
     "NO_KEY": (400, "서구청이 쓴 적 없는 키입니다."),
@@ -88,7 +93,7 @@ CITIZEN_CODES = (
     # 모든 경로
     "BAD_ORIGIN", "BAD_HOST", "BAD_REQUEST", "INTERNAL",
     # 구청 창구(세션)
-    "AUTH_REQUIRED", "SESSION_EXPIRED", "UNKNOWN_RESIDENT", "NOT_FOUND",
+    "AUTH_REQUIRED", "SESSION_EXPIRED", "UNKNOWN_RESIDENT", "NOT_FOUND", "POOL_EXHAUSTED",
     "CHALLENGE_LIMIT", "CHALLENGE_UNKNOWN", "CHALLENGE_EXPIRED",
     "BAD_KEY", "BAD_PROOF", "REQUEST_PENDING", "NOT_REQUEST_HOLDER", "NOT_READY", "ALREADY_PICKED_UP",
     # 공개 조회

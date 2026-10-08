@@ -23,6 +23,7 @@ from .common import directory, source_label
 from ..config import ADMIN_ROLES, DEFAULT_ADMIN_PASSWORDS, DEFAULT_POS_PIN
 
 CITIZEN_TTL = 60 * 60
+CITIZEN_SESSION_LIMIT = 5000   # 창구 세션이 이보다 많으면 가장 오래된 것부터 지운다(모의 로그인은 누구나 할 수 있다)
 ADMIN_TTL = 8 * 60 * 60
 POS_TTL = 12 * 60 * 60
 
@@ -108,6 +109,7 @@ def create_citizen(world, resident_id: str, resident: Optional[dict] = None) -> 
     """모의 본인확인. 응답 본문 + 라우터가 쿠키에 넣을 "token" 을 돌려준다.
 
     `resident` 는 라우터가 이미 찾은 주민 기록(residents.get 의 결과)이다. 없으면 여기서 찾는다.
+    세션은 CITIZEN_SESSION_LIMIT 개까지 둔다. 공개 시연의 속도 제한(ratelimit.check_office_session)은 라우터가 먼저 센다.
     """
     if resident is None:
         from . import residents   # WP1b — 데모 주민 4명
@@ -120,7 +122,12 @@ def create_citizen(world, resident_id: str, resident: Optional[dict] = None) -> 
     with world.lock:
         store = world.store
         store.sweep()
+        table = store.citizen_sessions
+        if len(table) >= CITIZEN_SESSION_LIMIT:
+            for old in sorted(table, key=lambda t: table[t]["created_at"])[:len(table) - CITIZEN_SESSION_LIMIT + 1]:
+                del table[old]
         token, expires_at = _new(store, "citizen", {"resident_id": view["resident_id"]}, CITIZEN_TTL)
+    view["persona"] = resident.get("persona", view["resident_id"])
     return {"resident": view, "expires_at": expires_at, "demo_identity": True,
             "notice": DEMO_NOTICE.format(name=view["display_name"]), "token": token}
 
@@ -177,7 +184,8 @@ def allowed_shops(world) -> dict:
 
 
 def create_pos(world, shop_id: str, pin: str, client: str) -> dict:
-    """단말 로그인. (클라이언트, 가게) 60초 5회 → 60초, (클라이언트) 10분 20회 → 10분 잠금. 응답 본문 + "token"."""
+    """단말 로그인. (클라이언트, 가게) 60초 5회 → 60초, (클라이언트) 10분 20회 → 10분 잠금, 전체 10분 200회 실패
+    (ratelimit.check_pos_global). 응답 본문 + "token"."""
     from ..world import MerchantDirectory
 
     with world.lock:
@@ -186,12 +194,14 @@ def create_pos(world, shop_id: str, pin: str, client: str) -> dict:
         any_key, shop_key = ("pos-any", client), ("pos", client, str(shop_id))
         _locked(any_key, store)
         _locked(shop_key, store)
+        ratelimit.check_pos_global(store, client)
         shop = allowed_shops(world).get(shop_id)
         if shop is None:
             raise codes.error("UNKNOWN_SHOP", "허용 목록에 없는 가게입니다.")
         if not _same(pin, world.settings.pos_pin):
             for key, (limit, window, lock) in ((shop_key, POS_SHOP_LOCK), (any_key, POS_CLIENT_LOCK)):
                 ratelimit.note_failure(store, key, limit=limit, window=window, lock=lock)
+            ratelimit.note_pos_failure(store, client)
             raise codes.error("BAD_PIN")
         ratelimit.clear_failures(store, shop_key)
         ratelimit.clear_failures(store, any_key)
