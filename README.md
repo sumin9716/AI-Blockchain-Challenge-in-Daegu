@@ -79,7 +79,7 @@ py -3 -m venv .venv
 
 `cp .env.example .env` 후 필요한 값만 채웁니다. 비워 두어도 시연은 전부 동작합니다.
 
-**AI 매칭을 Claude로** — `ANTHROPIC_API_KEY` 를 넣고 서버를 다시 켭니다.
+**AI 매칭을 Claude로** — `.env` 의 `DAEGU_ANTHROPIC_API_KEY` 를 채우고(예전 이름 `ANTHROPIC_API_KEY` 도 읽음) 서버를 다시 켭니다. 모든 Claude 호출은 `app/llm_client.py` 를 거쳐 사용량 원장(`docs/ai/llm/usage_ledger.jsonl`)에 남고, 누적 비용이 `LLM_BUDGET_USD`(기본 30달러)를 넘으려 하면 규칙 기반으로 돌아갑니다.
 
 **공공데이터를 최신으로** — 공공데이터포털에서 아래 두 API를 활용신청합니다(둘 다 자동승인). `DATA_GO_KR_SERVICE_KEY` 에 Decoding 키를 넣고:
 

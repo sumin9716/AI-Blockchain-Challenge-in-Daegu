@@ -25,3 +25,6 @@ docs/presentation/발표대본_15분.md
 
 # 외부 라벨 벤치마크 데이터(scripts/eval_external.py --data-dir / EXTDATA_DIR) — 저장소에 넣지 않는다
 extdata/
+
+# LLM 레드팀 생성기 자가 점검 중의 임시 후보 파일 (scripts/llm_redteam_gen.py 가 통과하면 이름을 바꾸고, 실패하면 지운다)
+docs/ai/llm/patterns/_cand_*

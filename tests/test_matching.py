@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from app import matching
+from app import llm_client, matching
 from app.matching import MatchResult, ServiceMatch, Situation
 
 SITUATION = Situation(gungu="서구", child_ages=[9, 12], tags=["저소득", "한부모·조손"], story="아이들이 점심을 거릅니다")
@@ -29,7 +29,9 @@ def test_claude_mode_drops_services_not_in_candidates(monkeypatch):
     class FakeMessages:
         def parse(self, **kwargs):
             captured.update(kwargs)
-            return SimpleNamespace(stop_reason="end_turn", parsed_output=MatchResult(
+            return SimpleNamespace(stop_reason="end_turn", model=kwargs["model"],
+                                   usage=SimpleNamespace(input_tokens=1200, output_tokens=300),
+                                   parsed_output=MatchResult(
                 summary="요약",
                 matches=[
                     ServiceMatch(serv_id="SAMPLE-001", reason="아이 점심", required_disclosures=["child_meal_eligible", "resident_of"], confidence="높음"),
@@ -38,28 +40,47 @@ def test_claude_mode_drops_services_not_in_candidates(monkeypatch):
                 follow_up_questions=[],
             ))
 
-    import anthropic
-
-    monkeypatch.setattr(anthropic, "Anthropic", lambda **_: SimpleNamespace(beta=SimpleNamespace(messages=FakeMessages())))
+    # 실제 API 대신 가짜 클라이언트 — 공용 헬퍼(app/llm_client.py)를 거쳐 들어간다
+    monkeypatch.setattr(llm_client, "_client_factory", lambda **_: SimpleNamespace(beta=SimpleNamespace(messages=FakeMessages())))
     monkeypatch.setattr(matching, "claude_available", lambda: True)
     monkeypatch.setenv("MATCHING_ENGINE", "claude")
 
     r = matching.match(SITUATION)
     assert r["engine"] == "claude"
     assert [m["serv_id"] for m in r["matches"]] == ["SAMPLE-001"]  # 후보 밖 서비스는 버린다
-    assert captured["model"] == "claude-opus-5"
+    assert captured["model"] == "claude-opus-5-5"
     assert captured["output_format"] is MatchResult
-    assert captured["fallbacks"] == "default"
+    assert captured["fallbacks"] == "default" and captured["betas"] == ["server-side-fallback-2026-07-01"]
+    rows = llm_client.read_ledger()  # 호출 한 번이 원장(테스트용 임시 파일)에 목적·토큰·비용으로 남는다
+    assert [r["purpose"] for r in rows] == ["matching"] and rows[0]["input_tokens"] == 1200
+    assert rows[0]["cost_usd"] == round((1200 * 4 + 300 * 20) / 1e6, 6)
 
 
 def test_claude_failure_falls_back_to_rules(monkeypatch):
-    import anthropic
-
     def boom(**_):
         raise RuntimeError("network down")
 
-    monkeypatch.setattr(anthropic, "Anthropic", boom)
+    monkeypatch.setattr(llm_client, "_client_factory", boom)
     monkeypatch.setattr(matching, "claude_available", lambda: True)
     monkeypatch.setenv("MATCHING_ENGINE", "claude")
     r = matching.match(SITUATION)
     assert r["engine"] == "rule" and "실패" in r["note"]
+
+
+def test_budget_exceeded_falls_back_to_rules(monkeypatch):
+    called = []
+    monkeypatch.setattr(llm_client, "_client_factory", lambda **_: called.append(1))
+    monkeypatch.setattr(matching, "claude_available", lambda: True)
+    monkeypatch.setenv("MATCHING_ENGINE", "claude")
+    monkeypatch.setenv("LLM_BUDGET_USD", "0.0001")
+    r = matching.match(SITUATION)
+    assert r["engine"] == "rule" and "예산" in r["note"] and not called  # 호출 전에 멈춘다
+
+
+def test_claude_available_reads_project_key(monkeypatch, tmp_path):
+    for name in ("DAEGU_ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(llm_client, "DOTENV", tmp_path / ".env")
+    assert matching.claude_available() is False
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test-legacy")  # 기존 이름도 받는다
+    assert matching.claude_available() is True
