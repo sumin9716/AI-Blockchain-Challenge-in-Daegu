@@ -8,11 +8,19 @@ docs/ai/llm/patterns/<family>__<scenario>.py 하나 = 부정 시나리오 하나
 
 본문은 실행 전에 정적 검사(check_body)를 거친다: 허용 import 만, 파일·네트워크·리플렉션 금지, app.fraud 에서는
 부록 A 의 공개 심벌(KST·BENIGN_EDGE·FRAUD_PATTERNS·Payment·Simulation·simulated_merchants)만 — 탐지기(detect·FEATURES 등)는
-쓸 수 없다(블라인드 유지). 자가 점검(selfcheck)은 탐지기를 부르지 않는다.
+쓸 수 없다(블라인드 유지). 모듈 이름(random·math·…·fraud)은 속성 접근의 왼쪽에만 쓸 수 있고(다른 이름에 담아 우회 금지),
+모듈마다 허용한 속성만 쓸 수 있다(typing.sys·statistics.sys 처럼 모듈이 다시 내보내는 sys 등은 막힘). sys·os·modules 같은 속성 이름과
+프레임·코드 객체 속성(f_globals·gi_frame 등)도 금지. 자가 점검(selfcheck)은 탐지기를 부르지 않는다.
+
+정적 검사는 1차 방어일 뿐이라, 생성기 코드는 실행할 때도 격리 하위 프로세스에서만 돈다(sandbox_run): python -I -B,
+최소 환경 변수(키·프록시 없음), 임시 작업 폴더, 시간 제한, 메모리·파일 크기 제한, 그리고 쓸 수 있으면 네트워크 이름공간
+분리(unshare -n)와 권한 낮추기(setpriv → nobody: 저장소 쓰기·.env(0600) 읽기 불가). 학습 단계(scripts/train_supervised.py)도
+생성기를 이 격리 프로세스에서 돌려(--simulate) 주입 결제만 받고, 장부 규칙을 부모 프로세스에서 다시 검사한 뒤 정상 한 달 위에 붙인다.
 
 사용:
   python -I docs/ai/llm/patterns/<id>.py --selfcheck          # 파일 꼬리가 이 모듈의 점검을 부른다
   python -I scripts/llm_patterns.py --selfcheck <파일>
+  python -I scripts/llm_patterns.py --simulate <파일> < jobs.json  # 격리 실행용(부모가 sandbox_run 으로 부른다)
 """
 import argparse
 import ast
@@ -20,7 +28,10 @@ import hashlib
 import importlib.util
 import json
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
 import time
 import traceback
 from collections import defaultdict
@@ -43,6 +54,31 @@ ALLOWED_FRAUD_ATTRS = {"KST", "BENIGN_EDGE", "FRAUD_PATTERNS", "Payment", "Simul
 FORBIDDEN_NAMES = {"open", "exec", "eval", "compile", "__import__", "getattr", "setattr", "delattr", "globals", "locals",
                    "vars", "input", "breakpoint", "help", "dir", "memoryview", "exit", "quit", "print", "sys", "Path",
                    "__builtins__", "__loader__", "__spec__", "type", "object", "super"}
+# 모듈마다 쓸 수 있는 속성(허용 목록). 목록 밖 속성 — 특히 typing.sys · statistics.sys · datetime.sys · collections.abc 처럼
+# 모듈이 다시 내보내는 다른 모듈, typing.get_type_hints(문자열 주석을 eval) — 은 쓸 수 없다. from X import Y 도 같은 목록으로 본다.
+MODULE_ATTRS = {
+    "random": {"Random"},
+    "math": {"ceil", "floor", "sqrt", "exp", "log", "log2", "log10", "pow", "fabs", "isclose", "isfinite", "isinf", "isnan",
+             "inf", "nan", "pi", "e", "tau", "fsum", "prod", "comb", "perm", "factorial", "gcd", "lcm", "trunc", "copysign",
+             "hypot", "sin", "cos", "tan", "atan", "atan2", "asin", "acos", "erf", "erfc", "gamma", "lgamma", "radians", "degrees",
+             "modf", "frexp", "ldexp", "fmod", "remainder", "isqrt", "dist", "expm1", "log1p"},
+    "bisect": {"bisect", "bisect_left", "bisect_right", "insort", "insort_left", "insort_right"},
+    "heapq": {"heappush", "heappop", "heapify", "heapreplace", "heappushpop", "nlargest", "nsmallest", "merge"},
+    "itertools": {"accumulate", "chain", "combinations", "combinations_with_replacement", "compress", "count", "cycle",
+                  "dropwhile", "filterfalse", "groupby", "islice", "pairwise", "permutations", "product", "repeat", "starmap",
+                  "takewhile", "tee", "zip_longest"},
+    "functools": {"reduce", "partial", "lru_cache", "cache", "cmp_to_key", "total_ordering", "wraps"},
+    "statistics": {"mean", "fmean", "median", "median_low", "median_high", "median_grouped", "mode", "multimode", "pstdev",
+                   "pvariance", "stdev", "variance", "quantiles", "geometric_mean", "harmonic_mean", "NormalDist"},
+    "collections": {"defaultdict", "Counter", "OrderedDict", "deque", "namedtuple", "ChainMap"},
+    "datetime": {"datetime", "timedelta", "date", "time", "timezone"},
+    "typing": {"Dict", "List", "Optional", "Set", "Tuple", "Iterable", "Iterator", "Sequence", "Callable", "Any", "Union",
+               "DefaultDict", "Counter", "Mapping", "NamedTuple", "FrozenSet", "Deque", "cast"},
+}
+# 어느 객체에서든 금지하는 속성 이름 — 모듈·인터프리터 내부로 가는 길(프레임·코드·전역 이름공간)
+FORBIDDEN_ATTRS = {"sys", "os", "modules", "builtins", "subprocess", "socket", "importlib", "system", "popen", "spawn",
+                   "load_module", "exec_module", "get_type_hints", "ForwardRef", "mro", "environ", "open"}
+FORBIDDEN_ATTR_PREFIXES = ("_", "f_", "gi_", "cr_", "ag_", "tb_", "co_", "func_")
 RESERVED = {"fraud", "AUTHOR", "DECLARATION", "CONSULTED_FILES", "FAMILY", "SCENARIO", "PATTERN", "PATTERN_DESCRIPTION",
             "REDTEAM_PATTERNS", "REDTEAM_VARIANTS", "CAMOUFLAGE_LEVEL", "GENERATOR_MODEL", "KST", "DAY", "WINDOW_DAYS",
             "MAX_SHOPS", "window_bounds", "ts_at", "scale", "Ledger", "merchant_index", "pick_shop", "household_profile",
@@ -314,6 +350,13 @@ def check_body(body: str) -> List[str]:
         tree = ast.parse(body)
     except SyntaxError as exc:
         return ["문법 오류: %s (줄 %s)" % (exc.msg, exc.lineno)]
+    # 모듈 객체를 가리키는 이름: 머리가 넣은 random·fraud + 본문이 import 한 이름(별칭 포함)
+    module_names = {"random": "random", "fraud": "fraud"}  # type: Dict[str, str]
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            for a in n.names:
+                module_names[(a.asname or a.name).split(".")[0]] = a.name.split(".")[0]
+    attr_values = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
     has_inject, has_note = False, False
     for node in tree.body:
         if isinstance(node, (ast.Import, ast.ImportFrom)):
@@ -351,16 +394,31 @@ def check_body(body: str) -> List[str]:
                 if a.name.split(".")[0] not in ALLOWED_IMPORTS:
                     errors.append("허용되지 않은 import: %s (줄 %d)" % (a.name, n.lineno))
         elif isinstance(n, ast.ImportFrom):
-            if (n.module or "").split(".")[0] not in ALLOWED_IMPORTS or n.level:
+            mod = n.module or ""
+            if mod.split(".")[0] not in ALLOWED_IMPORTS or n.level or "." in mod:
                 errors.append("허용되지 않은 import: from %s (줄 %d)" % (n.module, n.lineno))
+            else:
+                for a in n.names:
+                    if a.name not in MODULE_ATTRS.get(mod, set()):
+                        errors.append("from %s 에서 가져올 수 없는 이름: %s (줄 %d)" % (mod, a.name, n.lineno))
         elif isinstance(n, ast.Name) and n.id in FORBIDDEN_NAMES:
             errors.append("쓸 수 없는 이름: %s (줄 %d)" % (n.id, n.lineno))
+        elif isinstance(n, ast.Name) and n.id in module_names and id(n) not in attr_values \
+                and not isinstance(n.ctx, ast.Store):
+            errors.append("모듈 이름 %s 는 속성 접근(%s.이름)으로만 쓸 수 있음 (줄 %d)" % (n.id, n.id, n.lineno))
         elif isinstance(n, ast.Attribute):
-            if n.attr.startswith("__") or n.attr.startswith("_"):
-                errors.append("밑줄로 시작하는 속성 접근 금지: .%s (줄 %d)" % (n.attr, n.lineno))
-            if isinstance(n.value, ast.Name) and n.value.id == "fraud" and n.attr not in ALLOWED_FRAUD_ATTRS:
-                errors.append("app.fraud 에서 쓸 수 없는 심벌: fraud.%s (줄 %d) — 허용: %s"
-                              % (n.attr, n.lineno, ", ".join(sorted(ALLOWED_FRAUD_ATTRS))))
+            if n.attr.startswith(FORBIDDEN_ATTR_PREFIXES):
+                errors.append("금지된 속성 접근(밑줄·프레임·코드 객체): .%s (줄 %d)" % (n.attr, n.lineno))
+            if n.attr in FORBIDDEN_ATTRS:
+                errors.append("금지된 속성 이름: .%s (줄 %d)" % (n.attr, n.lineno))
+            if isinstance(n.value, ast.Name) and n.value.id in module_names:
+                mod = module_names[n.value.id]
+                if mod == "fraud":
+                    if n.attr not in ALLOWED_FRAUD_ATTRS:
+                        errors.append("app.fraud 에서 쓸 수 없는 심벌: fraud.%s (줄 %d) — 허용: %s"
+                                      % (n.attr, n.lineno, ", ".join(sorted(ALLOWED_FRAUD_ATTRS))))
+                elif n.attr not in MODULE_ATTRS.get(mod, set()):
+                    errors.append("%s 모듈에서 쓸 수 없는 속성: %s.%s (줄 %d)" % (mod, n.value.id, n.attr, n.lineno))
         elif isinstance(n, (ast.Global, ast.Nonlocal)):
             errors.append("global/nonlocal 금지 (줄 %d)" % n.lineno)
         elif isinstance(n, (ast.AsyncFunctionDef, ast.Await)):
@@ -515,13 +573,205 @@ def selfcheck(mod, seeds: int = 3) -> dict:
             "digest": digest, "elapsed_s": round(time.time() - t0, 2)}
 
 
+# ── 격리 실행 (생성기 코드는 이 하위 프로세스에서만 돈다) ─────────────────
+
+SANDBOX_UID = 65534  # nobody
+SANDBOX_MEM_BYTES = 4 * 1024 ** 3
+_SANDBOX_INFO = None  # type: Optional[dict]
+
+
+def _works(cmd: List[str]) -> bool:
+    try:
+        return subprocess.run(cmd, capture_output=True, timeout=10).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def sandbox_info() -> dict:
+    """이 기계에서 쓸 수 있는 격리 수단(한 번만 확인)."""
+    global _SANDBOX_INFO
+    if _SANDBOX_INFO is None:
+        is_root = hasattr(os, "geteuid") and os.geteuid() == 0
+        unshare, setpriv = shutil.which("unshare"), shutil.which("setpriv")
+        net = bool(unshare) and _works([unshare, "-n", "true"])
+        drop = is_root and bool(setpriv) and _works([setpriv, "--reuid=%d" % SANDBOX_UID, "--regid=%d" % SANDBOX_UID,
+                                                     "--clear-groups", "--no-new-privs", "true"])
+        _SANDBOX_INFO = {
+            "interpreter": "python -I -B (환경 변수·사용자 site 무시, 바이트코드 쓰지 않음)",
+            "env": "PATH·LANG·LC_ALL·HOME(임시 폴더)만 — 키·프록시 변수 없음",
+            "cwd": "임시 폴더(실행 뒤 삭제)",
+            "network_namespace": "unshare -n (네트워크 없음)" if net else None,
+            "privileges": ("setpriv → nobody(%d), no_new_privs — 저장소 쓰기·.env(0600) 읽기 불가" % SANDBOX_UID) if drop else None,
+            "rlimits": {"address_space_bytes": SANDBOX_MEM_BYTES, "file_size_bytes": 0, "core": 0, "cpu_s": "시간 제한 + 5"},
+            "_prefix": ([unshare, "-n"] if net else [])
+                       + ([setpriv, "--reuid=%d" % SANDBOX_UID, "--regid=%d" % SANDBOX_UID, "--clear-groups", "--no-new-privs"]
+                          if drop else []),
+            "_drop": drop,
+        }
+    return _SANDBOX_INFO
+
+
+def sandbox_summary() -> dict:
+    return {k: v for k, v in sandbox_info().items() if not k.startswith("_")}
+
+
+def sandbox_run(argv: List[str], *, timeout: float, stdin: Optional[str] = None) -> "subprocess.CompletedProcess":
+    """생성기 코드를 실행하는 하위 프로세스. argv 는 python 인자(스크립트 경로부터). TimeoutExpired 는 그대로 올린다."""
+    info = sandbox_info()
+    work = tempfile.mkdtemp(prefix="llm_sandbox_")
+    if info["_drop"]:
+        os.chown(work, SANDBOX_UID, SANDBOX_UID)
+    env = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "HOME": work,
+           "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"}
+    cpu = int(timeout) + 5
+
+    def limits() -> None:  # 자식 프로세스에서 exec 직전에
+        import resource
+
+        for res, val in ((resource.RLIMIT_AS, SANDBOX_MEM_BYTES), (resource.RLIMIT_FSIZE, 0), (resource.RLIMIT_CORE, 0),
+                         (resource.RLIMIT_CPU, cpu)):
+            try:
+                resource.setrlimit(res, (val, val))
+            except (ValueError, OSError):
+                pass
+
+    try:
+        return subprocess.run(info["_prefix"] + [sys.executable, "-I", "-B"] + list(argv), cwd=work, env=env, input=stdin,
+                              capture_output=True, text=True, timeout=timeout,
+                              preexec_fn=limits if os.name == "posix" else None)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def window_bounds(window_end: int):
+    """머리의 window_bounds 와 같은 계산 — (start, close)."""
+    from datetime import timedelta
+
+    from app import fraud
+
+    start_dt = datetime.fromtimestamp(window_end, fraud.KST).replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=30)
+    start = int(start_dt.timestamp())
+    return start, start + 30 * 86400
+
+
+def _simulate_child(path: Path, jobs: List[dict]) -> dict:
+    """격리 프로세스 안: 정적 검사 → 모듈 실행 → 달마다 주입 결제(정렬된 순서)와 패턴 가맹점만 돌려준다."""
+    errs = check_body(extract_body(path))
+    if errs:
+        return {"ok": False, "errors": ["정적 검사: " + e for e in errs[:5]]}
+    mod = load_module(path)
+    out = []
+    for j in jobs:
+        sim = mod.simulate_month_redteam(seed=int(j["seed"]), max_per_payment=int(j["max_per_payment"]),
+                                         monthly_amount=int(j["monthly_amount"]), window_end=int(j["window_end"]),
+                                         camouflage=bool(j["camouflage"]), intensity=float(j["intensity"]))
+        inj = [[p.tx, p.beneficiary, p.shop_id, int(p.amount), int(p.ts)] for p in sim.payments if p.tx in sim.fraud_txs]
+        out.append({"seed": int(j["seed"]), "injected": inj, "shops": [s for s, r in sim.truth.items() if r == mod.PATTERN]})
+    return {"ok": True, "pattern": mod.PATTERN, "results": out}
+
+
+def rebuild_simulation(normal, result: dict, *, seed: int, pattern: str, max_per_payment: int, monthly_amount: int,
+                       window_end: int):
+    """격리 프로세스가 돌려준 주입 결제(신뢰하지 않음)를 장부 규칙으로 다시 검사하고 정상 한 달 위에 붙인다.
+    꼬리의 simulate_month_redteam 과 같은 결과(결제 순서·truth 순서 포함)를 만든다. 규칙 위반이면 ValueError."""
+    from app import fraud
+
+    start, close = window_bounds(window_end)
+    merchants = {m["shop_id"] for m in normal.merchants}
+    benign = {s for s, r in normal.truth.items() if r in fraud.BENIGN_EDGE}
+    normal_tx = {p.tx for p in normal.payments}
+    shops = list(result.get("shops") or [])
+    if not (1 <= len(shops) <= MAX_SHOPS) or len(set(shops)) != len(shops):
+        raise ValueError("패턴 가맹점 수가 1~%d곳이 아님: %r" % (MAX_SHOPS, shops))
+    for s in shops:
+        if s not in merchants or s in benign:
+            raise ValueError("가맹점 목록 밖이거나 BENIGN_EDGE: %r" % (s,))
+    spent = defaultdict(int)
+    for p in normal.payments:
+        spent[p.beneficiary] += p.amount
+    seen, injected, last_ts = set(), [], None
+    for row in result.get("injected") or []:
+        tx, ben, shop, amount, ts = row
+        if not (isinstance(tx, str) and tx.startswith("rt-%d-" % seed)) or tx in seen or tx in normal_tx:
+            raise ValueError("tx 형식·중복 위반: %r" % (tx,))
+        if ben not in normal.children or shop not in shops:
+            raise ValueError("가구·가맹점 위반: %r" % (row,))
+        if isinstance(amount, bool) or not isinstance(amount, int) or not (1000 <= amount <= max_per_payment):
+            raise ValueError("금액 범위 위반: %r" % (row,))
+        if isinstance(ts, bool) or not isinstance(ts, int) or not (start <= ts < close):
+            raise ValueError("창 밖 시각: %r" % (row,))
+        if last_ts is not None and ts < last_ts:
+            raise ValueError("주입 결제가 시각 순이 아님")
+        last_ts = ts
+        spent[ben] += amount
+        if spent[ben] > normal.children[ben] * monthly_amount:
+            raise ValueError("가구 월 한도 초과: %s" % ben)
+        seen.add(tx)
+        injected.append(fraud.Payment(tx=tx, beneficiary=ben, shop_id=shop, amount=amount, ts=ts, source="simulated"))
+    if sorted({p.shop_id for p in injected}) != sorted(shops):
+        raise ValueError("패턴 가맹점과 주입 결제 가맹점이 다름")
+    if not injected:
+        raise ValueError("주입 결제가 없음")
+    truth = dict(normal.truth)
+    for s in shops:
+        if truth.get(s) not in (None, "vacant"):
+            raise ValueError("기존 라벨이 붙은 가맹점: %s=%s" % (s, truth.get(s)))
+        truth[s] = pattern
+    payments = list(normal.payments) + injected
+    payments.sort(key=lambda p: p.ts)
+    return fraud.Simulation(payments, truth, normal.merchants, normal.children, {p.tx: pattern for p in injected})
+
+
+def simulate_isolated(path: Path, jobs: List[dict], *, pattern: str, timeout: Optional[float] = None) -> list:
+    """생성기 하나의 여러 달을 격리 프로세스에서 돌리고, 부모에서 검사·재구성한 fraud.Simulation 목록을 돌려준다.
+    jobs: [{seed, camouflage, intensity, window_end, max_per_payment, monthly_amount}]"""
+    from app import fraud
+
+    timeout = timeout or max(120.0, 10.0 * len(jobs))
+    proc = sandbox_run([str(Path(__file__).resolve()), "--simulate", str(Path(path).resolve()), "--json"], timeout=timeout,
+                       stdin=json.dumps(jobs))
+    lines = [ln for ln in (proc.stdout or "").strip().splitlines() if ln.strip()]
+    try:
+        out = json.loads(lines[-1]) if lines else None
+    except ValueError:
+        out = None
+    if not out or not out.get("ok"):
+        tail = "\n".join((proc.stderr or "").strip().splitlines()[-6:])
+        raise RuntimeError("격리 실행 실패 %s (exit %d): %s %s" % (Path(path).name, proc.returncode,
+                                                             (out or {}).get("errors"), tail))
+    if out.get("pattern") != pattern:
+        raise ValueError("생성기 PATTERN 이 기대와 다름: %r != %r" % (out.get("pattern"), pattern))
+    sims = []
+    for j, r in zip(jobs, out["results"]):
+        if int(r["seed"]) != int(j["seed"]):
+            raise ValueError("결과 순서가 다름")
+        normal = fraud.simulate_month(seed=int(j["seed"]), max_per_payment=int(j["max_per_payment"]),
+                                      monthly_amount=int(j["monthly_amount"]), window_end=int(j["window_end"]), n_households=160,
+                                      camouflage=bool(j["camouflage"]), intensity=float(j["intensity"]), inject_fraud=False)
+        sims.append(rebuild_simulation(normal, r, seed=int(j["seed"]), pattern=pattern, max_per_payment=int(j["max_per_payment"]),
+                                       monthly_amount=int(j["monthly_amount"]), window_end=int(j["window_end"])))
+    if len(sims) != len(jobs):
+        raise ValueError("결과 수가 다름")
+    return sims
+
+
 def main(argv=None, module=None) -> int:
     ap = argparse.ArgumentParser(description="LLM 레드팀 생성기 자가 점검 (탐지기 미호출)")
     ap.add_argument("--selfcheck", action="store_true")
+    ap.add_argument("--simulate", action="store_true", help="표준 입력의 달 목록을 돌려 주입 결제만 JSON 으로 (격리 실행용)")
     ap.add_argument("path", nargs="?", help="생성기 파일 (파일 자체를 실행할 때는 생략)")
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--json", action="store_true", help="마지막 줄에 JSON 결과")
     args = ap.parse_args(argv)
+    if args.simulate:
+        if module is not None or not args.path:
+            ap.error("--simulate 는 scripts/llm_patterns.py --simulate <파일> 로만")
+        try:
+            res = _simulate_child(Path(args.path), json.loads(sys.stdin.read() or "[]"))
+        except Exception as exc:  # 생성기 실행 오류 — 부모가 실패로 처리
+            res = {"ok": False, "errors": ["%s: %s" % (type(exc).__name__, exc)]}
+        print(json.dumps(res, ensure_ascii=False))
+        return 0 if res.get("ok") else 1
     if not args.selfcheck:
         ap.print_help()
         return 0

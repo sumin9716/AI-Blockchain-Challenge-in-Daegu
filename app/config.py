@@ -13,6 +13,11 @@ from typing import Optional
 ROOT = Path(__file__).resolve().parents[1]
 
 
+# Claude API 자격 증명·주소는 프로세스 환경에 올리지 않는다 — app/llm_client.py 가 .env 를 직접 읽는다.
+# (환경에 올리면 이 프로세스가 띄우는 모든 하위 프로세스가 키를 물려받는다.)
+_DOTENV_SKIP_PREFIXES = ("DAEGU_ANTHROPIC_", "ANTHROPIC_")
+
+
 def _load_dotenv() -> None:
     env = ROOT / ".env"
     if not env.exists():
@@ -21,7 +26,10 @@ def _load_dotenv() -> None:
         line = line.strip()
         if line and not line.startswith("#") and "=" in line:
             key, value = line.split("=", 1)
-            os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+            key = key.strip()
+            if key.startswith(_DOTENV_SKIP_PREFIXES):
+                continue
+            os.environ.setdefault(key, value.strip().strip('"').strip("'"))
 
 
 def _int_or_none(text: str) -> Optional[int]:

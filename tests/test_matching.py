@@ -1,5 +1,7 @@
 from types import SimpleNamespace
 
+import pytest
+
 from app import llm_client, matching
 from app.matching import MatchResult, ServiceMatch, Situation
 
@@ -51,9 +53,11 @@ def test_claude_mode_drops_services_not_in_candidates(monkeypatch):
     assert captured["model"] == "claude-opus-5-5"
     assert captured["output_format"] is MatchResult
     assert captured["fallbacks"] == "default" and captured["betas"] == ["server-side-fallback-2026-07-01"]
-    rows = llm_client.read_ledger()  # 호출 한 번이 원장(테스트용 임시 파일)에 목적·토큰·비용으로 남는다
+    # 호출 한 번이 앱 원장(테스트용 임시 파일)에 목적·토큰·비용으로 남고, 연구 원장(고정 증빙)에는 남지 않는다
+    rows = llm_client.read_ledger(llm_client.app_ledger_path())
     assert [r["purpose"] for r in rows] == ["matching"] and rows[0]["input_tokens"] == 1200
     assert rows[0]["cost_usd"] == round((1200 * 4 + 300 * 20) / 1e6, 6)
+    assert llm_client.read_ledger() == []
 
 
 def test_claude_failure_falls_back_to_rules(monkeypatch):
@@ -72,9 +76,20 @@ def test_budget_exceeded_falls_back_to_rules(monkeypatch):
     monkeypatch.setattr(llm_client, "_client_factory", lambda **_: called.append(1))
     monkeypatch.setattr(matching, "claude_available", lambda: True)
     monkeypatch.setenv("MATCHING_ENGINE", "claude")
-    monkeypatch.setenv("LLM_BUDGET_USD", "0.0001")
+    monkeypatch.setenv("LLM_APP_BUDGET_USD", "0.0001")  # 앱 예산은 연구 예산(LLM_BUDGET_USD)과 따로
     r = matching.match(SITUATION)
     assert r["engine"] == "rule" and "예산" in r["note"] and not called  # 호출 전에 멈춘다
+
+
+def test_app_budget_is_separate_from_research_budget(monkeypatch):
+    """연구 원장이 연구 예산 상한에 닿아 있어도 앱 매칭은 앱 원장·앱 예산으로 센다."""
+    llm_client.record_usage("redteam_gen:code", "claude-opus-5-5", {"input_tokens": 0, "output_tokens": 1_500_000})  # 연구 원장 $30
+    assert llm_client.ledger_total() >= 30
+    monkeypatch.setattr(llm_client, "_client_factory", lambda **_: None)
+    key = llm_client._reserve(0.5, "matching", llm_client.app_ledger_path(), llm_client.app_budget_usd())
+    llm_client._release(0.5, key)
+    with pytest.raises(llm_client.BudgetExceeded):
+        llm_client._reserve(0.5, "redteam_gen", None, None)
 
 
 def test_claude_available_reads_project_key(monkeypatch, tmp_path):

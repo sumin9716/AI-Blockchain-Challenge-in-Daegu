@@ -28,3 +28,6 @@ extdata/
 
 # LLM 레드팀 생성기 자가 점검 중의 임시 후보 파일 (scripts/llm_redteam_gen.py 가 통과하면 이름을 바꾸고, 실패하면 지운다)
 docs/ai/llm/patterns/_cand_*
+
+# 앱(AI 복지 매칭)의 Claude 사용량 원장 — 연구 원장(docs/ai/llm/usage_ledger.jsonl)과 따로 둔다(app/llm_client.app_ledger_path)
+var/

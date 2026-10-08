@@ -226,3 +226,93 @@ def test_key_loading_order_and_no_env_export(isolated_env, monkeypatch):
 
 def test_redact():
     assert llm_client.redact(f"x {FAKE_KEY} y") == "x sk-ant-*** y"
+
+
+def test_fallback_reservation_covers_refused_and_fallback_attempts():
+    """폴백이 켜져 있으면 예약액 = (요청·폴백 후보 중 가장 비싼 단가) × 시도 2번."""
+    kw = dict(model="claude-opus-5-5", max_tokens=32_000, messages=[])
+    plain = llm_client.max_call_cost(kw)
+    fb = llm_client.max_call_cost({**kw, "betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"})
+    n_in = llm_client.estimate_input_tokens(kw)
+    assert plain == pytest.approx((n_in * 4 + 32_000 * 20) / 1e6)
+    assert fb == pytest.approx((n_in * 5 + 32_000 * 25) / 1e6 * 2)  # 폴백 후보(claude-opus-5·4-8) 5/25
+    # 원장에서 실제로 본 최악(거절된 시도 + 폴백 시도)도 예약액 안이다
+    worst = llm_client.cost_usd("claude-opus-5-5", {"iterations": [
+        {"type": "message", "model": "claude-opus-5-5", "input_tokens": n_in, "output_tokens": 32_000},
+        {"type": "fallback_message", "model": "claude-opus-4-8", "input_tokens": n_in, "output_tokens": 32_000}]})
+    assert worst <= fb
+
+
+def test_failed_stream_records_reservation_as_estimated(isolated_env, monkeypatch):
+    """스트리밍 도중 실패(청구 여부를 알 수 없음)는 예약액을 '추정' 비용으로 남겨 누계에서 빠지지 않게 한다."""
+    class Broken(FakeMessages):
+        def stream(self, **kwargs):
+            raise RuntimeError("stream cut")
+
+    monkeypatch.setattr(llm_client, "_client_factory", lambda **_: fake_client(Broken()))
+    kw = dict(model="claude-opus-5-5", max_tokens=1000, messages=[])
+    with pytest.raises(RuntimeError):
+        llm_client.call("gen", stream=True, **kw)
+    row = llm_client.read_ledger()[0]
+    assert row["cost_estimated"] is True and row["cost_usd"] == pytest.approx(llm_client.max_call_cost(kw), abs=1e-6)
+    assert llm_client.ledger_summary()["by_purpose"]["gen"]["rows_cost_estimated"] == 1
+
+
+def test_client_error_before_generation_is_not_billed(isolated_env, monkeypatch):
+    import anthropic
+    import httpx
+
+    req = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+
+    class Rejected(FakeMessages):
+        def stream(self, **kwargs):
+            raise anthropic.BadRequestError("bad", response=httpx.Response(400, request=req), body=None)
+
+    monkeypatch.setattr(llm_client, "_client_factory", lambda **_: fake_client(Rejected()))
+    with pytest.raises(anthropic.BadRequestError):
+        llm_client.call("gen", stream=True, model="claude-opus-5-5", max_tokens=1000, messages=[])
+    row = llm_client.read_ledger()[0]
+    assert row["cost_usd"] == 0 and "cost_estimated" not in row
+
+
+def test_ledger_summary_counts_all_attempt_tokens(isolated_env):
+    llm_client.record_usage("redteam_gen:code:x", "claude-opus-5-5", {
+        "input_tokens": 100, "output_tokens": 50,
+        "iterations": [{"type": "message", "model": "claude-opus-5-5", "input_tokens": 100, "output_tokens": 400},
+                       {"type": "fallback_message", "model": "claude-opus-4-8", "input_tokens": 100, "output_tokens": 50}]},
+        served_model="claude-opus-4-8")
+    agg = llm_client.ledger_summary()["by_purpose"]["redteam_gen"]
+    assert agg["output_tokens"] == 50 and agg["all_attempts"]["output_tokens"] == 450 and agg["rows_with_iterations"] == 1
+
+
+def test_separate_ledgers_have_separate_budgets(isolated_env, tmp_path, monkeypatch):
+    msgs = FakeMessages(usage=SimpleNamespace(input_tokens=10, output_tokens=10))
+    monkeypatch.setattr(llm_client, "_client_factory", lambda **_: fake_client(msgs))
+    other = tmp_path / "other.jsonl"
+    llm_client.record_usage("big", "claude-opus-5-5", {"input_tokens": 0, "output_tokens": 1_500_000})  # 기본 원장 $30
+    with pytest.raises(llm_client.BudgetExceeded):
+        llm_client.call("x", model="claude-opus-5-5", max_tokens=100, messages=[])
+    llm_client.call("x", model="claude-opus-5-5", max_tokens=100, messages=[], ledger=other, budget_usd=1.0)
+    assert len(llm_client.read_ledger(other)) == 1 and len(llm_client.read_ledger()) == 1
+
+
+def test_app_ledger_default_blocked_under_pytest(monkeypatch):
+    monkeypatch.delenv("LLM_APP_USAGE_LEDGER", raising=False)
+    with pytest.raises(llm_client.LLMBlockedInTests):
+        llm_client.app_ledger_path()
+
+
+def test_config_dotenv_does_not_export_anthropic_keys(monkeypatch, tmp_path):
+    from app import config
+
+    env = tmp_path / ".env"
+    env.write_text(f"DAEGU_ANTHROPIC_API_KEY={FAKE_KEY}\nANTHROPIC_API_KEY=sk-ant-test-legacy\nDAEGU_ANTHROPIC_BASE_URL=https://x.invalid\n"
+                   "SOME_OTHER_SETTING=ok\n", encoding="utf-8")
+    for name in ("DAEGU_ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY", "DAEGU_ANTHROPIC_BASE_URL", "SOME_OTHER_SETTING"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(config, "ROOT", tmp_path)
+    config._load_dotenv()
+    assert os.environ.get("SOME_OTHER_SETTING") == "ok"
+    for name in ("DAEGU_ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY", "DAEGU_ANTHROPIC_BASE_URL"):
+        assert name not in os.environ
+    monkeypatch.delenv("SOME_OTHER_SETTING", raising=False)

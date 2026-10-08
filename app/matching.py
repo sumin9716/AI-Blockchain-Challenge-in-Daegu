@@ -158,10 +158,13 @@ def claude_match(s: Situation, candidates: list) -> MatchResult:
         f"<후보_서비스>\n{json.dumps(listing, ensure_ascii=False, indent=1)}\n</후보_서비스>"
     )
     # 키·주소·원장·예산은 공용 헬퍼가 맡는다(app/llm_client.py). DAEGU_ANTHROPIC_API_KEY 우선, 기존 ANTHROPIC_API_KEY 도 허용.
+    # 앱 호출은 연구 원장(docs/ai/llm/usage_ledger.jsonl — 고정 증빙)이 아니라 앱 원장(var/, gitignore)과 앱 예산(LLM_APP_BUDGET_USD)으로 센다.
     response = llm_client.call(
         "matching",
         allow_legacy_key=True,
         client_options={"max_retries": 1, "timeout": 90.0},
+        ledger=llm_client.app_ledger_path(),
+        budget_usd=llm_client.app_budget_usd(),
         model=MODEL,
         max_tokens=16000,
         system=SYSTEM,
@@ -204,7 +207,7 @@ def match(s: Situation) -> dict:
             import anthropic
 
             if isinstance(exc, llm_client.BudgetExceeded):
-                note = "LLM 예산 상한(LLM_BUDGET_USD)에 닿아 규칙 기반으로 찾았습니다."
+                note = "앱 LLM 예산 상한(LLM_APP_BUDGET_USD)에 닿아 규칙 기반으로 찾았습니다."
             elif isinstance(exc, (anthropic.AuthenticationError, llm_client.MissingAPIKey)) or "api_key" in str(exc).lower() or "auth" in str(exc).lower():
                 note = "Claude 인증 정보가 없어 규칙 기반으로 찾았습니다."
             else:

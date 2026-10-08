@@ -28,21 +28,48 @@
     "claude-opus-4-8": 3
    }
   },
-  "note": "서버측 폴백(fallbacks=default)이 켜져 있어, 요청 모델(claude-opus-5-5)이 응답을 거절하면 같은 호출 안에서 다른 모델이 이어 받는다. served 가 실제로 응답한 모델이며, 거절된 부분의 토큰도 비용에 포함된다(원장)."
+  "taxonomy_fallback": {
+   "served_model": "claude-opus-4-8",
+   "requested_model": "claude-opus-5-5",
+   "fell_back": true,
+   "cause": "서버측 폴백(fallbacks=default)은 요청 모델이 거절(stop_reason=refusal)할 때만 이어 받는다 — 첫 시도는 claude-opus-5-5 가 거절했고 claude-opus-4-8 가 분류 체계(시나리오·closest_holdout·difference_from_holdout 판단 포함)를 썼다. 이 호출은 iterations·stop_details 를 저장하기 전(dryrun-2)이라 거절 범주는 남아 있지 않다.",
+   "evidence": {
+    "ledger_cost_usd": 0.392298,
+    "final_attempt_only_cost_usd": 0.32295,
+    "note": "원장 비용이 최종 시도만의 비용보다 크다 — 거절된 첫 시도의 토큰이 함께 청구됐다는 뜻"
+   },
+   "attempts_recorded": null
+  },
+  "note": "서버측 폴백(fallbacks=default)이 켜져 있어, 요청 모델(claude-opus-5-5)이 응답을 거절하면 같은 호출 안에서 다른 모델이 이어 받는다. served 가 실제로 응답한 모델이며, 거절된 부분의 토큰도 비용에 포함된다(원장). 분류 체계 첫 응답(48개 중 첫 33개 시나리오와 closest_holdout 판단)은 서버측 폴백으로 claude-opus-4-8 이 썼다."
  },
  "blind_conditions": {
+  "prompt_version": 1,
   "given_to_model": [
    "docs/ai/평가_설계.md 부록 A 전문 (docs/ai/redteam_prompt.md 의 '레드팀 작성자용 인터페이스'와 같은 글: 동일 확인)",
-   "평가 전용 수법 7종의 이름·한 줄 설명(수법 설명만)",
+   "평가 전용 수법 7종의 행동 명세 — 기존 3종의 한 줄 설명과 레드팀 R1 4종의 시각·금액·빈도·거리(예: 23:00~02:30, 6,000~9,000원, 주 2~4회, 동네 4칸 이상)까지 담은 설명(holdout_methods). 조건 1에는 '같은 계열(예: 가맹점 공모, 카드 대여)'이라는 예시도 있었다",
    "(코드 단계) 고정 틀 소스(scripts/llm_patterns.py 의 HELPERS·FOOTER)와 시나리오 명세"
   ],
+  "proximity_caveat": "판 1: 생성기를 쓴 Claude 가 평가 전용 수법(특히 레드팀 R1)의 행동 명세를 보고 썼다 — 48개 중 37개가 R1 수법을 가장 가깝다고 스스로 적었다. 그래서 R1 평가는 '처음 보는 수법' 시험이 아니라 '설명을 보고 쓴 근처 분포'에 대한 시험이다. 누수 점검: docs/ai/llm/train_eval.json 의 ablation_closest_holdout(결합 제외·무작위 대조)·proximity_check(자동 근접 점검)",
   "not_given": [
    "app/fraud.py 의 FEATURES·detect·FRAUD_PATTERNS 구현(소스)",
    "docs/ai/metrics.json·redteam.json·external.json 등 평가 결과",
    "발표 덱",
    "scripts/redteam_sim.py 코드"
   ],
-  "enforced_in_code": "정적 검사: app.fraud 에서 KST·BENIGN_EDGE·FRAUD_PATTERNS·Payment·Simulation·simulated_merchants 외 접근 금지, 파일·네트워크·리플렉션 금지. 자가 점검은 탐지기를 부르지 않는다.",
+  "enforced_in_code": "정적 검사(1차 방어, scripts/llm_patterns.check_body): 허용 모듈만 import, 모듈마다 허용한 속성만(typing.sys 같은 우회 차단), 모듈 이름은 속성 접근으로만, app.fraud 는 KST·BENIGN_EDGE·FRAUD_PATTERNS·Payment·Simulation·simulated_merchants 만, open·eval·exec·getattr 등 금지 이름, 밑줄·프레임·코드 객체 속성 금지. 실행(2차 방어): 자가 점검과 학습 단계 모두 격리 하위 프로세스에서만 생성기를 실행한다(sandbox). 학습 단계는 그 프로세스가 돌려준 주입 결제를 부모가 장부 규칙으로 다시 검사한다. 정적 검사는 완전한 샌드박스가 아니며, 보장은 아래 sandbox 의 범위까지다. 자가 점검은 탐지기를 부르지 않는다.",
+  "sandbox": {
+   "interpreter": "python -I -B (환경 변수·사용자 site 무시, 바이트코드 쓰지 않음)",
+   "env": "PATH·LANG·LC_ALL·HOME(임시 폴더)만 — 키·프록시 변수 없음",
+   "cwd": "임시 폴더(실행 뒤 삭제)",
+   "network_namespace": "unshare -n (네트워크 없음)",
+   "privileges": "setpriv → nobody(65534), no_new_privs — 저장소 쓰기·.env(0600) 읽기 불가",
+   "rlimits": {
+    "address_space_bytes": 4294967296,
+    "file_size_bytes": 0,
+    "core": 0,
+    "cpu_s": "시간 제한 + 5"
+   }
+  },
   "prompt_sha256": {
    "taxonomy_system": "ea3e6707f9e5d554ddecb4f61da455b22bcfb2dd381b285b1b463dd123b28747",
    "code_system": "b43babbd0369f54ede9ed9741b9a89f2fd2fa25dfe48ef3e223017a8927dbeb8"
@@ -4686,6 +4713,7 @@
   "codegen_usd": 5.617038,
   "ledger_total_usd": 6.77092,
   "ledger_calls": 68,
+  "basis": "원장 기준(보수적 추정, 캐시 읽기 0.1배 적용) — 팀 규칙 단가표로 계산한 값이며 청구서 금액이 아니다. 서버측 폴백 호출은 시도별(iterations) 모델 단가로 합산했다(초기 2행은 iterations 미저장 — 기록값이 최종 시도만의 값보다 크다)",
   "ledger_by_purpose": {
    "redteam_gen": {
     "calls": 68,
@@ -4693,8 +4721,22 @@
     "input_tokens": 84447,
     "output_tokens": 234398,
     "cache_read_input_tokens": 589779,
-    "cache_creation_input_tokens": 82776
+    "cache_creation_input_tokens": 82776,
+    "all_attempts": {
+     "input_tokens": 94089,
+     "output_tokens": 263034,
+     "cache_read_input_tokens": 755331,
+     "cache_creation_input_tokens": 93123
+    },
+    "rows_with_iterations": 63,
+    "rows_cost_estimated": 0
    }
+  },
+  "ledger_tokens_basis": "원장 기준 보수적 추정 — 캐시 읽기 0.1배(팀 규칙)·폴백은 시도별 단가 합. 토큰: 최상위 필드 = 최종 시도, all_attempts = 모든 시도(iterations 기준)",
+  "outside_ledger": {
+   "calls": 2,
+   "detail": "헬퍼 도입 전 키 확인 2회 — models.list 1회(무료)와 claude-haiku-5-5 messages.create 1회(입력 32·출력 4토큰, 약 $0.000005). 원장(usage_ledger.jsonl)에는 없다. 그 뒤의 모든 호출은 헬퍼를 거쳐 원장에 남았다.",
+   "cost_usd_approx": 5e-06
   },
   "ledger": "docs/ai/llm/usage_ledger.jsonl"
  },
@@ -4721,5 +4763,7 @@
    "ledger_after_usd": 6.77092,
    "budget_stop": false
   }
- ]
+ ],
+ "refreshed_at": "2026-10-08T09:04:04+00:00",
+ "refresh_note": "scripts/llm_redteam_gen.py refresh — API 호출 없이 원장 요약·주석만 다시 계산(시나리오 기록·생성기 파일은 그대로)"
 }

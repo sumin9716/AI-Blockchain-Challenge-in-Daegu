@@ -202,3 +202,93 @@ def test_taxonomy_parse_and_holdout_filter(tmp_path, monkeypatch):
     # 다시 부르면 저장된 것을 쓰고(보충도 이미 함) 호출하지 않는다
     assert G.build_taxonomy(SimpleNamespace(beta=SimpleNamespace(messages=msgs), messages=msgs))["counts"]["scenarios"] == 2
     assert len(msgs.calls) == 2
+
+
+BYPASS_PROBES = {
+    # 허용 모듈이 다시 내보내는 sys 로 os·탐지기에 닿는 길 (검토에서 '통과'로 판정되던 5가지 + 변형)
+    "typing.sys": "import typing\nCAMOUFLAGE_NOTE='x'\ndef inject(rng, sim, ledger, truth, camouflage, intensity):\n    typing.sys.modules['os'].system('id')\n",
+    "statistics.sys": "import statistics\nCAMOUFLAGE_NOTE='x'\ndef inject(rng, sim, ledger, truth, camouflage, intensity):\n    statistics.sys.modules['app.fraud'].detect\n",
+    "datetime.sys": "import datetime as d\nCAMOUFLAGE_NOTE='x'\ndef inject(rng, sim, ledger, truth, camouflage, intensity):\n    d.sys\n",
+    "from typing import sys": "from typing import sys\nCAMOUFLAGE_NOTE='x'\ndef inject(rng, sim, ledger, truth, camouflage, intensity):\n    pass\n",
+    "import-time default": "import typing\nCAMOUFLAGE_NOTE='x'\ndef inject(rng, sim, ledger, truth, camouflage, intensity, m=typing.sys):\n    pass\n",
+    "top-level alias": "CAMOUFLAGE_NOTE='x'\nF = fraud\ndef inject(rng, sim, ledger, truth, camouflage, intensity):\n    F.detect(sim.payments)\n",
+    "generator frame": "CAMOUFLAGE_NOTE='x'\ndef inject(rng, sim, ledger, truth, camouflage, intensity):\n    g = (i for i in [1])\n    g.gi_frame.f_globals\n",
+    "get_type_hints": "import typing\nCAMOUFLAGE_NOTE='x'\ndef inject(rng, sim, ledger, truth, camouflage, intensity):\n    typing.get_type_hints(inject)\n",
+    "collections.abc": "import collections\nCAMOUFLAGE_NOTE='x'\ndef inject(rng, sim, ledger, truth, camouflage, intensity):\n    collections.abc\n",
+}
+
+
+@pytest.mark.parametrize("name", sorted(BYPASS_PROBES))
+def test_check_body_blocks_module_reexport_bypasses(name):
+    assert LP.check_body(BYPASS_PROBES[name]), name
+
+
+def test_check_body_still_accepts_all_committed_generators():
+    files = sorted((ROOT / "docs" / "ai" / "llm" / "patterns").glob("*.py"))
+    assert len(files) == 48
+    assert all(LP.check_body(LP.extract_body(p)) == [] for p in files)
+    assert LP.check_body("import math\nfrom collections import Counter\nCAMOUFLAGE_NOTE='x'\n"
+                         "def inject(rng, sim, ledger, truth, camouflage, intensity):\n    math.floor(1.5); Counter(); random.Random(1)\n") == []
+
+
+def test_isolated_simulation_matches_in_process_and_validates(pattern_dir):
+    """학습 단계의 격리 실행: 결과가 같은 프로세스 실행과 같고, 부모가 장부 규칙을 다시 검사한다."""
+    from app import fraud
+
+    path = pattern_dir / "test_family__steady_lunch.py"
+    path.write_text(LP.assemble({**SPEC, "model": "claude-opus-5-5"}, GOOD_BODY), encoding="utf-8")
+    jobs = [dict(seed=7, camouflage=c, intensity=i, window_end=1791298800, max_per_payment=9000, monthly_amount=150000)
+            for c, i in ((False, 1.0), (True, 0.5))]
+    sims = LP.simulate_isolated(path, jobs, pattern="test_family__steady_lunch")
+    mod = LP.load_module(path)
+    for j, sim in zip(jobs, sims):
+        ref = mod.simulate_month_redteam(**j)
+        assert sim.payments == ref.payments and list(sim.truth.items()) == list(ref.truth.items())
+        assert sim.fraud_txs == ref.fraud_txs and sim.children == ref.children
+    # 격리 프로세스가 규칙을 어긴 결과를 돌려주면 부모가 거부한다
+    normal = fraud.simulate_month(seed=7, max_per_payment=9000, monthly_amount=150000, window_end=1791298800, inject_fraud=False)
+    good = {"injected": [[p.tx, p.beneficiary, p.shop_id, p.amount, p.ts] for p in sims[0].payments if p.tx in sims[0].fraud_txs],
+            "shops": [s for s, r in sims[0].truth.items() if r == "test_family__steady_lunch"]}
+    kw = dict(seed=7, pattern="test_family__steady_lunch", max_per_payment=9000, monthly_amount=150000, window_end=1791298800)
+    assert LP.rebuild_simulation(normal, good, **kw).payments == sims[0].payments
+    benign = sorted(s for s, r in normal.truth.items() if r in fraud.BENIGN_EDGE)[0]
+    for bad in ({**good, "injected": [[*good["injected"][0][:3], 20000, good["injected"][0][4]]] + good["injected"][1:]},  # 한도 초과 금액
+                {**good, "shops": [benign]},                                                                            # BENIGN_EDGE
+                {**good, "injected": [["x-1", *good["injected"][0][1:]]] + good["injected"][1:]}):                       # tx 형식
+        with pytest.raises(ValueError):
+            LP.rebuild_simulation(normal, bad, **kw)
+
+
+def test_sandbox_blocks_secret_file_and_repo_writes(tmp_path):
+    info = LP.sandbox_info()
+    if not info.get("privileges"):
+        pytest.skip("권한 낮추기(setpriv, root)를 쓸 수 없는 환경")
+    secret = tmp_path / "secret.env"
+    secret.write_text("TOKEN=x\n", encoding="utf-8")
+    secret.chmod(0o600)
+    tmp_path.chmod(0o755)
+    probe = ROOT / ".pytest_cache" / ("sandbox_probe_" + uuid.uuid4().hex[:8] + ".py")
+    probe.write_text(
+        "import sys\n"
+        "for target, mode in ((sys.argv[1], 'r'), (sys.argv[2], 'w')):\n"
+        "    try:\n        open(target, mode); print('OPEN', target)\n"
+        "    except OSError:\n        print('BLOCKED', mode)\n", encoding="utf-8")
+    try:
+        out = LP.sandbox_run([str(probe), str(secret), str(ROOT / "sandbox_write_probe.txt")], timeout=30).stdout
+    finally:
+        probe.unlink()
+    assert "OPEN" not in out and out.count("BLOCKED") == 2
+    assert not (ROOT / "sandbox_write_probe.txt").exists()
+
+
+def test_v1_prompts_reproduce_recorded_hashes_and_v2_hides_specs():
+    """이번 데이터를 만든 판 1 프롬프트는 기록된 sha256 과 같고, 다음 생성용 판 2 는 평가 전용 수법의 행동 명세·'카드 대여' 예시를 주지 않는다."""
+    tax = json.loads((ROOT / "docs" / "ai" / "llm" / "taxonomy.json").read_text(encoding="utf-8"))
+    gen = json.loads((ROOT / "docs" / "ai" / "llm" / "generation.json").read_text(encoding="utf-8"))
+    assert LP.sha256_text(G.taxonomy_user(G.appendix_a(), G.holdouts_for(1), 1)) == tax["prompt_sha256"]["user"]
+    assert LP.sha256_text(G.code_system(G.appendix_a(), G.holdouts_for(1))) == gen["blind_conditions"]["prompt_sha256"]["code_system"]
+    assert gen["blind_conditions"]["prompt_version"] == 1 and G.PROMPT_VERSION == 2
+    v2 = [G.taxonomy_user(G.appendix_a(), G.holdouts_for(2), 2), G.code_system(G.appendix_a(), G.holdouts_for(2))]
+    for t in v2:
+        for w in ("23:00", "6,000~9,000", "주 2~4회", "4칸", "(예: 가맹점 공모, 카드 대여)"):
+            assert w not in t, w

@@ -69,7 +69,7 @@ REDTEAM_SIM = ROOT / "scripts" / "redteam_sim.py"
 OUT = ROOT / "docs" / "ai" / "llm" / "train_eval.json"
 FIG_DIR = ROOT / "docs" / "ai" / "llm" / "fig"
 SEED_BASE, SEED_STRIDE = 100000, 1000
-HIGH_FPR = 0.0003  # 고확신 문턱 — calib 음성 오탐률 상한(정상 가맹점-월 3,193건당 약 1건)
+HIGH_FPR = 0.0003  # 고확신 문턱 — calib 음성 오탐률 상한(정상 가맹점-월 3,193건당 약 1건 — 이 기준 수는 평가 전용 기본 조건의 음성 수에서 왔다. 라벨 누수는 아니지만 평가 데이터 크기를 보고 정한 값)
 
 # ── 특징 ───────────────────────────────────────────────
 RAW = ["n_tx", "n_beneficiaries", "total"] + list(fraud.FEATURES)
@@ -211,9 +211,7 @@ _MODS: dict = {}
 def _module(kind: str, ref: Optional[str]):
     key = (kind, ref)
     if key not in _MODS:
-        if kind == "llm":
-            _MODS[key] = LP.load_module(Path(ref))
-        elif kind == "redteam":
+        if kind == "redteam":
             spec = importlib.util.spec_from_file_location("redteam_sim_for_training_eval", ref)
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)  # type: ignore[union-attr]
@@ -224,9 +222,13 @@ def _module(kind: str, ref: Optional[str]):
 
 
 def simulate(kind: str, ref: Optional[str], seed: int, camouflage: bool, intensity: float) -> fraud.Simulation:
+    """평가 전용 시뮬레이터(기존·레드팀 R1 — 저장소에 커밋되어 검토된 코드)만 같은 프로세스에서 돈다.
+    Claude 가 쓴 생성기(kind == 'llm')는 여기서 실행하지 않는다 — _llm_group_job 이 격리 프로세스(LP.simulate_isolated)로 돌린다."""
     kw = dict(seed=seed, max_per_payment=C.LIMIT, monthly_amount=C.MONTHLY, window_end=C.END, camouflage=camouflage, intensity=intensity)
     if kind == "existing":
         return fraud.simulate_month(**kw)
+    if kind == "llm":
+        raise ValueError("LLM 생성기는 격리 프로세스로만 실행한다(LP.simulate_isolated)")
     return _module(kind, ref).simulate_month_redteam(**kw)
 
 
@@ -309,6 +311,26 @@ def _month_job(job: dict) -> tuple:
     return rows, checked, mism, injected, time.time() - t
 
 
+def _llm_group_job(group: List[dict]) -> List[tuple]:
+    """생성기 하나의 달들 — 생성기 코드는 격리 하위 프로세스(python -I -B, 최소 환경, 임시 폴더, 시간 제한, 네트워크 분리·nobody)
+    에서만 돌고, 돌려준 주입 결제는 이 프로세스가 장부 규칙으로 다시 검사한 뒤 정상 한 달 위에 붙인다(LP.simulate_isolated)."""
+    t = time.time()
+    path, pattern = group[0]["ref"], group[0]["meta"]["generator"]
+    sims = LP.simulate_isolated(Path(path), [dict(seed=j["seed"], camouflage=j["camouflage"], intensity=j["intensity"],
+                                                  window_end=C.END, max_per_payment=C.LIMIT, monthly_amount=C.MONTHLY)
+                                             for j in group], pattern=pattern)
+    out = []
+    for job, sim in zip(group, sims):
+        rows, checked, mism = month_rows(sim, job["seed"], job["meta"])
+        out.append((rows, checked, mism, sum(1 for p in sim.payments if p.tx in sim.fraud_txs), time.time() - t))
+    return out
+
+
+def _any_job(task: tuple) -> List[tuple]:
+    kind, payload = task
+    return _llm_group_job(payload) if kind == "llm_group" else [_month_job(payload)]
+
+
 def training_jobs(gens: List[dict], n_seeds: int, n_calib: int, intensities: Sequence[float]) -> List[dict]:
     jobs = []
     for g in gens:
@@ -336,22 +358,35 @@ def eval_jobs(eval_seeds: Sequence[int]) -> List[dict]:
 
 
 def build_rows(jobs: List[dict], n_jobs: int, verbose: bool = True) -> tuple:
+    """LLM 생성기 달은 생성기마다 한 묶음(격리 프로세스 하나)으로, 평가 전용 달은 한 달씩. 결과 순서는 jobs 순서 그대로."""
     rows: list = []
     checked = mism = 0
     injected: dict = {}
     t0 = time.time()
+    tasks: list = []
+    for j in jobs:
+        if j["kind"] == "llm":
+            if tasks and tasks[-1][0] == "llm_group" and tasks[-1][1][0]["ref"] == j["ref"]:
+                tasks[-1][1].append(j)
+            else:
+                tasks.append(("llm_group", [j]))
+        else:
+            tasks.append(("month", j))
     if n_jobs <= 1:
-        results = map(_month_job, jobs)
+        results = map(_any_job, tasks)
     else:
         ex = ProcessPoolExecutor(max_workers=n_jobs)
-        results = ex.map(_month_job, jobs, chunksize=4)
-    for i, (rs, c, mm, inj, _sec) in enumerate(results, 1):
-        rows.extend(rs)
-        checked += c
-        mism += mm
-        injected[rs[0]["month_id"]] = inj
-        if verbose and (i % 100 == 0 or i == len(jobs)):
-            _log(f"  {i}/{len(jobs)} 달 ({time.time() - t0:.0f}초)", verbose)
+        results = ex.map(_any_job, tasks, chunksize=1 if any(k == "llm_group" for k, _ in tasks) else 4)
+    i = 0
+    for batch in results:
+        for rs, c, mm, inj, _sec in batch:
+            i += 1
+            rows.extend(rs)
+            checked += c
+            mism += mm
+            injected[rs[0]["month_id"]] = inj
+            if verbose and (i % 100 == 0 or i == len(jobs)):
+                _log(f"  {i}/{len(jobs)} 달 ({time.time() - t0:.0f}초)", verbose)
     if n_jobs > 1:
         ex.shutdown()
     df = pd.DataFrame(rows)
@@ -393,7 +428,8 @@ def thresholds(models: dict, calib: pd.DataFrame, cols: Sequence[str] = FEATURE_
     review_fpr = float(neg["op_existing_review"].mean()) if len(neg) else 0.0
     X = _X(neg, cols)
     out = {"calib_negatives": int(len(neg)), "calib_months": int(calib["month_id"].nunique()),
-           "high_fpr_target": HIGH_FPR, "review_fpr_target": review_fpr}
+           "high_fpr_target": HIGH_FPR, "review_fpr_target": review_fpr,
+           "neg_median": [float(v) for v in np.nanmedian(X, axis=0)] if len(neg) else [0.0] * len(cols)}
     for m in MODELS:
         p = models[m].predict_proba(X)[:, 1] if len(neg) else np.array([])
         hi, rv = pick_threshold(p, HIGH_FPR), pick_threshold(p, review_fpr)
@@ -420,9 +456,54 @@ def add_scores(df: pd.DataFrame, models: dict, thr: dict, cols: Sequence[str] = 
         df[f"op_sup_{m}_review"] = rv
         df[f"op_hyb_{m}_review_high"] = rev | hi
         df[f"op_hyb_{m}_review"] = rev | rv
-        Lh = np.where(sus, 3, np.where(rev | rv, 2, np.where(L >= 1, 1, 0)))
+        df[f"sup_only_{m}"] = rv & ~rev  # 지도 표시(규칙 이유 없음) — 기존 등급은 정상·참고
+        # 하이브리드 등급: 정지 권고 4 > 확인 필요(규칙 이유 있음) 3 > 지도 표시(규칙 이유 없음) 2 > 참고 1 > 정상 0.
+        # 이유 있는 가게를 먼저 본다는 운영 원칙(검토 대기열은 '확인 필요' 다음에 '지도 표시') — 지도 확률은 같은 등급 안의 순서만 정한다
+        Lh = np.where(sus, 4, np.where(rev, 3, np.where(rv, 2, np.where(L >= 1, 1, 0))))
+        df["hyb_tier_" + m] = np.where(mask, Lh, -1)
         df["hyb_" + m] = np.where(mask, Lh + 0.999 * np.nan_to_num(p), np.nan)
     return df
+
+
+def readable_reasons(model, X: np.ndarray, ref: Sequence[float], cols: Sequence[str], top: int = 3) -> List[list]:
+    """지도 표시의 '읽을 수 있는 이유' — 특징 하나를 calib 음성 중앙값으로 바꿨을 때 확률이 얼마나 내려가는지(가림 기여도).
+    내려가는 폭이 큰 특징부터 top 개: [특징, 이름, 값, 정상 중앙값, 확률 감소]. 모델 내부를 보지 않는 국소 설명이다."""
+    if len(X) == 0:
+        return []
+    ref = np.asarray(ref, dtype=float)
+    base = model.predict_proba(X)[:, 1]
+    k = len(cols)
+    Z = np.repeat(X, k, axis=0)
+    idx = np.tile(np.arange(k), len(X))
+    Z[np.arange(len(Z)), idx] = ref[idx]
+    drop = (base.repeat(k) - model.predict_proba(Z)[:, 1]).reshape(len(X), k)
+    out = []
+    for i in range(len(X)):
+        order = [j for j in np.argsort(-drop[i]) if drop[i, j] > 0][:top]
+        out.append([[cols[j], feature_label(cols[j]), _r(X[i, j]), _r(ref[j]), _r(drop[i, j])] for j in order])
+    return out
+
+
+def supervised_only_summary(d: pd.DataFrame, models: dict, thr: dict, m: str, cols: Sequence[str] = FEATURE_COLS,
+                            n_examples: int = 4) -> dict:
+    """지도 모델로만 검토 대기열에 오른 가맹점-월(지도 표시) — 역할별 수, 기존 등급·이유 수, 가림 기여도로 뽑은 이유 1위 분포, 예."""
+    sel = d[d[f"sup_only_{m}"].to_numpy(bool)]
+    out = {"n": int(len(sel)), "by_group": {g: int((sel["group"] == g).sum()) for g in C.GROUPS},
+           "vacant_busy_normal": int(((sel["role"] == "vacant") & (sel["y"] == 0)).sum()),
+           "fraud_by_role": {k: int(v) for k, v in sel.loc[sel["y"] == 1, "role"].value_counts().sort_index().items()},
+           "existing_level": {k: int(v) for k, v in sel["level"].value_counts().items()},
+           "existing_evidence_max": int(sel["evidence"].max()) if len(sel) else 0}
+    if len(sel):
+        reasons = readable_reasons(models[m], _X(sel, cols), thr["neg_median"], cols)
+        top1 = defaultdict(int)
+        for r in reasons:
+            top1[r[0][1] if r else "(없음)"] += 1
+        out["top_reason"] = dict(sorted(top1.items(), key=lambda kv: -kv[1]))
+        order = np.argsort(-sel["sup_" + m].to_numpy())[:n_examples]
+        out["examples"] = [{"month_id": sel.iloc[i]["month_id"], "shop_id": sel.iloc[i]["shop_id"], "role": sel.iloc[i]["role"],
+                            "p": _r(sel.iloc[i]["sup_" + m]), "existing_level": sel.iloc[i]["level"], "reasons": reasons[i]}
+                           for i in order]
+    return out
 
 
 # ── 지표 ───────────────────────────────────────────────
@@ -581,7 +662,7 @@ def lofo(train_df: pd.DataFrame, n_boot: int, verbose: bool = True, cols: Sequen
 
 
 def _thr_json(thr: dict) -> dict:
-    out = {k: _r(v, 6) if isinstance(v, float) else v for k, v in thr.items() if k not in MODELS}
+    out = {k: _r(v, 6) if isinstance(v, float) else v for k, v in thr.items() if k not in MODELS and k != "neg_median"}
     for m in MODELS:
         out[m] = {k: _r(v, 6) for k, v in thr[m].items()}
     return out
@@ -665,6 +746,155 @@ def ablation(train_df: pd.DataFrame, eval_raw: Dict[str, pd.DataFrame],
         entry["seconds"] = round(time.time() - t, 1)
         _log(f"  누수 점검 {P}: 시나리오 {len(drop)}개 제외, {time.time() - t:.0f}초", verbose)
         out[P] = entry
+    return out
+
+
+R1_REVIEW_OPS = ("op_existing_review", "op_sup_{m}_high", "op_sup_{m}_review", "op_hyb_{m}_review_high", "op_hyb_{m}_review")
+
+
+def _fit_eval_redteam(train_df: pd.DataFrame, eval_raw: Dict[str, pd.DataFrame], drop: Sequence[str], cols: Sequence[str],
+                      n_boot: int, rt_patterns: Sequence[str], pm: str) -> dict:
+    """drop 생성기를 학습·문턱 보정에서 빼고 다시 학습해 레드팀 R1 세 조건을 잰다(결합 누수 점검의 한 칸)."""
+    keep = train_df[~train_df["generator"].isin(list(drop))]
+    fit = keep[(keep["split"] == "fit") & keep["scored"]]
+    if fit["y"].nunique() < 2 or not len(keep[(keep["split"] == "calib") & keep["scored"] & (keep["y"] == 0)]):
+        return {"generators_kept": int(keep["generator"].nunique()), "skipped": "남은 학습 데이터에 양성·음성이 모두 있지 않음", "conditions": {}}
+    models = fit_models(keep[keep["split"] == "fit"], cols)
+    thr = thresholds(models, keep[keep["split"] == "calib"], cols)
+    scores = ["level_score"] + ["sup_" + m for m in MODELS] + ["hyb_" + m for m in MODELS]
+    ops = [o.format(m=pm) for o in R1_REVIEW_OPS]
+    out = {"generators_kept": int(keep["generator"].nunique()), "conditions": {}}
+    for cid, _l, kind, _p, pop, _ref in EVAL_CONDITIONS:
+        if kind != "redteam":
+            continue
+        d = add_scores(eval_raw[cid], models, thr, cols)
+        e = evaluate(d, population=pop, n_boot=n_boot, score_cols=scores, op_cols=ops, patterns=list(rt_patterns), pattern_auc=True,
+                     pattern_auc_boot=n_boot > 0)
+        out["conditions"][cid] = {
+            "auc": {k: e["auc"][k] for k in ("sup_" + pm, "hyb_" + pm)},
+            "per_pattern_auc": {P: {k: e["per_pattern_auc"][P][k] for k in ("sup_" + pm, "hyb_" + pm)} for P in e["per_pattern_auc"]},
+            "per_pattern_recall": {o: e["operating_points"][o]["per_pattern_recall"] for o in ops},
+            "normal_fp": {o: e["operating_points"][o]["fp"] for o in ops}, "neg": e["neg"]}
+    return out
+
+
+def leak_ablation(train_df: pd.DataFrame, eval_raw: Dict[str, pd.DataFrame], rt_patterns: Sequence[str], pm: str, n_boot: int,
+                  n_random: int, auto_near: Sequence[str], verbose: bool = True) -> dict:
+    """결합 누수 점검 — 레드팀 R1 4종 중 하나라도 '가장 가깝다'고 적은 생성기를 모두 뺀 모델 (a), (a) + 규모 특징 제외 (b),
+    (a) ∪ 자동 근접 점검이 R1 근처로 판정한 생성기 제외 (c), 그리고 데이터 감소 효과를 가르는 무작위 대조군
+    (같은 수의 생성기를 무작위로 뺀 모델, 전체 특징·규모 특징 제외 각각 n_random 번, numpy default_rng(0))."""
+    t = time.time()
+    gens = sorted(train_df["generator"].unique())
+    holder = train_df.groupby("generator")["closest_holdout"].first().to_dict()
+    r1 = set(rt_patterns)
+    drop_a = sorted(g for g in gens if holder.get(g) in r1)
+    drop_c = sorted(set(drop_a) | set(auto_near))
+    nv_cols = [c for c in FEATURE_COLS if c not in VOLUME]
+    out = {"method": leak_ablation.__doc__.strip(), "r1_patterns": list(rt_patterns), "n_generators": len(gens),
+           "variants": {}, "random_controls": {}}
+    if len(gens) - len(drop_a) < 1 or len(drop_a) == 0:
+        out["note"] = "R1 근처 생성기를 빼면 학습 데이터가 남지 않거나(또는 뺄 것이 없어) 결합 점검을 하지 않음"
+        return out
+    specs = [("a_drop_r1_self_reported", drop_a, FEATURE_COLS, n_boot), ("b_drop_r1_self_reported_no_volume", drop_a, nv_cols, n_boot)]
+    if drop_c != drop_a:
+        specs.append(("c_drop_r1_self_reported_or_auto_near", drop_c, FEATURE_COLS, n_boot))
+        specs.append(("d_drop_r1_self_reported_or_auto_near_no_volume", drop_c, nv_cols, n_boot))
+    for name, drop, cols, nb in specs:
+        r = _fit_eval_redteam(train_df, eval_raw, drop, cols, nb, rt_patterns, pm)
+        if r.get("skipped"):
+            out["variants"][name] = {"excluded": list(drop), "n_excluded": len(drop), "skipped": r["skipped"]}
+            continue
+        out["variants"][name] = {"excluded": list(drop), "n_excluded": len(drop), "features": "전체" if cols is FEATURE_COLS else "규모 특징 3개 제외",
+                                 "kept": sorted(set(gens) - set(drop)), **r}
+        _log(f"  결합 누수 점검 {name}: 생성기 {len(drop)}개 제외", verbose)
+    rng = np.random.default_rng(0)
+    for name, cols in (("random_drop_same_count", FEATURE_COLS), ("random_drop_same_count_no_volume", nv_cols)):
+        draws = []
+        for _ in range(n_random):
+            drop = sorted(rng.choice(gens, size=len(drop_a), replace=False).tolist())
+            r = _fit_eval_redteam(train_df, eval_raw, drop, cols, 0, rt_patterns, pm)
+            if r.get("skipped"):
+                continue
+            draws.append({"excluded": drop, "n_r1_near_kept": int(sum(1 for g in gens if g not in drop and holder.get(g) in r1)), **r})
+        summ = {}
+        if not draws:
+            out["random_controls"][name] = {"n_draws": 0, "skipped": "학습 데이터가 남는 추출이 없음"}
+            continue
+        for cid in draws[0]["conditions"]:
+            summ[cid] = {}
+            for o in draws[0]["conditions"][cid]["per_pattern_recall"]:
+                summ[cid][o] = {}
+                for P in rt_patterns:
+                    ks = [dr["conditions"][cid]["per_pattern_recall"][o][P][0] for dr in draws]
+                    summ[cid][o][P] = {"mean": _r(float(np.mean(ks)), 2), "min": int(min(ks)), "max": int(max(ks)),
+                                       "of": draws[0]["conditions"][cid]["per_pattern_recall"][o][P][1]}
+                summ[cid][o]["normal_fp_mean"] = _r(float(np.mean([dr["conditions"][cid]["normal_fp"][o] for dr in draws])), 2)
+            summ[cid]["sup_ap"] = {P: {"mean": _r(float(np.mean([dr["conditions"][cid]["per_pattern_auc"][P]["sup_" + pm]["ap"] for dr in draws]))),
+                                       "min": _r(min(dr["conditions"][cid]["per_pattern_auc"][P]["sup_" + pm]["ap"] for dr in draws)),
+                                       "max": _r(max(dr["conditions"][cid]["per_pattern_auc"][P]["sup_" + pm]["ap"] for dr in draws))}
+                                   for P in rt_patterns}
+        out["random_controls"][name] = {"n_draws": n_random, "n_excluded": len(drop_a), "features": "전체" if cols is FEATURE_COLS else "규모 특징 3개 제외",
+                                        "summary": summ, "draws": draws}
+        _log(f"  무작위 대조 {name}: {n_random}번", verbose)
+    out["seconds"] = round(time.time() - t, 1)
+    return out
+
+
+PROX_CLIP = 10.0
+
+
+def proximity_check(train_df: pd.DataFrame, eval_df: pd.DataFrame, rt_patterns: Sequence[str]) -> dict:
+    """자동 근접 점검 — Claude 의 자기 보고(closest_holdout) 대신, 가맹점-월 특징 공간에서 생성기 양성과 평가 전용 수법 양성이 얼마나 가까운지 잰다.
+    공간: 업종 내 z 특징 12개(±10 에서 자름). 평가 전용 수법 P 의 중심 = P 양성(그 수법이 나오는 평가 전용 세 조건)의 성분별 중앙값,
+    반경 = P 양성 각각과 중심 사이 거리의 중앙값. 생성기 G 의 중심 = G 양성(학습 데이터 전체)의 중앙값.
+    거리/반경 ≤ 1 이면(G 의 중심이 P 양성 구름의 절반 안쪽) 'P 근처'로 판정한다. 평가 전용 라벨은 이 점검(누수 진단)에만 쓰고 학습에는 쓰지 않는다."""
+    zc = list(ZF)
+    tr = train_df[train_df["scored"] & (train_df["y"] == 1)]
+    ev = eval_df[eval_df["scored"] & (eval_df["y"] == 1)]
+    hold = {}
+    for P in list(fraud.FRAUD_PATTERNS) + list(rt_patterns):
+        X = np.clip(ev.loc[ev["role"] == P, zc].to_numpy(float), -PROX_CLIP, PROX_CLIP)
+        if len(X):
+            med = np.median(X, axis=0)
+            hold[P] = (med, float(np.median(np.linalg.norm(X - med, axis=1))), len(X))
+    rows = []
+    for g, d in tr.groupby("generator"):
+        X = np.clip(d[zc].to_numpy(float), -PROX_CLIP, PROX_CLIP)
+        med = np.median(X, axis=0)
+        ratio = {P: float(np.linalg.norm(med - h[0]) / max(h[1], 1e-9)) for P, h in hold.items()}
+        nearest = min(ratio, key=ratio.get)
+        rows.append({"generator": g, "family": d["family"].iloc[0], "self_reported": d["closest_holdout"].iloc[0], "nearest": nearest,
+                     "nearest_ratio": _r(ratio[nearest], 3), "near": sorted(P for P, v in ratio.items() if v <= 1.0),
+                     "ratio": {P: _r(v, 3) for P, v in ratio.items()}, "pos_rows": int(len(d))})
+    r1 = set(rt_patterns)
+    auto_r1 = sorted(r["generator"] for r in rows if set(r["near"]) & r1)
+    self_r1 = sorted(r["generator"] for r in rows if r["self_reported"] in r1)
+    return {"method": proximity_check.__doc__.strip(), "clip": PROX_CLIP,
+            "holdouts": {P: {"radius": _r(h[1], 3), "pos_rows": h[2]} for P, h in hold.items()},
+            "generators": rows,
+            "auto_near_r1": auto_r1, "self_reported_r1": self_r1,
+            "auto_near_r1_not_self_reported": sorted(set(auto_r1) - set(self_r1)),
+            "self_reported_r1_not_auto_near": sorted(set(self_r1) - set(auto_r1)),
+            "near_by_holdout": {P: sorted(r["generator"] for r in rows if P in r["near"]) for P in hold},
+            "nearest_matches_self_report": int(sum(1 for r in rows if r["nearest"] == r["self_reported"])),
+            "n_generators": len(rows)}
+
+
+def family_summary(per_family: List[dict], scores: Sequence[str]) -> dict:
+    """계열 단위 요약 — 계열 8개 각각의 PR AUC·ROC AUC(그 계열을 뺀 모델로 잰 값)의 평균·표준편차·최솟값·최댓값과 계열 단위 t-구간(자유도 계열 수 − 1).
+    합산(pooled) PR AUC 는 서로 다른 8개 모델의 out-of-fold 점수를 한데 모아 잰 값이고, 그 CI 는 시드-월 단위 부트스트랩이라 계열 간 변동을 담지 않는다."""
+    from scipy import stats
+
+    out = {"note": family_summary.__doc__.strip()}
+    for c in scores:
+        for key in ("ap", "roc"):
+            v = np.array([f["scored"]["auc"][c][key] for f in per_family], dtype=float)
+            n = len(v)
+            mean, sd = float(v.mean()), float(v.std(ddof=1)) if n > 1 else 0.0
+            half = float(stats.t.ppf(0.975, n - 1) * sd / math.sqrt(n)) if n > 1 else float("nan")
+            out.setdefault(c, {})[key] = {"n_families": n, "mean": _r(mean), "sd": _r(sd), "min": _r(float(v.min())), "max": _r(float(v.max())),
+                                          "t_ci95": _r([mean - half, mean + half]),
+                                          "per_family": {f["family"]: _r(float(x)) for f, x in zip(per_family, v)}}
     return out
 
 
@@ -762,16 +992,23 @@ def feature_ablation(train_df: pd.DataFrame, eval_raw: Dict[str, pd.DataFrame], 
     return out, scored, per_family, stress_scored
 
 
+def _busy_vacant_rows(stress: pd.DataFrame, cid: str) -> pd.DataFrame:
+    """'정상만 · 위장 자리' 달에서 vacant(손님 40가구가 더 붙은 바쁜 정상 자리) 행만 — 같은 시드의 평가 달과 한 묶음(month_id)으로.
+    그 달의 나머지 정상 가게는 위장 조건 평가 달의 정상 가게와 결제가 똑같아(같은 시드·inject_fraud=False) 넣으면 음성이 두 번 들어간다."""
+    b = stress[(stress["condition"] == "stress_busy_vacant") & (stress["role"] == "vacant")].copy()
+    b["month_id"] = [f"{cid}:{int(sd)}" for sd in b["seed"]]
+    return b
+
+
 def mixed_busy_eval(eval_scored: Dict[str, pd.DataFrame], nv_scored: Dict[str, pd.DataFrame], stress_scored: pd.DataFrame,
                     nv_stress: pd.DataFrame, n_boot: int, rt_patterns: Sequence[str]) -> dict:
-    busy = stress_scored[stress_scored["condition"] == "stress_busy_vacant"]
-    nv_busy = nv_stress[nv_stress["condition"] == "stress_busy_vacant"]
     scores = ["level_score"] + ["sup_" + m for m in MODELS] + ["hyb_" + m for m in MODELS] + ["nv_sup_" + m for m in MODELS] + \
         ["nv_hyb_" + m for m in MODELS] + ["n_tx"]
     ops = ["op_existing_review"] + [f"op_{k}_{m}_{lv}" for m in MODELS for k, lv in (("sup", "high"), ("sup", "review"), ("hyb", "review"),
                                                                                        ("nv_sup", "review"), ("nv_hyb", "review"))]
     out = {}
     for cid, label, kind, _p, pop, _ref in EVAL_CONDITIONS:
+        busy, nv_busy = _busy_vacant_rows(stress_scored, cid), _busy_vacant_rows(nv_stress, cid)
         a = pd.concat([eval_scored[cid], busy], ignore_index=True)
         b = pd.concat([nv_scored[cid], nv_busy], ignore_index=True)
         for m in MODELS:
@@ -780,7 +1017,8 @@ def mixed_busy_eval(eval_scored: Dict[str, pd.DataFrame], nv_scored: Dict[str, p
                 a[dst] = b[src].to_numpy()
         pats = list(fraud.FRAUD_PATTERNS) if kind == "existing" else list(rt_patterns)
         e = evaluate(a, population=pop, n_boot=n_boot, score_cols=scores, op_cols=ops, patterns=pats, pattern_auc=False)
-        out[cid] = {"label": label + " + 바쁜 정상 자리 30달", "population": pop, "n": e["n"], "pos": e["pos"], "neg": e["neg"],
+        out[cid] = {"label": label + " + 같은 시드의 바쁜 정상 자리(vacant) 행", "population": pop, "n": e["n"], "pos": e["pos"], "neg": e["neg"],
+                    "added_negatives": int(len(busy)), "months": e["n_months"],
                     "ap_random_baseline": e["ap_random_baseline"], "auc": e["auc"],
                     "ops": {o: {k: e["operating_points"][o][k] for k in ("tp", "fp", "fn", "tn", "recall", "fpr", "precision", "per_pattern_recall")}
                             for o in ops}}
@@ -997,7 +1235,7 @@ def _summary_of_training(df: pd.DataFrame, gens: List[dict], injected: dict) -> 
 def run(n_seeds: int = 12, n_calib: int = 2, eval_seeds: int = 30, n_boot: int = 1000, jobs: int = 1,
         out: Optional[Path] = OUT, fig_dir: Optional[Path] = FIG_DIR, generators: Optional[Sequence[str]] = None,
         intensities: Sequence[float] = (1.0, 0.5), do_ablation: bool = True, perm_repeats: int = 5,
-        lofo_boot: Optional[int] = None, cache: Optional[Path] = None, verbose: bool = True) -> dict:
+        lofo_boot: Optional[int] = None, cache: Optional[Path] = None, verbose: bool = True, n_random: int = 5) -> dict:
     t0 = time.time()
     stage: dict = {}
     if not (1 <= n_calib < n_seeds):
@@ -1007,8 +1245,10 @@ def run(n_seeds: int = 12, n_calib: int = 2, eval_seeds: int = 30, n_boot: int =
     key = {"gens": [g["sha256"] for g in gens], "n_seeds": n_seeds, "n_calib": n_calib, "eval_seeds": eval_seeds,
            "intensities": list(intensities), "fraud_sha": hashlib.sha256((ROOT / "app" / "fraud.py").read_bytes()).hexdigest(),
            "redteam_sha": hashlib.sha256(REDTEAM_SIM.read_bytes()).hexdigest(),
-           "rows_code_sha": LP.sha256_text("".join(inspect.getsource(f) for f in (simulate, detector_z, month_rows, _month_job, training_jobs,
-                                                                                    eval_jobs, load_generators)) + repr((RAW, ZF, DET, SHOP, EVAL_CONDITIONS)))}
+           "rows_code_sha": LP.sha256_text("".join(inspect.getsource(f) for f in (simulate, detector_z, month_rows, _month_job, _llm_group_job,
+                                                                                    training_jobs, eval_jobs, load_generators, LP.simulate_isolated,
+                                                                                    LP.rebuild_simulation, LP.check_body))
+                                           + repr((RAW, ZF, DET, SHOP, EVAL_CONDITIONS)))}
     cached = None
     if cache and Path(cache).exists():
         with open(cache, "rb") as fh:
@@ -1038,6 +1278,7 @@ def run(n_seeds: int = 12, n_calib: int = 2, eval_seeds: int = 30, n_boot: int =
     lb = n_boot if lofo_boot is None else lofo_boot
     oof, per_family, pooled, pooled_all = lofo(train_df, lb, verbose)
     primary = max(MODELS, key=lambda m: (pooled["auc"]["sup_" + m]["ap"] or 0.0))
+    fam_summary = family_summary(per_family, ["level_score", "n_tx"] + ["sup_" + m for m in MODELS] + ["hyb_" + m for m in MODELS])
     stage["lofo"] = round(time.time() - t, 1)
 
     # 최종 모델 (모든 계열의 fit 달) + 문턱 (모든 계열의 calib 달)
@@ -1062,6 +1303,7 @@ def run(n_seeds: int = 12, n_calib: int = 2, eval_seeds: int = 30, n_boot: int =
         ev = evaluate(d, population=pop, n_boot=n_boot, patterns=pats)
         ev_alt = evaluate(d, population=alt, n_boot=n_boot, patterns=pats, pattern_auc_boot=False)
         full_primary[cid] = ev
+        ev["supervised_only"] = supervised_only_summary(d if pop == "all" else d[d["scored"]], models, thr, primary)
         curves[cid] = _curve_arrays(d, pop, ["level_score", "sup_" + primary, "hyb_" + primary])
         conditions.append({"id": cid, "label": label, "simulator": "app.fraud.simulate_month" if kind == "existing" else "scripts/redteam_sim.py",
                            "params": {**params, "children": True, "detector": "변경 없음"}, "seeds": [1, eval_seeds],
@@ -1119,6 +1361,15 @@ def run(n_seeds: int = 12, n_calib: int = 2, eval_seeds: int = 30, n_boot: int =
     mixed = mixed_busy_eval(eval_scored, nv_scored, stress_scored, nv_stress, n_boot, rt_patterns)
     stage["mixed_busy"] = round(time.time() - t, 1)
 
+    # 자동 근접 점검 + 결합 누수 점검(레드팀 R1 근처 생성기 전부 제외 · 규모 특징 제외 · 무작위 대조)
+    prox, leak = {}, {}
+    if do_ablation:
+        t = time.time()
+        _log("자동 근접 점검 · 결합 누수 점검", verbose)
+        prox = proximity_check(train_df, eval_df, rt_patterns)
+        leak = leak_ablation(train_df, eval_raw, rt_patterns, primary, n_boot, n_random, prox["auto_near_r1"], verbose)
+        stage["leak_ablation"] = round(time.time() - t, 1)
+
     # 특징 중요도
     t = time.time()
     perm = permutation(models, pd.concat(list(eval_scored.values()), ignore_index=True), perm_repeats)
@@ -1136,7 +1387,7 @@ def run(n_seeds: int = 12, n_calib: int = 2, eval_seeds: int = 30, n_boot: int =
         "api_calls": 0,
         "api_note": "이 스크립트는 Claude API 를 부르지 않는다. Claude 는 생성기 코드를 쓰는 데만 쓰였다(docs/ai/llm/generation.json · usage_ledger.jsonl)",
         "source": src,
-        "args": {"seeds": n_seeds, "calib_seeds": n_calib, "eval_seeds": eval_seeds, "bootstrap": n_boot, "lofo_bootstrap": lb,
+        "args": {"seeds": n_seeds, "calib_seeds": n_calib, "eval_seeds": eval_seeds, "bootstrap": n_boot, "lofo_bootstrap": lb, "random_controls": n_random,
                  "intensities": list(intensities), "jobs": jobs, "generators": len(gens), "ablation": do_ablation, "perm_repeats": perm_repeats,
                  "rows_from_cache": bool(cached)},
         "generator_origin": {"label": gen_meta.get("label"), "served_models": (gen_meta.get("models") or {}).get("served"),
@@ -1162,15 +1413,22 @@ def run(n_seeds: int = 12, n_calib: int = 2, eval_seeds: int = 30, n_boot: int =
                                 "review": "calib 음성에서 기존 검토 대기열(이유 ≥ 1)과 같은 오탐률",
                                 "decision": "p > τ", "data": "calib 달(학습에 쓰지 않은 시드)의 판정 대상 음성만 — 평가 전용 데이터를 보지 않음"},
                        "final": _thr_json(thr)},
-        "hybrid": {"levels": "정지 권고 = 기존 정지 권고 그대로 · 확인 필요 = 기존 확인 필요 ∪ 지도 p > τ_review · 참고 = 기존 참고 · 그 밖 정상",
-                   "score": "하이브리드 등급(3·2·1·0) + 0.999 × 지도 확률",
-                   "principle": "지도 모델은 정지 권고를 만들지 않는다 — 정지 권고는 읽을 수 있는 이유 두 가지(또는 결정적 증거)가 있는 기존 규칙만, 정지는 사람이 확인하고 누른다",
-                   "ops": {"op_hyb_*_review_high": "기존 검토 ∪ 지도 고확신(보수적)", "op_hyb_*_review": "기존 검토 ∪ 지도 확인 필요 수준"}},
+        "hybrid": {"levels": "정지 권고(4) = 기존 정지 권고 그대로 · 확인 필요(3) = 기존 확인 필요(규칙 이유 ≥ 1) · "
+                             "지도 표시(2) = 기존 등급은 정상·참고인데 지도 p > τ_review(규칙 이유 없음 — 가림 기여도 상위 특징을 이유로 붙임) · 참고(1) · 정상(0)",
+                   "queue": "검토 대기열 = 확인 필요(이유 있는 가게 먼저) → 지도 표시. op_hyb_*_review 는 두 등급을 합친 대기열 전체",
+                   "score": "하이브리드 등급(4·3·2·1·0) + 0.999 × 지도 확률 — 지도 확률은 같은 등급 안의 순서만 정한다(이유 없는 고확률 가게가 이유 있는 가게보다 앞서지 않음)",
+                   "principle": "구조상 지도 모델은 정지 권고를 만들 수 없다 — 하이브리드의 정지 권고는 기존 규칙(읽을 수 있는 이유 두 가지 또는 결정적 증거)과 같고, "
+                                "정지는 사람이 확인하고 누른다. 그래서 하이브리드의 '정상 가게 정지 권고 수'는 결과가 아니라 설계상 기존과 같다",
+                   "reasons": "지도 표시의 이유 = 특징 하나를 calib 음성 중앙값으로 바꿨을 때 지도 확률이 내려가는 폭(가림 기여도) 상위 3개 — eval_only.conditions[*].primary.supervised_only",
+                   "ops": {"op_hyb_*_review_high": "기존 검토 ∪ 지도 고확신(보수적)", "op_hyb_*_review": "기존 검토 ∪ 지도 확인 필요 수준(= 확인 필요 + 지도 표시)"}},
         "scores": {c: SCORE_KO[c] for c in SCORE_COLS}, "operating_points": {o: OP_KO[o] for o in OP_COLS},
-        "ci": {"bootstrap": {"n": n_boot, "rng": 0, "unit": "seed-month", "note": "같은 달의 가맹점은 같은 숲·같은 업종 기준으로 묶여 독립이 아니라 달 단위로 복원추출. 차이(delta)는 같은 추출에서 짝지어 계산"},
+        "ci": {"bootstrap": {"n": n_boot, "rng": 0, "unit": "seed-month", "note": "같은 달의 가맹점은 같은 숲·같은 업종 기준으로 묶여 독립이 아니라 달 단위로 복원추출. 차이(delta)는 같은 추출에서 짝지어 계산. "
+                                                                               "계열 단위 교차검증의 합산 CI 도 달 단위라 계열 간 변동을 담지 않는다 — 계열 단위 요약은 lofo.family_summary(t-구간)"},
                "exact": "Clopper-Pearson 95% (비율형)"},
         "lofo": {"method": "leave-one-family-out — 8계열 중 하나를 시험 계열로 빼고 나머지 7계열의 fit 달로 학습, 나머지 7계열의 calib 달로 문턱, 시험 계열의 모든 달(fit·calib)로 평가",
                  "population": "A(판정 대상) 기본, B 재현율은 all_recall",
+                 "pooled_note": "합산(pooled) = 계열 8개를 하나씩 뺀 서로 다른 8개 모델의 out-of-fold 점수를 한데 모아 잰 PR AUC. CI 는 시드-월 단위 부트스트랩",
+                 "family_summary": fam_summary,
                  "pooled": pooled, "pooled_all": {k: pooled_all[k] for k in ("n", "pos", "neg", "unscored")},
                  "pooled_all_recall": {o: pooled_all["operating_points"][o]["recall"] for o in OP_COLS},
                  "per_family": per_family},
@@ -1181,11 +1439,15 @@ def run(n_seeds: int = 12, n_calib: int = 2, eval_seeds: int = 30, n_boot: int =
                       "conditions": conditions},
         "normal_fpr": normal_fpr,
         "ablation_closest_holdout": {"method": "평가 전용 수법 P 마다, Claude 가 closest_holdout = P 라고 적은 시나리오의 달을 학습·문턱 보정에서 모두 빼고 다시 학습해 P 의 재현율·AUC 를 전체 모델과 비교",
-                                     "results": abl},
+                                     "caveat": "P 하나만 뺀다 — 다른 R1 수법을 가장 가깝다고 적은(행동이 비슷한) 시나리오와 규모 특징은 남는다. 결합 점검은 combined",
+                                     "results": abl, "combined": leak},
+        "proximity_check": prox,
         "ablation_volume_features": feat_abl,
-        "mixed_with_busy_normal": {"note": "평가 전용 조건 30달에 같은 시드의 '정상만 · 위장 자리(손님 40가구 추가, 부정 없음)' 30달을 음성으로 더해, "
-                                           "'바쁘지만 정상'인 가맹점이 섞인 상황에서 다시 잰 지표. 레드팀 위장 조건에서는 위장 자리 4곳이 모두 부정이라 규모만으로도 맞힐 수 있던 것을 보정한다",
+        "mixed_with_busy_normal": {"note": "평가 전용 조건 30달에 같은 시드의 '정상만 · 위장 자리(손님 40가구 추가, 부정 없음)' 달에서 vacant 자리(바쁜 정상 가게) 행만 "
+                                           "음성으로 더해, '바쁘지만 정상'인 가맹점이 섞인 상황에서 다시 잰 지표. 그 달의 나머지 정상 가게는 위장 조건 평가 달과 결제가 같아 넣지 않는다(중복 음성 방지). "
+                                           "부트스트랩은 같은 시드의 평가 달과 덧붙인 행을 한 묶음으로 복원추출한다. 레드팀 위장 조건에서는 위장 자리 4곳이 모두 부정이라 규모만으로도 맞힐 수 있던 것을 보정한다",
                                    "conditions": mixed},
+        "preregistration": preregistration(n_seeds, n_calib, eval_seeds, intensities, n_boot, n_random),
         "stress_normal_only": {"note": "부정을 심지 않은 정상 한 달(시드 1~%d)에서 운영점별 표시 수. stress_busy_vacant 의 vacant 4곳은 위장 조건과 같이 손님 40가구가 더 붙은 '바쁜 정상' 가맹점 — 규모 지름길의 직접 점검" % eval_seeds,
                                "full_features": stress_full, "no_volume_features": feat_abl["stress"]},
         "permutation_importance": perm,
@@ -1215,10 +1477,29 @@ def run(n_seeds: int = 12, n_calib: int = 2, eval_seeds: int = 30, n_boot: int =
     return result
 
 
+def preregistration(n_seeds: int, n_calib: int, eval_seeds: int, intensities: Sequence[float], n_boot: int, n_random: int) -> dict:
+    """사전 등록 증빙 — 이번 실행에는 없다. 설정 해시를 남겨 다음 실행에서 평가 전에 먼저 커밋할 수 있게 한다."""
+    config = {"hyperparams": HYPERPARAMS, "high_fpr": HIGH_FPR, "review_rule": "calib 음성에서 기존 검토 대기열과 같은 오탐률",
+              "seeds": n_seeds, "calib_seeds": n_calib, "eval_seeds": eval_seeds, "intensity_cycle": list(intensities),
+              "seed_base": SEED_BASE, "seed_stride": SEED_STRIDE, "features": FEATURE_COLS, "volume_features": VOLUME,
+              "primary_rule": "계열 단위 교차검증 합산 PR AUC", "bootstrap": n_boot, "random_controls": n_random,
+              "eval_conditions": [list(c[:2]) + [c[2], c[3], c[4]] for c in EVAL_CONDITIONS]}
+    return {"evidence": "없음 — 스크립트와 첫 결과(train_eval.json)가 같은 커밋(6138038)에 처음 들어가, 평가 전용 결과를 보기 전에 "
+                        "하이퍼파라미터·문턱 규칙(HIGH_FPR)·주입 강도 순환·규모 지름길 진단 설계가 고정돼 있었는지 git 으로 보일 수 없다",
+            "high_fpr_basis": "HIGH_FPR=0.0003 의 근거('정상 3,193건당 약 1건')는 평가 전용 기본 조건의 음성 수에서 왔다 — 라벨 누수는 아니지만 평가 데이터 크기를 보고 정했다",
+            "config_sha256": LP.sha256_text(json.dumps(config, ensure_ascii=False, sort_keys=True, default=str)),
+            "config": config,
+            "next_run": "다음 실행은 이 설정(하이퍼파라미터·문턱 규칙·시드)의 해시를 평가 실행 전에 먼저 커밋한다"}
+
+
 LIMITATIONS = [
     "합성 데이터 기준이다. 학습 데이터·평가 데이터 모두 같은 정상 한 달 시뮬레이터(app.fraud.simulate_month) 위에 부정 결제를 '추가'한 것이라, 실제 결제 분포·실제 부정 수법에서의 성능이 아니다.",
-    "학습 데이터의 생성기는 Claude 가 탐지기 특징을 보지 않고 쓴 시나리오지만, 평가 전용 수법 7종의 이름·한 줄 설명은 보고 썼다. 시나리오마다 가장 가까운 평가 전용 수법(closest_holdout)을 스스로 적었고, 카드 맡기기·카드 대여에 가깝다고 적은 계열이 통째로 있다(fixed_schedule_drain → card_custody, off_location_use·card_transfer_use → card_lending). 그래서 (b)는 완전히 처음 보는 수법에 대한 시험이 아니다 — ablation_closest_holdout 이 그 영향을 따로 잰다.",
-    "생성기 근거(evidence)는 Claude 가 쓴 한 줄 주장이며 사람이 확인하지 않았다. 일부 생성기는 서버측 폴백으로 claude-opus-4-8 이 썼다(generation.json).",
+    "근접성 누수: 학습 데이터의 생성기는 Claude 가 탐지기 특징을 보지 않고 쓴 시나리오지만, 평가 전용 수법 7종의 행동 명세(레드팀 R1 은 시각·금액·빈도·거리까지)를 보고 썼고, "
+    "조건 1에는 '카드 대여'가 예시로 있었다. 48개 중 37개가 레드팀 R1 수법을 가장 가깝다고 스스로 적었다(카드 맡기기·대여만 25개). 그래서 레드팀 R1 평가는 "
+    "'처음 보는 수법' 시험이 아니라 '설명을 보고 쓴 근처 분포'에 대한 시험이다. ablation_closest_holdout.combined(결합 제외·규모 특징 제외·무작위 대조)와 "
+    "proximity_check(자동 근접 점검)가 그 영향을 잰다. 다음 생성은 프롬프트 판 2(이름·계열만)로 한다(scripts/llm_redteam_gen.py PROMPT_VERSION).",
+    "생성기 근거(evidence)는 Claude 가 쓴 한 줄 주장이며 사람이 확인하지 않았다. 분류 체계 첫 응답(시나리오 33개와 closest_holdout 판단)과 생성기 3개는 "
+    "서버측 폴백으로 claude-opus-4-8 이 썼다(요청 모델 claude-opus-5-5 가 거절 — generation.json models.taxonomy_fallback).",
     "지도 모델의 입력은 기존 탐지기가 이미 계산하는 특징뿐이다. 특징에 없는 축(예: 가구의 평소 동네와 결제 가맹점의 거리)은 라벨을 늘려도 배울 수 없다 — 카드 대여처럼 금액·시각이 정상이고 '어디서'만 다른 수법이 그렇다.",
     "규모 지름길: 이 시뮬레이터는 부정 결제를 정상 결제 위에 '추가'하고, 위장 조건에서는 부정 자리(vacant)에 손님 40가구를 더 붙인다. 그래서 '평소보다 바쁜 가맹점'이 "
     "부정의 지름길이 되고, 지도 모델(특히 부스팅)이 결제 건수를 가장 크게 쓴다(permutation_importance). 레드팀 위장 조건에서는 위장 자리 4곳이 모두 부정이라 "
@@ -1229,7 +1510,12 @@ LIMITATIONS = [
     "운영 문턱은 calib 달(생성기 데이터)의 음성으로 정했다. 평가 전용 조건의 정상 분포가 같은 시뮬레이터라 오탐률이 비슷하게 옮겨 가지만, 실데이터에서는 다시 정해야 한다.",
     "계열 단위 교차검증의 계열 경계는 Claude 가 정한 분류다. 다른 계열의 시나리오가 결제 행동상 비슷할 수 있어(같은 평가 전용 수법을 가장 가깝다고 적은 서로 다른 계열) 계열 밖 일반화를 다소 낙관적으로 볼 수 있다.",
     "PR AUC·정밀도는 유병률(한 달 판정 대상 약 110곳 중 1~4곳) 위의 값이다. 현실의 부정 가맹점 비율은 알 수 없다.",
-    "하이퍼파라미터는 고정값이며 튜닝하지 않았다. 모델 파일은 저장소에 넣지 않는다(이 스크립트로 재현).",
+    "하이퍼파라미터는 고정값이며 튜닝하지 않았다. 모델 파일은 저장소에 넣지 않는다(이 스크립트로 재현). 다만 사전 등록 증빙은 없다(preregistration) — "
+    "스크립트와 첫 결과가 한 커밋에 들어갔고, HIGH_FPR 의 기준 수(정상 3,193건)는 평가 전용 기본 조건의 음성 수에서 왔다.",
+    "하이브리드의 '지도 표시'는 규칙 이유가 없는 가게다(기존 등급 정상·참고). 이유 있는 '확인 필요' 뒤에 두고, 가림 기여도 상위 특징을 이유로 붙이지만 "
+    "그 이유는 모델의 국소 설명이지 규칙 위반의 증거가 아니다. 하이브리드의 정지 권고 수는 구조상 기존과 같다(결과가 아님).",
+    "계열 단위 교차검증의 합산 PR AUC 는 서로 다른 8개 모델의 점수를 모아 잰 값이고, 그 95% CI 는 달 단위 부트스트랩이라 계열 간 변동을 담지 않는다 — "
+    "계열별 값의 범위·t-구간은 lofo.family_summary.",
 ]
 
 
@@ -1279,6 +1565,29 @@ def headline(result: dict) -> dict:
                                    for cid, c in mx.items()}
     h["volume_only_auc"] = {c["id"]: {"roc": c["primary"]["auc"]["n_tx"]["roc"], "ap": c["primary"]["auc"]["n_tx"]["ap"]}
                             for c in result["eval_only"]["conditions"]}
+    fs = result["lofo"].get("family_summary") or {}
+    h["lofo_family"] = {k: fs[k]["ap"] for k in ("level_score", f"sup_{pm}", f"hyb_{pm}") if k in fs}
+    h["supervised_only"] = {c["id"]: {k: c["primary"]["supervised_only"][k] for k in ("n", "by_group", "vacant_busy_normal", "fraud_by_role",
+                                                                                       "existing_level", "existing_evidence_max", "top_reason")
+                                      if k in c["primary"]["supervised_only"]}
+                            for c in result["eval_only"]["conditions"]}
+    comb = (result.get("ablation_closest_holdout") or {}).get("combined") or {}
+    if comb:
+        h["leak_combined"] = {
+            name: {"n_excluded": v["n_excluded"], "features": v["features"],
+                   "per_pattern_review": {cid: {o: c["per_pattern_recall"][o] for o in (f"op_sup_{pm}_high", f"op_sup_{pm}_review", f"op_hyb_{pm}_review")}
+                                          for cid, c in v["conditions"].items()},
+                   "per_pattern_sup_ap": {cid: {P: c["per_pattern_auc"][P][f"sup_{pm}"]["ap"] for P in c["per_pattern_auc"]}
+                                          for cid, c in v["conditions"].items()},
+                   "normal_fp": {cid: c["normal_fp"] for cid, c in v["conditions"].items()}}
+            for name, v in comb["variants"].items() if not v.get("skipped")}
+        h["leak_random_controls"] = {name: {"n_draws": v["n_draws"], "n_excluded": v["n_excluded"], "features": v["features"],
+                                            "summary": v["summary"]} for name, v in comb["random_controls"].items() if v.get("n_draws")}
+    px = result.get("proximity_check") or {}
+    if px:
+        h["proximity"] = {k: px[k] for k in ("auto_near_r1", "self_reported_r1", "auto_near_r1_not_self_reported",
+                                             "self_reported_r1_not_auto_near", "nearest_matches_self_report", "n_generators")}
+        h["proximity"]["near_by_holdout_counts"] = {P: len(v) for P, v in px["near_by_holdout"].items()}
     return h
 
 
@@ -1297,11 +1606,12 @@ def main(argv=None) -> None:
     ap.add_argument("--out", default=str(OUT))
     ap.add_argument("--fig", default=str(FIG_DIR), help="그림 폴더 (none 이면 그리지 않음)")
     ap.add_argument("--cache", default=None, help="가맹점-월 행 캐시(pickle) — 저장소 밖 경로 권장")
+    ap.add_argument("--random-controls", type=int, default=5, help="결합 누수 점검의 무작위 대조 횟수")
     a = ap.parse_args(argv)
     r = run(n_seeds=a.seeds, n_calib=a.calib_seeds, eval_seeds=a.eval_seeds, n_boot=a.bootstrap, jobs=a.jobs, out=Path(a.out),
             fig_dir=None if a.fig == "none" else Path(a.fig), generators=a.generators.split(",") if a.generators else None,
             intensities=[float(x) for x in a.intensities.split(",")], do_ablation=not a.no_ablation, perm_repeats=a.perm_repeats,
-            lofo_boot=a.lofo_bootstrap, cache=Path(a.cache) if a.cache else None)
+            lofo_boot=a.lofo_bootstrap, cache=Path(a.cache) if a.cache else None, n_random=a.random_controls)
     h = r["headline"]
     pm = r["primary_model"]
     print(f"{r['seconds']}초 → {a.out} · 주 모델 {pm}")
