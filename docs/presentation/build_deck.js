@@ -7,6 +7,7 @@
  *   VIDEO_PATH=docs/presentation/시연영상_초안.mp4 node docs/presentation/build_deck.js
  *   PDF_VARIANT=1 OUT_PPTX=/tmp/print.pptx node docs/presentation/build_deck.js
  *   SHOW_HIDDEN=1 ...                                       # 숨김 보조 슬라이드도 보이게 (QA 렌더용)
+ *   IM_STYLE=0 ...                                          # iM뱅크 캐릭터·색을 빼고 예전 모습으로 (전후 비교용)
  *
  * 10분판은 본선 심사 배점표(A 데이터·기술 40 · B 완성도 30 · C 사업화 20 · D 발표력·질의응답 10)에 맞춰 고친 최종본이다
  * (수정 계획: docs/presentation/심사기준_점검.md). 15분판 구성은 생성기에 남아 있지만 이번 수정 전 상태다.
@@ -21,6 +22,9 @@
  *   app/world.py(증명 항목 수) · app/fraud.py(가상 가게·가구 수) · app/config.py(금액) · app/web/app.js(시연 사연)
  *   docs/business/사업화_수치.json(사업화 — 출처 수치·계산 시나리오·가정; 출처 URL·원문은 docs/business/출처.md)
  * 예외: 영상 회차의 블록·가스(영상 프레임에서 읽은 값)와 자동 테스트 수(pytest --collect-only)는 아래 상수로 둔다.
+ *
+ * 캐릭터 그림은 docs/presentation/assets/im/(팀장이 iM뱅크에서 받은 캐릭터 매뉴얼 패키지의 공식 PNG — 출처 SOURCES.md),
+ * 배정·색·규칙은 docs/presentation/iM_브랜딩.md. 그림을 그린 장에는 출처 줄(IM_CREDIT)이 자동으로 붙는다.
  */
 'use strict';
 
@@ -50,6 +54,8 @@ const EDITIONS = (() => {
 })();
 
 // ---------------------------------------------------------------- 팔레트 · 글꼴
+// IM_STYLE=0 이면 iM뱅크 캐릭터·색을 빼고 예전 모습으로 만든다(전후 비교용 — 설계: docs/presentation/iM_브랜딩.md)
+const IM_STYLE = process.env.IM_STYLE !== '0';
 const C = {
   bg: 'FFFFFF',
   card: 'EEF1F3',
@@ -63,14 +69,76 @@ const C = {
   paper: 'F7F8F9',
   white: 'FFFFFF',
   soft: 'F5E9E7', // accent 옅은 배경
-  blueSoft: 'E6ECF3',
+  blueSoft: IM_STYLE ? 'EEF4FD' : 'E6ECF3', // 해결 쪽 옅은 면(iM 파랑을 흰색에 약 8% — 위 글자 blue 8.22:1)
   okSoft: 'E4EFE9',
   gray: 'E1E5E8',
+  // iM 색 — 면·선 전용. 글자는 blue(진한 파랑)를 그대로 쓴다(im 글자는 card 위 4.47:1 이라 흰 바탕에서만)
+  im: IM_STYLE ? '246BD5' : '2B4A6F', // iM 파랑(2D 매뉴얼 단디·똑디 소개 쪽) — 화살표·쉐브론·원 번호·제안 카드 테두리·막대 · 흰 바탕 5.07:1
+  mint: '00C4A6', // iM 민트(CI 심벌) — 면·막대 전용, 위 글자는 ink 7.41:1 · 흰 바탕 글자 금지(2.22:1)
+  mintSoft: 'E9F5F3', // imbank.co.kr 대표 이미지 바탕 — 표 머리 면(위 글자 muted 5.35:1)
 };
+const KICKER = IM_STYLE ? C.im : C.accent; // 머리말 윗줄 · '한 줄 답' 머리 글자(흰 바탕 5.07:1) — 빨강은 '문제·주의'에만 남긴다
+const MOMENT_CHIP = IM_STYLE ? [C.mint, C.ink] : [C.ink, C.white]; // '같은 하루, 증명지갑으로' 순간 칩 [바탕, 글자]
+const TABLE_HEAD = IM_STYLE ? C.mintSoft : C.paper; // 보조 표 머리 면
+const RADIUS = IM_STYLE ? { card: 0.16, white: 0.14 } : { card: 0.12, white: 0.1 }; // 둥근 모서리(iM 앱·매뉴얼처럼 조금 더 둥글게)
 const KO = 'Malgun Gothic';
 const MONO = 'Courier New';
 const FOOTER = '대구 증명지갑 · 2026 AI Blockchain Challenge in Daegu';
 const REPO = 'github.com/sumin9716/AI-Blockchain-Challenge-in-Daegu';
+
+// ---------------------------------------------------------------- iM뱅크 캐릭터 단디·똑디·우디
+// 팀장이 iM뱅크에서 받은 캐릭터 매뉴얼 패키지의 공식 PNG(여백 자르기·축소만 — assets/im/SOURCES.md).
+// 배정: 보호자(김보호 님) = 우디 · 아이 = 단디 학생 · iM뱅크 집행 담당 = 똑디 · 마무리 인사 = 세 캐릭터(iM_브랜딩.md 2절).
+// 낙인 말풍선의 익명 인물·현행 제도의 담당자는 픽토그램 그대로 둔다. 파일이 없거나 IM_STYLE=0 이면 예전 픽토그램으로 그리고
+// 그 장에는 출처 줄도 붙지 않는다. 매뉴얼 규칙: 재채색·투명도·좌우 반전·늘이기·묶음 나누기 금지 · 캐릭터에게 새 말풍선 금지.
+const IM_DIR = path.join(OUT_DIR, 'assets', 'im');
+const IM_CAST = { guardian: 'woodi_front.png', child: 'dandi_student.png', bank: 'ddockdi_front.png', trio: 'trio_greet.png' };
+const IM_CREDIT = '캐릭터 단디·똑디·우디 © iM금융그룹 · 발표 설명용 · iM뱅크 보증·제휴 아님';
+function pngSize(p) {
+  const b = fs.readFileSync(p);
+  if (b.length < 24 || b.toString('ascii', 1, 4) !== 'PNG') throw new Error(`PNG 가 아닙니다: ${p}`);
+  return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
+}
+// 빌드 때 자산 폴더를 검사한다(어긋나면 멈춤) — 덱이 쓰지 않는 그림, 장당 300 KB · 장변 1000px 초과, SOURCES.md 에 적힌 크기·sha256 과 다른 파일.
+// (pytest 로 두지 않는 이유: 덱·README·인쇄물이 인용하는 자동 테스트 수(TESTS)가 바뀌지 않게)
+function checkImAssets() {
+  if (!fs.existsSync(IM_DIR)) return;
+  const crypto = require('crypto');
+  const used = new Set(Object.values(IM_CAST));
+  const srcMd = fs.existsSync(path.join(IM_DIR, 'SOURCES.md')) ? fs.readFileSync(path.join(IM_DIR, 'SOURCES.md'), 'utf8') : '';
+  for (const f of fs.readdirSync(IM_DIR).filter((n) => /\.png$/i.test(n))) {
+    const p = path.join(IM_DIR, f);
+    const { w, h } = pngSize(p);
+    const bytes = fs.statSync(p).size;
+    if (!used.has(f)) throw new Error(`assets/im/${f}: 덱이 쓰지 않는 그림 — IM_CAST 에 넣거나 지운다`);
+    if (bytes > 300 * 1024 || Math.max(w, h) > 1000) throw new Error(`assets/im/${f}: ${bytes} B · ${w}×${h} — 장당 300 KB · 장변 1000px 이하`);
+    const row = srcMd.split('\n').find((l) => l.startsWith(`| \`${f}\` |`));
+    const sha = crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+    const last = row ? row.split('|').slice(-2, -1)[0] : '';
+    if (!row || !row.includes('`캐릭터_PNG/') || !last.includes(`${w}×${h}`) || !last.includes(`${fmt(bytes)} B`) || !last.includes(sha)) {
+      throw new Error(`assets/im/${f}: SOURCES.md 의 원본 경로·결과 크기·sha256 기록과 맞지 않음(${w}×${h} · ${bytes} B · ${sha})`);
+    }
+  }
+}
+function imAsset(role) {
+  if (!IM_STYLE || !IM_CAST[role]) return null;
+  const p = path.join(IM_DIR, IM_CAST[role]);
+  if (!fs.existsSync(p)) return null;
+  const { w, h } = pngSize(p);
+  return { path: p, ar: w / h };
+}
+// 상자(인치) 안에 원본 비율 그대로 넣고 바닥에 붙인다 — 늘이기·반전·투명도 없음. anchor: 'center' | 'left' | 'right'
+// 그림을 넣으면 true 를 돌려주고 그 장에 표시(_im)를 남긴다 — footer()·표지가 이 표시를 보고 출처 줄을 찍는다
+function imPlace(slide, role, box, anchor) {
+  const a = imAsset(role);
+  if (!a) return false;
+  let h = box.h, w = h * a.ar;
+  if (w > box.w) { w = box.w; h = w / a.ar; }
+  const x = anchor === 'left' ? box.x : anchor === 'right' ? box.x + box.w - w : box.x + (box.w - w) / 2;
+  slide.addImage({ path: a.path, x, y: box.y + box.h - h, w, h, altText: `iM뱅크 캐릭터 — ${IM_CAST[role].replace(/\.png$/, '')}` });
+  slide._im = true;
+  return true;
+}
 
 // ---------------------------------------------------------------- 데이터 (파일에서 읽는다)
 function read(rel) { return fs.readFileSync(path.join(ROOT, rel), 'utf8'); }
@@ -650,12 +718,12 @@ function rect(slide, x, y, w, h, fill, o) {
   slide.addShape('rect', Object.assign({ x, y, w, h, fill: { color: fill }, line: { color: fill, width: 0 } }, o || {}));
 }
 function card(slide, x, y, w, h, o) {
-  const opts = Object.assign({ x, y, w, h, fill: { color: C.card }, line: { color: C.card, width: 0 }, rectRadius: 0.12 }, o || {});
+  const opts = Object.assign({ x, y, w, h, fill: { color: C.card }, line: { color: C.card, width: 0 }, rectRadius: RADIUS.card }, o || {});
   slide.addShape('roundRect', opts);
 }
 function whiteCard(slide, x, y, w, h) {
   slide.addShape('roundRect', {
-    x, y, w, h, fill: { color: C.white }, line: { color: C.line, width: 0.75 }, rectRadius: 0.1,
+    x, y, w, h, fill: { color: C.white }, line: { color: C.line, width: 0.75 }, rectRadius: RADIUS.white,
     shadow: { type: 'outer', color: '000000', blur: 4, offset: 1, angle: 90, opacity: 0.08 },
   });
 }
@@ -664,7 +732,7 @@ function circleGlyph(slide, x, y, d, glyph, fill, color, size) {
   text(slide, glyph, { x, y, w: d, h: d, align: 'center', valign: 'middle', fontSize: size || 14, bold: true, color: color || C.white });
 }
 function chip(slide, x, y, w, h, label, fill, color, o) {
-  slide.addShape('roundRect', { x, y, w, h, fill: { color: fill }, line: { color: fill, width: 0 }, rectRadius: Math.min(0.08, h / 2) });
+  slide.addShape('roundRect', { x, y, w, h, fill: { color: fill }, line: { color: fill, width: 0 }, rectRadius: IM_STYLE ? h / 2 : Math.min(0.08, h / 2) }); // iM: 알약 모양
   text(slide, label, Object.assign({ x, y, w, h, align: 'center', valign: 'middle', fontSize: 10.5, bold: true, color }, o || {}));
 }
 function seal(slide, x, y, size) {
@@ -675,9 +743,14 @@ function footer(slide, label, dark) {
   const col = dark ? '9AA6B1' : C.muted;
   text(slide, FOOTER, { x: 0.55, y: 7.08, w: 9, h: 0.25, fontSize: 10, color: col });
   text(slide, String(label), { x: 9.8, y: 7.08, w: 2.98, h: 0.25, fontSize: 10, color: col, align: 'right' });
+  // 캐릭터를 실제로 그린 장에만 출처 줄(imPlace 가 남긴 표시) — 바닥글과 쪽 번호 사이, 한 줄
+  if (slide._im) text(slide, IM_CREDIT, { x: 4.55, y: 7.08, w: 5.1, h: 0.25, fontSize: 10, color: col, align: 'right' });
 }
 function header(slide, kicker, title, sub) {
-  text(slide, kicker, { x: 0.55, y: 0.38, w: 12.2, h: 0.25, fontSize: 11, bold: true, color: C.accent, charSpacing: 1 });
+  if (IM_STYLE) {
+    rect(slide, 0.55, 0.41, 0.05, 0.19, C.mint); // iM 민트 막대
+    text(slide, kicker, { x: 0.67, y: 0.38, w: 12.08, h: 0.25, fontSize: 11, bold: true, color: KICKER, charSpacing: 1 });
+  } else text(slide, kicker, { x: 0.55, y: 0.38, w: 12.2, h: 0.25, fontSize: 11, bold: true, color: KICKER, charSpacing: 1 });
   text(slide, title, { x: 0.55, y: 0.62, w: 12.2, h: 0.62, fontSize: 28, bold: true, color: C.ink });
   if (sub) text(slide, sub, { x: 0.55, y: 1.27, w: 12.2, h: 0.36, fontSize: 14, color: C.muted });
 }
@@ -730,6 +803,11 @@ function pad(s, ox, oy, k) {
     arrow(x, y, w, h, color, dash) {
       g.shape('line', { x, y, w, h, line: { color: color || C.muted, width: 1.75, endArrowType: 'triangle', dashType: dash ? 'dash' : 'solid' } });
     },
+    // iM 캐릭터(role)를 상자 안에 — 파일이 없으면 fb = person 인자 [x, y, h, color] 로 예전 픽토그램
+    figure(role, box, anchor, fb) {
+      if (imPlace(s, role, { x: X(box.x), y: Y(box.y), w: D(box.w), h: D(box.h) }, anchor)) return;
+      g.person(fb[0], fb[1], fb[2], fb[3]);
+    },
     person(x, y, h, color) {
       const d = h * 0.38, bw = h * 0.62;
       g.shape('ellipse', { x: x + (bw - d) / 2, y, w: d, h: d, fill: { color }, line: { color, width: 0 } });
@@ -763,7 +841,7 @@ function pad(s, ox, oy, k) {
 // ---------------------------------------------------------------- 장면 그림 (5.9 × 4.4 기준)
 function scenePaperwork(g) {
   g.bubble('어떤 지원이 있는지부터 스스로 찾아야', 0.0, 0.0, 3.7, 0.72, { fontSize: 14.5 });
-  g.person(0.15, 1.15, 1.5, C.ink);
+  g.figure('guardian', { x: 0.0, y: 1.15, w: 1.21, h: 1.5 }, 'center', [0.15, 1.15, 1.5, C.ink]); // 보호자 — 우디
   g.shape('flowChartMultidocument', { x: 1.25, y: 0.95, w: 2.35, h: 2.3, fill: { color: C.white }, line: { color: C.ink, width: 1.5 } });
   g.text(lines(['소득 서류', '가족관계 서류', '…']), { x: 1.45, y: 1.35, w: 1.8, h: 1.3, fontSize: 15, bold: true, lineSpacingMultiple: 1.3 });
   g.text('필요한 것보다 훨씬 많이', { x: 1.05, y: 3.35, w: 3.0, h: 0.4, fontSize: 15, bold: true, color: C.accent });
@@ -776,9 +854,10 @@ function scenePaperwork(g) {
 function sceneCounter(g) {
   g.bubble('아, 지원 대상이구나', 0.0, 0.0, 2.45, 0.72, { fontSize: 14.5 });
   g.bubble('아, 지원 대상이구나', 3.45, 0.0, 2.45, 0.72, { fontSize: 14.5, flip: true });
+  // 뒤에 선 사람 둘·점원은 낙인 말풍선의 주인(익명) — iM 캐릭터에게 맡기지 않고 회색 픽토그램 그대로(iM_브랜딩.md 2절 ⑤)
   g.person(0.05, 1.2, 1.75, C.line);
   g.person(0.75, 1.3, 1.65, 'B9C2CB');
-  g.person(1.65, 1.95, 1.05, C.ink); // 아이
+  g.figure('child', { x: 1.45, y: 2.0, w: 0.82, h: 1.0 }, 'right', [1.65, 1.95, 1.05, C.ink]); // 아이 — 단디 학생
   g.box(2.3, 2.02, 1.0, 0.6, C.accent, null, 0.06); // 급식카드
   g.label('급식카드', 2.3, 2.02, 1.0, 0.6, { fontSize: 14.5, bold: true, color: C.white });
   g.person(4.75, 1.15, 1.6, C.muted); // 점원
@@ -836,7 +915,7 @@ function sceneBackroom(g, compact) {
     g.label('한도 쪼개기', 0.0, 2.85, 1.3, 0.36, { fontSize: 13, bold: true, color: C.white });
     g.text('한도를 넘는 금액을 여러 번 나눠 결제', { x: 1.5, y: 2.0, w: 1.55, h: 0.8, fontSize: 13, color: C.ink, lineSpacingMultiple: 1.05 });
   }
-  // 담당자와 가게들
+  // 담당자와 가게들 — 현행 제도 장면(운영사는 iM뱅크가 아님)이라 iM 캐릭터를 두지 않는다(iM_브랜딩.md 2절 ⑥)
   g.person(3.25, 0.05, 1.05, C.blue);
   g.text('담당자 한 명', { x: 2.95, y: 1.13, w: 1.4, h: 0.32, fontSize: compact ? 14.5 : 12.5, color: C.muted, align: 'center' });
   for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) g.shop(4.25 + c * 0.42, 0.1 + r * 0.42, 0.3, 'B9C2CB');
@@ -864,9 +943,12 @@ NOTE_EXTRA.effectsNext10 = (ed) => `${NOTE_EXTRA.effects(ed)} ${NOTE_EXTRA.next(
 NOTE_EXTRA.after10 = (ed) => `(화면에서 뺀 단서 — 말하지 않음) 썸네일 네 장은 별도 브랜치(claude/citizen-admin-split, PR #6)의 시민 앱·가맹점 단말·기관 콘솔 캡처(docs/screens/apps)이고, 시연 영상은 그 전 통합 화면이다. 가맹점 공공데이터(${SHOP_DATE} 기준 ${DAEGU_SHOPS}곳)는 대표자명·전화·사업자번호를 받자마자 버리고 서구 ${SEOGU_SHOPS}곳만 허용 목록에 올렸다. 복지서비스 목록은 샘플(복지로 API 키를 넣으면 실데이터). AI 복지 매칭은 키가 있을 때만 쓰고 녹화는 규칙 기반 — 매칭 품질을 평가한 수치는 없다(${ed.no('limits')}번 ③).`;
 NOTE_EXTRA.screens10 = () => `(화면에서 뺀 단서 — 말하지 않음) 캡처는 별도 브랜치(claude/citizen-admin-split, PR #6)의 /app · /admin · /pos 화면이다. 그 브랜치의 자동 테스트 수는 확인 전이라 본편에 넣지 않았다(본편의 ${TESTS}개는 이 브랜치). 시민 앱 본인확인은 모의(데모 주민 선택)이고 지갑 열쇠는 폰 브라우저에 둔다(서버 코드가 정직하다는 전제). 장부 권한은 여전히 iM뱅크 계정 하나 — 감사 화면이 체인과 기관 기록을 대조해 사후에 찾는다. 기관 기록(발급 대장·폐기 사유·관리 조치)은 서버 메모리라 재시작하면 사라진다. 질의응답에서 "구체적으로 어떻게 운영되나"가 나오면 이 슬라이드를 먼저 띄운다.`;
 NOTE_EXTRA.biz10 = (ed) => `${NOTE_EXTRA.effects(ed)} ${NOTE_EXTRA.next(ed)} ${NOTE_EXTRA.biz15(ed)} 가맹점 수수료 ${MERCHANT_FEE_SAVED} 원은 서구 예산 × 체크카드 ${CARD_FEE_PCT}(영세 가맹점 가정)로 가맹점이 카드사에 내던 돈 — 지자체 절감으로 세지 않는다. 광역시 1곳 ${CITY_ADD_MANW}은 광주 가맹점 ${CITY_ADD_SHOPS}곳 기준(대구 수치 아님). iM뱅크 선례는 화면에 없고 물으면 출처 수치까지만 말한다 — ${IM_PRIOR}까지 급식카드 운영사(C-F10) · 대구행복페이 운영대행 계약 ${IM_PAY_YEARS[1]}-01~${IM_PAY_YEARS[2]}-12(발행은 2023년 중단, C-F23 주) · 대구로페이 전환 창구(K-F16). 단서 줄에서 뺀 것: 1회 ${fmt(PER_PAY)}원·월 ${fmt(MONTHLY)}원은 시연 설정 · 체인 단가는 ${PRICE_DATE} 스냅샷 · 광주 ${GJ.budget}은 대구 수치가 아님. 600초를 넘기면 깎을 문장: '${CUT_FIRST}'`;
+// 캐릭터가 나오는 표지·마무리 노트에 붙는 메모(말하지 않음 — 대본·TIMING·질의응답에는 들어가지 않는다)
+const IM_NOTE = (ed) => `(iM 캐릭터 — 말하지 않음) 단디·똑디·우디는 팀장이 iM뱅크에서 받은 캐릭터 매뉴얼의 공식 그림을 설명용으로 쓴 것이다. iM뱅크의 보증·제휴·합의가 아니다(${ed.no('biz')}번 '모두 합의 전'과 같음). 물으면: "은행 역할을 알아보기 쉽게 iM뱅크 캐릭터를 빌렸고, 합의된 것은 없습니다."`;
 function notes(s, ed, t) {
   const head = `[${t.sec}초] ${slideSay(ed, t)}`;
-  const extra = NOTE_EXTRA[t.key] ? NOTE_EXTRA[t.key](ed) : '';
+  const im = s._im && /^cover|^closing/.test(t.key) ? IM_NOTE(ed) : ''; // 캐릭터를 실제로 그린 표지·마무리만
+  const extra = [NOTE_EXTRA[t.key] ? NOTE_EXTRA[t.key](ed) : '', im].filter(Boolean).join(' ');
   s.addNotes(extra ? `${head}\n\n${extra}` : head);
 }
 
@@ -904,8 +986,10 @@ DRAW.cover10 = (s) => {
   // 사연 상자
   s.addShape('roundRect', { x: 0.9, y: 4.52, w: 11.55, h: 1.6, fill: { color: C.ink2 }, line: { color: '35434F', width: 0.75 }, rectRadius: 0.12 });
   const g = pad(s, 1.2, 4.72, 1);
-  g.person(0.0, 0.05, 1.0, 'DDE3E8');
-  g.person(0.7, 0.42, 0.62, 'B9C2CB');
+  // 김보호 님 = 우디, 아이 = 단디 학생(2번 장면과 같은 그림) — 받침판 없이
+  if (!imPlace(s, 'guardian', { x: 1.05, y: 4.78, w: 1.02, h: 1.17 }, 'center')) g.person(0.0, 0.05, 1.0, 'DDE3E8');
+  if (!imPlace(s, 'child', { x: 2.09, y: 5.21, w: 0.57, h: 0.74 }, 'left')) g.person(0.7, 0.42, 0.62, 'B9C2CB');
+  if (s._im) text(s, IM_CREDIT, { x: 6.2, y: 6.43, w: 6.25, h: 0.3, fontSize: 10, color: '9AA6B1', align: 'right', valign: 'middle' }); // 표지는 바닥글이 없어 따로
   text(s, '“', { x: 2.75, y: 4.55, w: 0.5, h: 0.7, fontSize: 40, bold: true, color: C.accent });
   text(s, STORY_LINES.join('\n'), { x: 3.2, y: 4.68, w: 9.0, h: 0.9, fontSize: 17, color: C.white, lineSpacingMultiple: 1.25 });
   chip(s, 3.2, 5.64, 5.6, 0.36, '시연용 가상 가정 · 김보호 님 · 시연 입력 문구(팀 작성)', C.accent, C.white, { fontSize: 13.5 });
@@ -919,8 +1003,8 @@ DRAW.cover10 = (s) => {
 DRAW.family = (s) => {
   header(s, '오늘 따라갈 한 가정', '김보호 님 가정의 하루', '시연을 위해 만든 가상의 가정입니다');
   const g = pad(s, 0.9, 2.0, 1);
-  g.person(0.0, 0.0, 2.0, C.ink);
-  g.person(1.4, 0.75, 1.25, C.muted);
+  g.figure('guardian', { x: 0.0, y: 0.0, w: 1.7, h: 2.0 }, 'left', [0.0, 0.0, 2.0, C.ink]);
+  g.figure('child', { x: 1.75, y: 0.8, w: 0.95, h: 1.2 }, 'left', [1.4, 0.75, 1.25, C.muted]);
   chip(s, 0.5, 4.22, 3.25, 0.44, '시연용 가상 가정 · 김보호 님', C.soft, C.accent, { fontSize: 14 });
   whiteCard(s, 3.95, 1.95, 8.83, 2.75);
   text(s, '“', { x: 4.25, y: 2.0, w: 0.6, h: 0.9, fontSize: 54, bold: true, color: C.accent });
@@ -1023,10 +1107,10 @@ function drawAfter(s, ed) {
   const w = 2.93, gap = 0.167;
   cols.forEach((c, i) => {
     const x = 0.55 + i * (w + gap);
-    chip(s, x, 1.45, w, 0.42, c.h, C.ink, C.white, { fontSize: 15 });
+    chip(s, x, 1.45, w, 0.42, c.h, MOMENT_CHIP[0], MOMENT_CHIP[1], { fontSize: 15 });
     card(s, x, 1.97, w, 0.72, { fill: { color: C.soft }, line: { color: C.soft, width: 0 } });
     text(s, [{ text: '전  ', options: { bold: true, color: C.accent } }, { text: c.before, options: { color: C.ink } }], { x: x + 0.15, y: 1.97, w: w - 0.3, h: 0.72, fontSize: 14, valign: 'middle', lineSpacingMultiple: 1.05 });
-    s.addShape('downArrow', { x: x + w / 2 - 0.15, y: 2.75, w: 0.3, h: 0.25, fill: { color: C.blue }, line: { color: C.blue, width: 0 } });
+    s.addShape('downArrow', { x: x + w / 2 - 0.15, y: 2.75, w: 0.3, h: 0.25, fill: { color: C.im }, line: { color: C.im, width: 0 } });
     whiteCard(s, x, 3.06, w, 1.9);
     const sh = BA_SHOTS[i];
     cropImg(s, sh.f, sh.pw, sh.ph, sh.crop, { x: x + 0.1, y: 3.14, w: w - 0.2, h: 1.74 });
@@ -1057,10 +1141,10 @@ function drawAfter10(s, ed) {
   const w = 2.93, gap = 0.167;
   cols.forEach((c, i) => {
     const x = 0.55 + i * (w + gap);
-    chip(s, x, 1.4, w, 0.36, c.h, C.ink, C.white, { fontSize: 14 });
+    chip(s, x, 1.4, w, 0.36, c.h, MOMENT_CHIP[0], MOMENT_CHIP[1], { fontSize: 14 });
     card(s, x, 1.82, w, 0.62, { fill: { color: C.soft }, line: { color: C.soft, width: 0 } });
     text(s, [{ text: '전  ', options: { bold: true, color: C.accent } }, { text: c.before, options: { color: C.ink } }], { x: x + 0.15, y: 1.82, w: w - 0.3, h: 0.62, fontSize: 13.5, valign: 'middle', lineSpacingMultiple: 1.05 });
-    s.addShape('downArrow', { x: x + w / 2 - 0.15, y: 2.5, w: 0.3, h: 0.2, fill: { color: C.blue }, line: { color: C.blue, width: 0 } });
+    s.addShape('downArrow', { x: x + w / 2 - 0.15, y: 2.5, w: 0.3, h: 0.2, fill: { color: C.im }, line: { color: C.im, width: 0 } });
     whiteCard(s, x, 2.76, w, 1.76);
     const sh = BA_SHOTS10[i];
     cropImg(s, sh.f, sh.pw, sh.ph, sh.crop, { x: x + 0.1, y: 2.82, w: w - 0.2, h: 1.4 });
@@ -1113,12 +1197,12 @@ function drawWhy(s, ed) {
   g2.arrow(1.85, 0.28, 0.45, 0, C.muted);
   g2.label('결제', 2.3, 0.08, 0.7, 0.4, { fontSize: 14, bold: true });
   text(s, lines(['은행이 쓰고,', '은행이 고칠 수 있음', '감사기관은 사본 요청']), { x: 4.75, y: y0 + 1.8, w: 3.15, h: 1.1, fontSize: 15, lineSpacingMultiple: 1.25 });
-  s.addShape('chevron', { x: 8.12, y: y0 + 1.4, w: 0.25, h: 0.45, fill: { color: C.blue }, line: { color: C.blue, width: 0 } });
+  s.addShape('chevron', { x: 8.12, y: y0 + 1.4, w: 0.25, h: 0.45, fill: { color: C.im }, line: { color: C.im, width: 0 } });
   // (3) 함께 보는 장부라면
-  card(s, 8.45, y0, 4.33, h, { fill: { color: C.blueSoft }, line: { color: C.blue, width: 1.5 } });
+  card(s, 8.45, y0, 4.33, h, { fill: { color: C.blueSoft }, line: { color: C.im, width: 1.5 } });
   text(s, '함께 보는 장부라면', { x: 8.7, y: y0 + 0.15, w: 3.9, h: 0.42, fontSize: 18, bold: true, color: C.blue });
   const g3 = pad(s, 8.7, y0 + 0.7, 1);
-  g3.box(0.0, 0.0, 3.85, 0.55, C.white, C.blue, 0.06);
+  g3.box(0.0, 0.0, 3.85, 0.55, C.white, C.im, 0.06);
   ['구청 칸', '대구시 칸', '은행 칸'].forEach((n, i) => { g3.label(n, 0.03 + i * 1.27, 0.0, 1.25, 0.55, { fontSize: 14, bold: true, color: C.blue }); if (i) g3.shape('line', { x: i * 1.28, y: 0.1, w: 0, h: 0.35, line: { color: C.line, width: 1 } }); });
   const pts = [
     ['①', '결제 때마다 장부가 구청의\n"끝났다" 표시를 직접 확인'],
@@ -1126,7 +1210,7 @@ function drawWhy(s, ed) {
   ];
   pts.forEach(([n, t], i) => {
     const y = y0 + 1.45 + i * 1.0;
-    circleGlyph(s, 8.7, y + 0.05, 0.4, n, C.blue, C.white, 14);
+    circleGlyph(s, 8.7, y + 0.05, 0.4, n, C.im, C.white, 14);
     text(s, t, { x: 9.2, y, w: 3.5, h: 0.85, fontSize: 15, bold: true, color: C.ink, lineSpacingMultiple: 1.15 });
   });
   // 아래: 충분한 경우 · 구멍 (대가는 말로 하고 보조 B2 에 둔다)
@@ -1161,15 +1245,15 @@ function drawWhy10(s, ed) {
   g2.arrow(1.85, 0.28, 0.45, 0, C.muted);
   g2.label('결제', 2.3, 0.08, 0.7, 0.4, { fontSize: 14, bold: true });
   text(s, lines(['은행이 쓰고, 은행이 고칠 수 있음', '감사기관은 사본 요청']), { x: 4.75, y: y0 + 1.5, w: 3.15, h: 0.95, fontSize: 14, lineSpacingMultiple: 1.2 });
-  s.addShape('chevron', { x: 8.12, y: y0 + 1.25, w: 0.25, h: 0.45, fill: { color: C.blue }, line: { color: C.blue, width: 0 } });
-  card(s, 8.45, y0, 4.33, h, { fill: { color: C.blueSoft }, line: { color: C.blue, width: 1.5 } });
+  s.addShape('chevron', { x: 8.12, y: y0 + 1.25, w: 0.25, h: 0.45, fill: { color: C.im }, line: { color: C.im, width: 0 } });
+  card(s, 8.45, y0, 4.33, h, { fill: { color: C.blueSoft }, line: { color: C.im, width: 1.5 } });
   text(s, '함께 보는 장부라면', { x: 8.7, y: y0 + 0.12, w: 3.9, h: 0.4, fontSize: 17, bold: true, color: C.blue });
   const g3 = pad(s, 8.7, y0 + 0.6, 1);
-  g3.box(0.0, 0.0, 3.85, 0.5, C.white, C.blue, 0.06);
+  g3.box(0.0, 0.0, 3.85, 0.5, C.white, C.im, 0.06);
   ['구청 칸', '대구시 칸', '은행 칸'].forEach((n, i) => { g3.label(n, 0.03 + i * 1.27, 0.0, 1.25, 0.5, { fontSize: 13.5, bold: true, color: C.blue }); if (i) g3.shape('line', { x: i * 1.28, y: 0.08, w: 0, h: 0.34, line: { color: C.line, width: 1 } }); });
   [['①', '결제 때마다 장부가 구청의\n"끝났다" 표시를 직접 확인'], ['②', '남긴 기록은 은행도 몰래 못 고침\n감사기관이 원본을 읽음']].forEach(([n, t], i) => {
     const y = y0 + 1.2 + i * 0.7;
-    circleGlyph(s, 8.7, y + 0.05, 0.38, n, C.blue, C.white, 13);
+    circleGlyph(s, 8.7, y + 0.05, 0.38, n, C.im, C.white, 13);
     text(s, t, { x: 9.2, y, w: 3.5, h: 0.72, fontSize: 14.5, bold: true, color: C.ink, lineSpacingMultiple: 1.12 });
   });
   // 기존 것과 다른 점 — 이름을 대고 비교 (A2)
@@ -1186,7 +1270,7 @@ function drawWhy10(s, ed) {
   const cw = (12.23 - lw - 0.35 - 3 * 0.1) / 4;
   cells.forEach(([hd, body], i) => {
     const x = 0.55 + lw + 0.25 + i * (cw + 0.1), last = i === cells.length - 1;
-    if (last) card(s, x - 0.05, cy + 0.08, cw + 0.1, ch - 0.16, { fill: { color: C.blueSoft }, line: { color: C.blue, width: 1 } });
+    if (last) card(s, x - 0.05, cy + 0.08, cw + 0.1, ch - 0.16, { fill: { color: C.blueSoft }, line: { color: C.im, width: 1 } });
     else if (i) s.addShape('chevron', { x: x - 0.12, y: cy + 0.36, w: 0.1, h: 0.3, fill: { color: C.line }, line: { color: C.line, width: 0 } });
     text(s, (last ? '→ ' : '') + hd, { x: x + 0.05, y: cy + 0.1, w: cw - 0.1, h: 0.32, fontSize: 14, bold: true, color: last ? C.blue : C.ink });
     text(s, body, { x: x + 0.05, y: cy + 0.44, w: cw - 0.1, h: ch - 0.5, fontSize: 14, color: C.ink, lineSpacingMultiple: 1.04 });
@@ -1264,7 +1348,7 @@ function stressChart(s, x, y, w, h, o) {
   s.addChart('bar', [{ name: '정지 권고', labels: STRESS.map((r) => r.label), values: STRESS.map((r) => r.value) }], {
     x, y, w, h,
     barDir: 'col', barGapWidthPct: 60,
-    chartColors: [C.blue],
+    chartColors: [C.im],
     showValue: true, dataLabelPosition: 'outEnd', dataLabelFontSize: (o && o.label) || 14, dataLabelFontFace: KO, dataLabelColor: C.ink, dataLabelFormatCode: '0"건"', dataLabelFontBold: true,
     showLegend: false, showTitle: false,
     catAxisLabelFontFace: KO, catAxisLabelFontSize: (o && o.cat) || 14, catAxisLabelColor: C.ink,
@@ -1449,9 +1533,10 @@ const EFFECTS = [
 ];
 const EFFECTS_CAVEAT = `가게는 지원금 결제인 줄 앎(한 지갑은 계획) · 은행 혼자 되돌리는 구멍은 고칠 예정 · 정상 가게 월 ${REVIEWS_PER_MONTH}곳은 가짜 데이터 기준`;
 function effectIcon(g, kind) {
-  if (kind === 'person') { g.person(0.0, 0.0, 0.9, C.blue); g.person(0.62, 0.32, 0.58, C.muted); }
+  if (kind === 'person') { g.figure('guardian', { x: 0, y: 0, w: 0.8, h: 0.9 }, 'left', [0.0, 0.0, 0.9, C.blue]); g.figure('child', { x: 0.82, y: 0.32, w: 0.5, h: 0.58 }, 'left', [0.62, 0.32, 0.58, C.muted]); }
   if (kind === 'counter') { g.box(0.0, 0.62, 1.25, 0.12, C.blue); g.box(0.42, 0.18, 0.55, 0.44, C.blue, null, 0.05); g.box(0.5, 0.25, 0.4, 0.17, 'B9C2CB', null, 0.02); }
   if (kind === 'building') g.building(0.05, 0.0, 1.15, 0.85, C.blue, '');
+  // '담당자'는 iM뱅크 자리로 특정되지 않아 픽토그램 그대로(iM_브랜딩.md 2절 15분판)
   if (kind === 'officer') { g.person(0.0, 0.0, 0.9, C.blue); for (let c = 0; c < 2; c++) g.shop(0.68 + c * 0.32, 0.45, 0.24, 'B9C2CB'); }
 }
 DRAW.effects = (s) => {
@@ -1463,7 +1548,7 @@ DRAW.effects = (s) => {
     effectIcon(pad(s, x + 0.3, y + 0.3, 1.25), e.icon);
     text(s, e.who, { x: x + 0.3, y: y + 1.6, w: w - 0.5, h: 0.5, fontSize: 21, bold: true });
     text(s, e.before, { x: x + 0.3, y: y + 2.18, w: w - 0.5, h: 0.4, fontSize: 16, color: C.muted, strike: 'sngStrike' });
-    s.addShape('downArrow', { x: x + 0.3, y: y + 2.66, w: 0.3, h: 0.32, fill: { color: C.blue }, line: { color: C.blue, width: 0 } });
+    s.addShape('downArrow', { x: x + 0.3, y: y + 2.66, w: 0.3, h: 0.32, fill: { color: C.im }, line: { color: C.im, width: 0 } });
     text(s, e.after, { x: x + 0.3, y: y + 3.08, w: w - 0.45, h: 1.4, fontSize: 18, bold: true, color: C.blue, lineSpacingMultiple: 1.15 });
   });
   card(s, 0.55, 6.2, 12.23, 0.66, { fill: { color: C.paper }, line: { color: C.line, width: 0.75 } });
@@ -1486,7 +1571,7 @@ DRAW.next = (s) => {
   NEXT_STEPS.forEach((it, i) => {
     const y = 1.95 + i * 1.32;
     card(s, 0.55, y, 7.3, 1.2);
-    circleGlyph(s, 0.78, y + 0.22, 0.48, String(i + 1), C.blue, C.white, 15);
+    circleGlyph(s, 0.78, y + 0.22, 0.48, String(i + 1), C.im, C.white, 15);
     text(s, it.h, { x: 1.45, y: y + 0.1, w: 6.25, h: 0.44, fontSize: 18, bold: true });
     text(s, it.b, { x: 1.45, y: y + 0.54, w: 6.25, h: 0.62, fontSize: 15, color: C.ink, lineSpacingMultiple: 1.05 });
   });
@@ -1609,7 +1694,7 @@ DRAW.biz10 = (s, ed) => {
   const sx0 = 1.85, sgap = -0.1, sw = (12.78 - sx0 - 2 * sgap) / 3;
   steps.forEach(([hd, body], i) => {
     const x = sx0 + i * (sw + sgap);
-    s.addShape(i === 0 ? 'homePlate' : 'chevron', { x, y: py, w: sw, h: ph, fill: { color: i === 1 ? C.blue : C.blueSoft }, line: { color: C.white, width: 1.5 } });
+    s.addShape(i === 0 ? 'homePlate' : 'chevron', { x, y: py, w: sw, h: ph, fill: { color: i === 1 ? C.im : C.blueSoft }, line: { color: C.white, width: 1.5 } });
     text(s, [{ text: hd + '\n', options: { bold: true } }, { text: body, options: {} }], { x: x + (i === 0 ? 0.15 : 0.4), y: py, w: sw - (i === 0 ? 0.5 : 0.75), h: ph, fontSize: 12, color: i === 1 ? C.white : C.ink, valign: 'middle', lineSpacingMultiple: 1.02 });
   });
   text(s, `사업 1개 추가 체인비 약 ${BD.setup_one_program} · 광역시 1곳 등록 약 ${CITY_ADD_MANW}(가맹점 ${CITY_ADD_SHOPS}곳 기준) · 수수료 없는 대구체인 이식이 전제 · 모두 합의 전 · 법률 검토 전`, { x: 0.55, y: py + ph + 0.08, w: 12.23, h: 0.3, fontSize: 12.5, color: C.ink });
@@ -1621,6 +1706,8 @@ DRAW.biz10 = (s, ed) => {
 // 캡션은 캡처에 실제로 보이는 것만, 예외 절차는 그 브랜치 README(분실 재발급 · 소명 접수·정지 해제 · 정산 보류 · 감사 예외 X1~X5)에서
 DRAW.screens10 = (s, ed) => {
   header(s, '사람마다 자기 화면', '시민 앱 · 기관 콘솔(역할 4) · 가게 단말', `구현 완료 — 별도 브랜치(PR #6) · 시연 영상은 그 전의 통합 화면 · 서구청 발급 담당 화면은 ${ed.no('after')}번 ③`);
+  // 본편에서 iM뱅크가 실제 역할(시연의 집행기관)로 나오는 자리 — 똑디. 머리핀(오른쪽) 위에는 아무것도 겹치지 않는다
+  if (imPlace(s, 'bank', { x: 11.72, y: 0.34, w: 1.06, h: 1.24 }, 'right')) text(s, 'iM뱅크 집행 담당\n(시연 역할)', { x: 9.95, y: 0.8, w: 1.7, h: 0.5, fontSize: 12, color: C.muted, align: 'right', lineSpacingMultiple: 1.05 });
   const top = 1.72, cap = (r, t, h, w) => { const ww = w || r.w + 0.2; text(s, t, { x: r.x - (ww - r.w) / 2, y: r.y + r.h + 0.04, w: ww, h: h || 0.45, fontSize: 11, color: C.ink, lineSpacingMultiple: 1.06 }); };
   // 시민 앱 (보호자 폰)
   text(s, '시민 앱 — 보호자 폰', { x: 0.55, y: top, w: 3.3, h: 0.3, fontSize: 13, bold: true, color: C.blue });
@@ -1654,6 +1741,7 @@ DRAW.screens10 = (s, ed) => {
 function drawClosing(s) {
   s.background = { color: C.ink };
   seal(s, 0.9, 0.9, 0.9);
+  imPlace(s, 'trio', { x: 9.85, y: 0.72, w: 2.5, h: 2.1 }, 'center'); // 세 캐릭터 〈인사〉 — 공식 묶음 그림 그대로, 말풍선 없음
   text(s, '저희가 만들고 싶은 하루', { x: 0.9, y: 1.95, w: 11.5, h: 0.4, fontSize: 18, color: 'B9C2CB' });
   text(s, '아이가 끼니를 거르지 않으면서,\n그 사실이 계산대에서 드러나지 않는 하루.', { x: 0.9, y: 2.4, w: 11.5, h: 1.75, fontSize: 34, bold: true, color: C.white, lineSpacingMultiple: 1.25 });
   text(s, '급식 하나가 아니라 대구의 지원금을 한 지갑에 담을 때, 이 하루는 사업이 됩니다.', { x: 0.9, y: 4.25, w: 11.5, h: 0.5, fontSize: 19, color: 'DDE3E8' });
@@ -1667,7 +1755,7 @@ DRAW.closing10 = (s) => drawClosing(s);
 
 // ---------------------------------------------------------------- 숨김 보조 슬라이드 B1~B22 (두 판 공통)
 function smallTable(s, rows, o) {
-  const hdr = (t) => ({ text: t, options: { bold: true, color: C.muted, fontSize: o.hfs || 10.5, fontFace: KO, fill: { color: C.paper }, valign: 'middle' } });
+  const hdr = (t) => ({ text: t, options: { bold: true, color: C.muted, fontSize: o.hfs || 10.5, fontFace: KO, fill: { color: TABLE_HEAD }, valign: 'middle' } });
   const data = rows.map((r, ri) => r.map((c, ci) => {
     if (ri === 0 && o.header !== false) return hdr(c);
     const cell = typeof c === 'object' && c !== null && !Array.isArray(c) ? c : { t: c };
@@ -1677,7 +1765,7 @@ function smallTable(s, rows, o) {
 }
 function bHeader(s, b, title, when) {
   header(s, `보조 ${b.id} · 질의응답·멘토링용 (숨김)`, title);
-  if (b.answer) text(s, [{ text: '한 줄 답  ', options: { color: C.accent } }, { text: b.answer, options: { color: C.ink } }], { x: 0.55, y: 1.22, w: 12.23, h: 0.42, fontSize: 18, bold: true, valign: 'middle' });
+  if (b.answer) text(s, [{ text: '한 줄 답  ', options: { color: KICKER } }, { text: b.answer, options: { color: C.ink } }], { x: 0.55, y: 1.22, w: 12.23, h: 0.42, fontSize: 18, bold: true, valign: 'middle' });
   else text(s, `꺼낼 때: ${when}`, { x: 0.55, y: 1.27, w: 12.2, h: 0.3, fontSize: 12, color: C.muted });
 }
 function box(s, x, y, w, h, title, body, o) {
@@ -1766,11 +1854,11 @@ const HIDDEN = [
     note: '주의 셋을 숨기지 않는다. 특히 가맹점 목록 등록이 지금 은행 몫이라는 점, 시험망은 세 역할이 한 계정이라는 점.',
     draw(s) {
       // 가운데 장부
-      card(s, 4.55, 2.45, 4.2, 2.35, { fill: { color: C.blueSoft }, line: { color: C.blue, width: 1.25 } });
+      card(s, 4.55, 2.45, 4.2, 2.35, { fill: { color: C.blueSoft }, line: { color: C.im, width: 1.25 } });
       text(s, '함께 보는 장부', { x: 4.75, y: 2.52, w: 3.8, h: 0.32, fontSize: 13, bold: true, color: C.blue, align: 'center' });
       chip(s, 4.8, 2.92, 3.7, 0.55, '신뢰·폐기 장부 (CredentialRegistry)', C.white, C.ink, { fontSize: 11 });
       chip(s, 4.8, 3.95, 3.7, 0.55, '지원금 장부 (PurposeVoucher)', C.white, C.ink, { fontSize: 11 });
-      s.addShape('upArrow', { x: 6.5, y: 3.5, w: 0.3, h: 0.42, fill: { color: C.blue }, line: { color: C.blue, width: 0 } });
+      s.addShape('upArrow', { x: 6.5, y: 3.5, w: 0.3, h: 0.42, fill: { color: C.im }, line: { color: C.im, width: 0 } });
       text(s, '결제할 때마다 조회', { x: 6.85, y: 3.55, w: 1.8, h: 0.32, fontSize: 10, color: C.blue });
       const roles = [
         { x: 0.55, y: 1.7, h: '대구시 (governor 열쇠)', b: '발급기관 등록·정지·해제 · 구청 관리 계정 교체' },
@@ -1869,7 +1957,7 @@ const HIDDEN = [
       steps.forEach(([t, on], i) => {
         const y = 2.0 + i * 0.44;
         card(s, 0.55, y, 6.3, 0.38);
-        circleGlyph(s, 0.65, y + 0.04, 0.3, String(i + 1), on ? C.blue : C.muted, C.white, 10.5);
+        circleGlyph(s, 0.65, y + 0.04, 0.3, String(i + 1), on ? C.im : C.muted, C.white, 10.5);
         text(s, t, { x: 1.05, y, w: 4.6, h: 0.38, fontSize: 11, valign: 'middle' });
         chip(s, 5.85, y + 0.06, 0.9, 0.26, on ? '[장부]' : '은행 서버', on ? C.blueSoft : C.gray, on ? C.blue : C.muted, { fontSize: 9.5 });
       });
@@ -1956,7 +2044,7 @@ const HIDDEN = [
       flow.forEach(([h, b], i) => {
         const y = 1.7 + i * 0.66;
         card(s, 4.0, y, 8.78, 0.58);
-        circleGlyph(s, 4.12, y + 0.1, 0.38, String(i + 1), C.blue, C.white, 12);
+        circleGlyph(s, 4.12, y + 0.1, 0.38, String(i + 1), C.im, C.white, 12);
         text(s, [{ text: h + '  ', options: { bold: true } }, { text: b, options: { color: C.muted } }], { x: 4.65, y, w: 8.0, h: 0.58, fontSize: 12.5, valign: 'middle' });
       });
       box(s, 4.0, 5.75, 8.78, 1.1, null, '최종 자격은 담당 부서가 확인한다. 사연은 매칭 요청에만 쓰이고 증명 항목·장부에는 들어가지 않는다. 키가 있으면 외부 AI로 보내므로 실서비스 전에 동의·위탁 검토가 필요하다.\n근거: app/matching.py · README.md · 제안요약서 2쪽 기능①', { fs: 11.5, fill: C.soft });
@@ -2182,7 +2270,7 @@ const HIDDEN = [
       text(s, `단계 (연 운영료 ${FEE_PCT} 기준)`, { x: 0.55, y: 5.05, w: 7.75, h: 0.28, fontSize: 11, bold: true, color: C.blue });
       som.forEach(([h, b], i) => {
         const x = 0.55 + i * 2.62;
-        s.addShape(i === 0 ? 'homePlate' : 'chevron', { x, y: 5.35, w: 2.58, h: 0.66, fill: { color: i === 1 ? C.blue : C.blueSoft }, line: { color: C.white, width: 1.5 } });
+        s.addShape(i === 0 ? 'homePlate' : 'chevron', { x, y: 5.35, w: 2.58, h: 0.66, fill: { color: i === 1 ? C.im : C.blueSoft }, line: { color: C.white, width: 1.5 } });
         text(s, [{ text: h + '\n', options: { bold: true } }, { text: b, options: {} }], { x: x + (i === 0 ? 0.12 : 0.42), y: 5.35, w: i === 0 ? 2.1 : 1.88, h: 0.66, fontSize: i === 0 ? 10 : 9.5, color: i === 1 ? C.white : C.ink, valign: 'middle', lineSpacingMultiple: 1.05 });
       });
       box(s, 8.5, 1.68, 4.28, 2.5, '운영료 앵커 — 지자체가 실제 낸 가격', lines([
@@ -2551,6 +2639,7 @@ function checkRates(ed) {
 }
 
 (async () => {
+  checkImAssets();
   const warns = new Set();
   for (const m of EDITIONS) {
     const ed = EDITION[m];
