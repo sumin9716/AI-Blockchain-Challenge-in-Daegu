@@ -1,0 +1,230 @@
+/* 가맹점 단말(/pos) — shared/base.css 위에 덮어쓰는 배치·화면 스타일.
+ *
+ * 태블릿 가로 1024×768 기준(설계 3.4): 결제 화면은 왼쪽 금액·버튼, 오른쪽 숫자 키패드를 나란히 둔다.
+ * - 800px 미만(세로 태블릿·폰): 한 줄로 쌓는다. 키패드 단추는 폰에서도 56px 이상.
+ * - 결제 번호는 손님이 계산대 건너에서 읽을 수 있게 크게, 3자리씩 띄워 보인다.
+ * - 표는 560px 미만에서 행마다 카드처럼 쌓는다(가로 스크롤 없이).
+ * style="" 속성은 쓰지 않는다(CSP). 모든 값은 이 파일과 base.css 의 변수로만 정한다.
+ */
+
+:root {
+  --topbar-h: 56px;
+  /* 키패드 단추 높이 — 태블릿 가로에서 화면 높이를 채우되 60–96px */
+  --key-h: clamp(60px, calc((100vh - 220px) / 5), 96px);
+}
+
+body.pos { min-height: 100vh; min-height: 100dvh; }
+
+.skip-link {
+  position: absolute; left: 8px; top: -60px; z-index: 100; padding: 10px 14px;
+  background: var(--surface); color: var(--ink); border: 2px solid var(--focus); border-radius: var(--radius-sm);
+}
+.skip-link:focus { top: 8px; }
+
+.boot { display: flex; align-items: center; gap: 8px; padding: 40px 0; }
+.boot-error { max-width: 560px; margin: 40px auto; }
+
+/* ── 위 띠 ───────────────────────────────────────────── */
+.topbar {
+  position: sticky; top: 0; z-index: 30;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+  min-height: var(--topbar-h); padding: 6px 20px; padding-top: max(6px, env(safe-area-inset-top, 0px));
+  background: var(--ink); color: #fff;
+}
+.brand { display: inline-flex; align-items: center; gap: 10px; color: #fff; white-space: nowrap; }
+.brand-mark { flex: none; width: 22px; height: 22px; border-radius: 6px; background: var(--accent); box-shadow: inset 0 0 0 5px var(--ink), inset 0 0 0 7px #fff; }
+.brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+.brand-text strong { font-size: .95rem; }
+.brand-sub { font-size: .75rem; opacity: .85; }
+.shop-name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 1.05rem; padding-left: 16px; border-left: 1px solid rgba(255, 255, 255, .3); }
+.shop-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 22ch; }
+.chip.on-dark-chip { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .6); }
+.topnav { display: flex; gap: 4px; margin-left: auto; }
+.topnav a {
+  display: inline-flex; align-items: center; gap: 8px; min-height: var(--tap); padding: 6px 14px;
+  border-radius: var(--radius-sm); color: #fff; font-weight: 600; text-decoration: none; white-space: nowrap;
+  border-bottom: 3px solid transparent;
+}
+.topnav a:hover { background: rgba(255, 255, 255, .08); }
+.topnav a[aria-current="page"] { border-bottom-color: #fff; background: rgba(255, 255, 255, .12); }
+.nav-count {
+  min-width: 26px; padding: 1px 8px; border-radius: 999px; background: #fff; color: var(--ink);
+  font-size: .8125rem; font-weight: 700; text-align: center;
+}
+.dev-warn {
+  display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px;
+  background: var(--warn-soft); color: var(--warn); font-size: .8125rem; font-weight: 700; white-space: nowrap;
+}
+.btn.on-dark { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .55); min-height: 40px; }
+.btn.on-dark:hover { border-color: #fff; background: rgba(255, 255, 255, .08); }
+.topbar :focus-visible { outline-color: #9cc2ff; }
+
+/* ── 본문 ────────────────────────────────────────────── */
+.main { width: 100%; max-width: 1120px; margin: 0 auto; padding: 20px; outline: none; }
+.main h1:focus { outline: none; }
+.eyebrow { color: var(--muted); font-weight: 700; font-size: .875rem; letter-spacing: .02em; }
+h1.eyebrow { font-size: .875rem; }
+.spread.wrap { flex-wrap: wrap; }
+.tnum { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ── 로그인 (P1) ─────────────────────────────────────── */
+.login { display: flex; flex-direction: column; gap: 16px; }
+.login-head h1 { font-size: 1.6rem; margin: 2px 0 4px; }
+.lead { color: var(--ink); }
+.login-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.login-shops, .login-pin { display: flex; flex-direction: column; gap: 12px; }
+.login-pin { position: sticky; top: calc(var(--topbar-h) + 16px); }
+.shop-list {
+  list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px;
+  max-height: calc(100vh - 330px); min-height: 160px; overflow-y: auto; overscroll-behavior: contain;
+}
+.shop {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 56px; padding: 10px 12px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); text-align: left; cursor: pointer;
+}
+.shop:hover { border-color: var(--ink); }
+.shop[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); background: var(--info-soft); }
+.shop-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.shop-sub, .picked-sub { color: var(--muted); font-size: .875rem; }
+.picked-name { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px dashed var(--line); border-radius: var(--radius-sm); color: var(--muted); }
+.picked-name.on { border-style: solid; border-color: var(--ink); color: var(--ink); font-size: 1.1rem; }
+#pos-pin { font-size: 1.4rem; letter-spacing: .3em; }
+.login-error { padding: 10px 14px; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.login-foot { text-align: center; }
+
+/* ── 결제 요청 (P2) ─────────────────────────────────── */
+.sale { display: flex; flex-direction: column; gap: 14px; }
+/* 정지·사업 종료 띠가 있으면 키패드를 낮춰 태블릿 한 화면에 들어오게 한다 */
+.sale.has-banner { --key-h: clamp(52px, calc((100vh - 420px) / 5), 96px); }
+.suspended > p + p { margin-top: 2px; }
+.pending-line {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 10px 14px;
+  background: var(--info-soft); border: 1px solid var(--info); border-radius: var(--radius-sm);
+}
+.pending-line a { font-weight: 700; min-height: var(--tap); display: inline-flex; align-items: center; }
+.sale-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); gap: 20px; align-items: stretch; }
+.amount-card { display: flex; flex-direction: column; gap: 14px; padding: 20px; }
+.amount-label { font-weight: 700; color: var(--muted); }
+.amount-box {
+  display: flex; align-items: baseline; gap: 8px; padding: 8px 16px;
+  background: var(--sunk); border: 2px solid var(--line); border-radius: var(--radius);
+}
+.amount-box:focus-within { border-color: var(--focus); }
+input.amount-input {
+  flex: 1 1 auto; min-width: 0; min-height: 72px; padding: 0; border: 0; background: transparent;
+  font-size: clamp(2.5rem, 6vw, 3.5rem); font-weight: 800; text-align: right; letter-spacing: -.01em;
+}
+input.amount-input:focus-visible { outline: none; }
+input.amount-input::placeholder { color: #8a949c; }
+input.amount-input[aria-invalid="true"] { color: var(--accent); }
+.won-unit { font-size: 1.6rem; font-weight: 700; }
+.limit-note { color: var(--muted); font-size: .9375rem; }
+.limit-note.over { color: var(--accent); background: var(--accent-soft); padding: 8px 12px; border-radius: var(--radius-sm); }
+.quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.quick-btn { min-height: 52px; font-size: 1.05rem; }
+.quick-btn[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+.request-pay { min-height: 64px; font-size: 1.25rem; margin-top: auto; }
+.sale-error { padding: 10px 14px; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+.keypad {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: var(--key-h); gap: 8px;
+  padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.key {
+  display: flex; align-items: center; justify-content: center; min-height: var(--tap);
+  border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper);
+  font-size: 1.75rem; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+.key:hover { border-color: var(--ink); }
+.key:active { background: var(--sunk); }
+.key:disabled { opacity: .4; cursor: not-allowed; }
+.key-back { font-size: 1.5rem; }
+.key-clear { grid-column: 1 / -1; font-size: 1.05rem; color: var(--muted); }
+
+/* ── 승인 대기 · 결과 (P3 · P4) ──────────────────────── */
+.waiting { display: flex; justify-content: center; }
+.wait-card, .result-card {
+  width: 100%; max-width: 680px; display: flex; flex-direction: column; align-items: center; gap: 14px;
+  padding: 28px 24px; text-align: center;
+}
+.code-wrap { margin: 0; }
+.pay-code {
+  display: block; font-size: clamp(3.25rem, 15vw, 7.5rem); font-weight: 800; line-height: 1.05;
+  letter-spacing: .04em; word-spacing: .25em; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap;
+}
+.wait-instruction { font-size: 1.1rem; font-weight: 600; max-width: 34ch; }
+.wait-facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 40px; }
+.wait-facts > div { display: flex; flex-direction: column; align-items: center; }
+.wait-facts dt { color: var(--muted); font-size: .875rem; font-weight: 600; }
+.wait-facts dd { font-size: 1.6rem; font-weight: 800; }
+.wait-facts dd.low { color: var(--accent); }
+.pay-status { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; color: var(--info); }
+.attempt-note {
+  width: 100%; padding: 12px 14px; border: 1px solid var(--warn); border-left-width: 4px; border-radius: var(--radius-sm);
+  background: var(--warn-soft); color: var(--ink); font-weight: 600; text-align: left;
+}
+.attempt-time { color: var(--muted); font-weight: 400; }
+.wait-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 4px; }
+.wait-actions .btn { min-width: 180px; }
+
+.result-card { border-width: 2px; }
+.result-card.ok { border-color: var(--ok); background: var(--ok-soft); }
+.result-card.warn { border-color: var(--warn); background: var(--warn-soft); }
+.result-card.danger { border-color: var(--accent); background: var(--accent-soft); }
+.result-title { font-size: clamp(1.75rem, 5vw, 2.6rem); }
+.result-title.reason { font-size: clamp(1.35rem, 3.6vw, 2rem); max-width: 26ch; }
+.result-card.ok .result-title { color: var(--ok); }
+.approval { font-size: 1.15rem; }
+.approval .mono { font-size: 1.25rem; letter-spacing: .04em; }
+
+/* ── 오늘 매출 · 정산 (P5) ──────────────────────────── */
+.today { display: flex; flex-direction: column; gap: 16px; }
+.today h1 { font-size: 1.5rem; }
+.figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.figure { display: flex; flex-direction: column; gap: 4px; }
+.figure-label { color: var(--muted); font-weight: 600; font-size: .9375rem; }
+.figure-value { font-size: 1.75rem; font-weight: 800; line-height: 1.2; }
+.loading { display: flex; align-items: center; gap: 8px; }
+
+/* ── 좁은 화면 ─────────────────────────────────────── */
+@media (max-width: 1000px) {
+  .shop-name { padding-left: 0; border-left: 0; }
+  .topnav { order: 5; width: 100%; margin-left: 0; }
+  .topnav a { flex: 1 1 0; justify-content: center; }
+  .topbar .btn.on-dark { margin-left: auto; }
+}
+@media (max-width: 800px) {
+  :root, .sale.has-banner { --key-h: 64px; }
+  .main { padding: 16px; }
+  .login-grid { grid-template-columns: minmax(0, 1fr); }
+  .login-pin { position: static; }
+  .shop-list { max-height: 50vh; }
+  .sale-grid { grid-template-columns: minmax(0, 1fr); }
+  .request-pay { margin-top: 0; }
+  .figures { grid-template-columns: minmax(0, 1fr); }
+  .figure-value { font-size: 1.5rem; }
+}
+@media (max-width: 480px) {
+  /* 폰: 위 띠를 두 줄로 — [표시 · 가게 이름 · 로그아웃] / [메뉴] */
+  .topbar { padding: 6px 12px; gap: 6px 10px; flex-wrap: wrap; }
+  .topbar.signed-in .brand-text, .dev-warn { display: none; }
+  .shop-name { flex: 1 1 0; font-size: 1rem; }
+  .shop-name strong { max-width: none; }
+  .topbar .btn.on-dark { margin-left: 0; padding: 6px 12px; }
+  .wait-card, .result-card { padding: 22px 16px; }
+  .wait-facts dd { font-size: 1.35rem; }
+}
+/* 표를 행마다 카드처럼 쌓는다 — 칸 이름은 td 의 data-label */
+@media (max-width: 560px) {
+  table.stack-sm thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  table.stack-sm, table.stack-sm tbody, table.stack-sm tr, table.stack-sm td { display: block; width: 100%; }
+  table.stack-sm tr { padding: 8px 0; border-bottom: 1px solid var(--hair); }
+  table.stack-sm td { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border: 0; text-align: right; }
+  table.stack-sm td.num { text-align: right; }
+  table.stack-sm td::before { content: attr(data-label); color: var(--muted); font-weight: 600; text-align: left; }
+}
+/* 가로가 짧은 태블릿(높이 700px 이하)에서는 결제 번호를 조금 줄인다 */
+@media (max-height: 700px) and (min-width: 801px) {
+  .pay-code { font-size: 5.5rem; }
+}

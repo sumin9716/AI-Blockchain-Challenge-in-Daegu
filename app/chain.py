@@ -284,8 +284,24 @@ class Chain:
 
     # ── 트랜잭션 ────────────────────────────────────────
 
+    def _sync_local_clock(self) -> None:
+        """로컬 EVM: 다음 블록 시각이 벽시계보다 늦으면 벽시계로 당긴다.
+
+        eth-tester 는 앞 블록을 캔 순간에 다음 블록 시각을 정해 두므로, 한동안 쉬다 보낸 거래가 몇 분 전 시각으로 찍힌다
+        (지급이 신청보다 먼저 일어난 것처럼 보인다). 앞으로만 옮기므로 사업 종료 시연으로 앞당긴 시각과는 그대로 공존한다.
+        """
+        if self.network != "local":
+            return
+        tester = getattr(self.w3.provider, "ethereum_tester", None)
+        if tester is None:
+            return
+        now = int(time.time())
+        if now > int(tester.get_block_by_number("pending")["timestamp"]):
+            tester.time_travel(now)
+
     def transact(self, label: str, fn, role: str) -> TxResult:
         sender = self.roles[role]
+        self._sync_local_clock()
         try:
             fn.call({"from": sender})  # 먼저 시뮬레이션해서 거부 사유를 받아낸다
         except _REVERT_ERRORS as exc:
@@ -391,6 +407,45 @@ class Chain:
 def sign_payment(private_key, typed: dict):
     signed = Account.sign_typed_data(private_key, typed["domain"], typed["types"], typed["message"])
     return signed.v, signed.r.to_bytes(32, "big"), signed.s.to_bytes(32, "big")
+
+
+def payment_typed_data_json(typed: dict) -> dict:
+    """payment_typed_data 결과를 브라우저 지갑(ethers v6 signTypedData)이 받는 JSON 모양으로 바꾼다.
+
+    바이트(receiptRef)는 0x 문자열로, 주소는 EIP-55 로 쓴다. `types` 에는 `Payment` 하나만 둔다 —
+    ethers 는 쓰지 않는 타입(EIP712Domain)이 들어 있으면 서명을 거부한다(설계 6.2).
+    """
+    msg = typed["message"]
+    return {
+        "domain": dict(typed["domain"]),
+        "types": {"Payment": [dict(f) for f in typed["types"]["Payment"]]},
+        "primaryType": "Payment",
+        "message": {
+            "beneficiary": Web3.to_checksum_address(msg["beneficiary"]),
+            "merchant": Web3.to_checksum_address(msg["merchant"]),
+            "amount": int(msg["amount"]),
+            "nonce": int(msg["nonce"]),
+            "deadline": int(msg["deadline"]),
+            "receiptRef": _jsonable(msg["receiptRef"]) if isinstance(msg["receiptRef"], (bytes, bytearray))
+            else str(msg["receiptRef"]),
+        },
+    }
+
+
+def recover_payment_signer(typed: dict, signature) -> str:
+    """결제 의사(EIP-712)의 서명자 주소를 복원한다. 가스 없이 서명을 먼저 거르는 데 쓴다.
+
+    typed 는 payment_typed_data 의 결과(바이트)나 payment_typed_data_json 의 결과(0x 문자열) 어느 쪽이든 된다 —
+    eth-account 는 bytes32 를 두 형식 모두 같은 값으로 인코딩한다. 형식이 잘못된 서명은 ValueError.
+    """
+    from eth_account.messages import encode_typed_data
+
+    types = {k: v for k, v in typed["types"].items() if k != "EIP712Domain"}
+    signable = encode_typed_data(typed["domain"], types, typed["message"])
+    try:
+        return Account.recover_message(signable, signature=signature)
+    except Exception as exc:   # 길이·v 값이 이상한 서명 — 종류가 여럿이라(ValueError·BadSignature 등) 한 가지로 바꾼다
+        raise ValueError(f"서명을 해석할 수 없습니다: {type(exc).__name__}") from exc
 
 
 def _revert_selector(exc: BaseException) -> Optional[str]:

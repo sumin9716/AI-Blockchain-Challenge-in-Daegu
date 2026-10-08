@@ -1,7 +1,11 @@
 """시연 세계: 발급기관(구청) · 시민 지갑 · 집행기관(검증·지급) · 가맹점을 한 프로세스에 띄운다.
 
 주체들은 서로의 내부 상태를 읽지 않는다. 주고받는 것은 SD-JWT 제시물, 수급자가 서명한 결제 의사,
-그리고 온체인 트랜잭션뿐이다. (데모라서 지갑 키를 서버 메모리에 두지만, 실서비스에서는 단말 보안영역에 둔다.)
+그리고 온체인 트랜잭션뿐이다.
+
+지갑과 무관한 핵심 동작(issue_credential · grant_for · submit_payment · revoke_index …)은 주소·공개키·서명을 인자로 받는다.
+시민 앱(app/services)은 이것만 부르고, 시민 개인키는 받지도 저장하지도 않는다(키는 시민 브라우저에 있다).
+/demo 의 내장 지갑(HolderWallet)만 시연을 위해 서버 메모리에 키를 두며, issue()·enroll()·pay() 는 그 지갑을 쓰는 얇은 포장이다.
 """
 from __future__ import annotations
 
@@ -21,6 +25,7 @@ from typing import Optional
 from eth_account import Account
 from eth_utils import keccak
 from eth_utils.abi import event_abi_to_log_topic
+from web3 import Web3
 
 from . import fraud, realdata, sdjwt
 from .adapters import describe_adapters
@@ -36,6 +41,18 @@ VCT = "urn:daegu:credential:child-meal-eligibility:1"
 PROGRAM_ID = "daegu-child-meal"
 PROGRAM_AUD = f"urn:daegu:program:{PROGRAM_ID}"
 DEMO_SUBJECT = "household-demo-0001"  # 구청 내부의 가구 식별자 (증명에는 들어가지 않는다)
+DEMO_CLAIMS = {   # /demo 내장 지갑 가구의 증명 항목 — 화면에 보이는 순서 그대로
+    "guardian_name": "김보호 (데모)",
+    "child_name": "김하늘 (데모)",
+    "child_birth_year": 2016,
+    "district": "서구",
+    "resident_of": "대구광역시",
+    "household_income_band": "소득 하위 구간 (데모 값)",
+    "single_parent_household": True,
+    "child_meal_eligible": True,
+    "program_pseudonym": None,   # 발급 때 사업 회차로 채운다(issue_credential)
+    "eligible_children": 1,
+}
 ANY = object()  # 값은 상관없고 공개만 돼 있으면 되는 항목
 REQUIRED = {"child_meal_eligible": True, "resident_of": "대구광역시", "program_pseudonym": ANY, "eligible_children": ANY}
 MAX_CHILDREN_BUCKET = 3  # 4명 이상은 소수라 가구가 드러날 수 있어 "3명 이상"으로 묶는다
@@ -62,7 +79,7 @@ VERIFY_STEPS = [
     ("requirements", "지원 요건을 충족하는가", "오프체인"),
 ]
 CODE_TO_STEP = {
-    "UNTRUSTED_ISSUER": "trust", "BAD_KEY": "trust",
+    "UNTRUSTED_ISSUER": "trust", "BAD_KEY": "trust", "ISSUER_INACTIVE": "trust",
     "MALFORMED": "signature", "BAD_ISSUER_SIGNATURE": "signature", "EXPIRED": "signature",
     "DISCLOSURE_NOT_SIGNED": "disclosures", "BAD_DISCLOSURE": "disclosures",
     "KB_MISSING": "holder", "BAD_KB": "holder", "WRONG_AUDIENCE": "holder", "REPLAY": "holder",
@@ -72,15 +89,37 @@ CODE_TO_STEP = {
 }
 
 
+NONCE_TTL = 300      # 요청 번호 유효시간(초, 벽시계)
+NONCE_LIMIT = 1000   # 용도별 대기 중 요청 번호 상한 — 넘으면 오래된 것을 지우지 않고 429(진행 중인 시민의 번호가 밀려나지 않게)
+
+# 체인 기록 라벨. 새 흐름(app)의 라벨에는 주민 번호·이름·신청 번호·아동 수를 넣지 않는다 — chain.log 가 /api/state 로 나간다.
+GRANT_LABELS = {
+    "demo": {"grant": "집행기관이 목적성 지원금 지급", "rebind": "재발급된 증명에 기존 지원금 연결 (추가 지급 없음)",
+             "revoke_previous": "재발급 — 서구청이 이전 증명을 자동 폐기"},
+    "app": {"grant": "지원금 지급(시민 앱)", "rebind": "지원금 재연결(시민 앱)",
+            "revoke_previous": "증명 폐기(서구청 · 재발급)"},
+}
+
+
 class DemoError(Exception):
-    def __init__(self, code: str, message: str):
+    """업무 오류. status 는 새 API 의 HTTP 상태(401·403·404·409·410·422·429). 기존 호출은 그대로 400."""
+
+    def __init__(self, code: str, message: str, status: int = 400):
         super().__init__(message)
         self.code = code
         self.message = message
+        self.status = status
 
 
 def _now() -> int:
     return int(time.time())
+
+
+def _wall() -> int:
+    """벽시계(app.services.clock.wall) — 시험이 바꿔 끼운 값이 보이도록 부를 때마다 모듈 속성으로 읽는다."""
+    from .services import clock
+
+    return clock.wall()
 
 
 def write_private(path, text: str) -> None:
@@ -93,6 +132,7 @@ def write_private(path, text: str) -> None:
 
 
 def current_period() -> str:
+    """달력 월(YYYY-MM). 가명 번호의 기간으로는 더 쓰지 않는다 — World.program_round(사업 회차)를 쓴다(결정 기록 D4)."""
     return datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m")
 
 
@@ -186,20 +226,45 @@ class HolderWallet:
 @dataclass
 class ProgramOperator:
     name: str = "iM뱅크 (대구시 지원금 집행)"
-    nonces: set = field(default_factory=set)
+    nonces: dict = field(default_factory=dict)    # 요청 번호 → {address, purpose, expires_at(벽시계)} — 1회용
     enrollments: dict = field(default_factory=dict)
     children: dict = field(default_factory=dict)  # 가명 주소 → 지원 대상 아동 수 (지급액 계산·부정사용 탐지에 쓴다)
     last_verification: Optional[dict] = None
 
-    def new_nonce(self) -> str:
-        n = secrets.token_urlsafe(12)
-        self.nonces.add(n)
+    def new_nonce(self, address: Optional[str] = None, purpose: str = "direct", ttl: int = NONCE_TTL) -> str:
+        """요청 번호를 주소·용도·만료와 함께 저장한다.
+
+        purpose="application"(시민 앱 지원 신청)이면 번호가 `<무작위>.<EIP-55 주소>` 모양이다 — 보유자 키의 KB-JWT 가
+        이 번호에 서명하므로 증명 주인이 지급 주소에 직접 서명한 셈이 된다(설계 6.3). 인자 없는 호출은 예전처럼 주소 없는 번호.
+        """
+        now = _wall()
+        for key in [k for k, r in self.nonces.items() if r["expires_at"] + 3600 < now]:
+            del self.nonces[key]   # 만료 뒤 한 시간이 지난 번호만 치운다(그 전에는 "시간이 지났습니다"로 알려 준다)
+        pending = sum(1 for r in self.nonces.values() if r["purpose"] == purpose and r["expires_at"] >= now)
+        if pending >= NONCE_LIMIT:
+            raise DemoError("CHALLENGE_LIMIT", "지금 받을 수 있는 요청 번호가 가득 찼습니다. 잠시 뒤 다시 해 주세요.", 429)
+        if purpose == "application":
+            if not address:
+                raise ValueError("지원 신청 요청 번호에는 지갑 주소가 있어야 합니다.")
+            address = Web3.to_checksum_address(address)
+            n = f"{secrets.token_urlsafe(24)}.{address}"   # token_urlsafe 에는 "." 이 없어 마지막 "." 으로 나눈다
+        else:
+            n = secrets.token_urlsafe(12)
+        self.nonces[n] = {"address": address, "purpose": purpose, "expires_at": now + int(ttl)}
         return n
 
-    def consume(self, nonce: str) -> None:
-        if nonce not in self.nonces:
+    def peek(self, nonce: str) -> Optional[dict]:
+        """소비하지 않고 들여다본다(없으면 None). 만료 판단은 부르는 쪽이 한다."""
+        rec = self.nonces.get(nonce)
+        return dict(rec) if rec else None
+
+    def consume(self, nonce: str) -> dict:
+        rec = self.nonces.pop(nonce, None)
+        if rec is None:
             raise sdjwt.VerificationError("REPLAY", "이미 사용됐거나 발급되지 않은 요청 번호입니다.")
-        self.nonces.discard(nonce)
+        if _wall() > rec["expires_at"]:
+            raise sdjwt.VerificationError("STALE", "요청 번호의 유효시간이 지났습니다. 다시 신청해 주세요.")
+        return rec
 
 
 # ── 가맹점 ─────────────────────────────────────────────
@@ -265,7 +330,10 @@ class World:
     # 초기화 ------------------------------------------------
 
     def reset(self) -> None:
+        """처음 상태로. /api/demo/reset 도 이것을 부르므로 새 앱의 세션·신청·기록(store)도 함께 지워진다(설계 L8)."""
         with self.lock:
+            from .services import residents
+
             s = self.settings
             self.wallet = HolderWallet()
             self.operator = ProgramOperator()
@@ -274,22 +342,32 @@ class World:
             self.last_disclose: list = []
             self.monitor_report: Optional[dict] = None
             self.sim: Optional[dict] = None
+            self.sim_registered = 0   # 마지막 monitor_simulate 가 체인에 새로 등록한 모의 가맹점 수
+            residents.reset()         # 모의 판정의 자격 상실 표시도 메모리다(설계 L18)
 
             if s.chain_mode != "local":
                 self._attach_testnet()
-                return
+            else:
+                self.chain = Chain.connect(s)   # local: 프로세스 안 EVM 에 매번 새로 배포
+                self.valid_until = int(self.chain.valid_until)
+                self.deploy_block = 0
+                self.issuer = IssuerOffice(kid="daegu-seogu", name="대구광역시 서구청", gungu="서구")
+                r = self.chain.registry.functions
+                self.chain.transact(
+                    "서구청을 발급기관 신뢰 목록에 등록",
+                    r.registerIssuer(self.issuer.issuer_id, self.chain.roles["issuer"], self.issuer.thumbprint, self.issuer.name),
+                    "governor",
+                )
+                self._register_whitelist()
+            self._new_store()
 
-            self.chain = Chain.connect(s)   # local: 프로세스 안 EVM 에 매번 새로 배포
-            self.valid_until = int(self.chain.valid_until)
-            self.deploy_block = 0
-            self.issuer = IssuerOffice(kid="daegu-seogu", name="대구광역시 서구청", gungu="서구")
-            r = self.chain.registry.functions
-            self.chain.transact(
-                "서구청을 발급기관 신뢰 목록에 등록",
-                r.registerIssuer(self.issuer.issuer_id, self.chain.roles["issuer"], self.issuer.thumbprint, self.issuer.name),
-                "governor",
-            )
-            self._register_whitelist()
+    def _new_store(self) -> None:
+        """새 앱의 메모리 상태(Store)와 체인 색인(ChainIndex). 색인은 처음 부를 때 배포 블록부터 읽는다."""
+        from .services.chain_index import ChainIndex
+        from .services.store import Store
+
+        self.store = Store(started_block=int(self.chain.w3.eth.block_number))
+        self.index = ChainIndex(self)
 
     def _attach_testnet(self) -> None:
         """배포는 scripts/deploy_amoy.py 가 한 번만 한다. 여기서는 기존 배포(amoy · daeguchain)에 붙기만 한다."""
@@ -362,42 +440,83 @@ class World:
                 self.merchants.whitelist[m["shop_id"]] = m
 
     def _event(self, step: str, title: str, detail: str = "", tx: Optional[dict] = None) -> None:
+        """/demo 시연 타임라인. 새 흐름(시민 앱·관리자 콘솔)은 여기에 쓰지 않는다 — /api/state 로 나가기 때문이다."""
         self.timeline.append({"step": step, "title": title, "detail": detail, "tx": tx, "at": _now()})
+
+    @property
+    def program_round(self) -> str:
+        """사업 회차 — 가명 번호의 기간 자리. 지급은 회차에 한 번이라, 달을 넘긴 재발급도 같은 가명 번호가 되어 재연결된다."""
+        return f"round:{self.valid_until}"
 
     # 1. 발급 ----------------------------------------------
 
     def issue(self) -> dict:
+        """/demo: 내장 지갑 보유자 키로 데모 가구(김보호)의 증명을 발급한다."""
         with self.lock:
+            out = self.issue_credential(subject=DEMO_SUBJECT, claims=dict(DEMO_CLAIMS),
+                                        holder_jwk=sdjwt.public_jwk(self.wallet.holder_key), meta={"source": "demo"})
+            cred = out["cred"]
+            self.wallet.credentials.append(cred)
+            self._event("issue", "서구청이 아동급식 지원 자격 증명을 발급",
+                        "발급은 체인에 아무것도 기록하지 않습니다. 증명 원본은 시민 지갑에만 있습니다. 이름이나 개인정보는 기록되지 않습니다.")
+            return {"credential": self._credential_view(cred), "onchain_writes": 1 if out["revoked_previous"] else 0,
+                    "revoked_previous": out["revoked_previous"]}
+
+    def issue_credential(self, *, subject: str, claims: dict, holder_jwk: dict, meta: Optional[dict] = None) -> dict:
+        """가구(subject)의 증명을 holder_jwk 에 묶어 발급하고 발급대장에 적는다. `{cred, revoked_previous, revoked_all}`.
+
+        1) 같은 가구의 유효 증명은 먼저 폐기한다 — 메모리 대장(issuer.active)과 체인(linked_previous) 둘 다 본다.
+           서버를 다시 켜 메모리가 비어도 지원금에 연결된 이전 증명을 체인에서 찾아 멈춘다(설계 6.4, B4).
+        2) 상태 인덱스는 대장·체인 폐기 비트와 겹치지 않게 뽑는다 — 두 가구가 같은 번호를 쓰면 한 번의 폐기가 둘을 멈춘다(T4).
+        3) cnf.jwk 에는 정규형 공개키만 넣는다. 가명 번호는 이 함수가 사업 회차로 계산한다(claims 의 값은 덮어쓴다).
+        meta: resident_id · request_id · approved_by · source(app | demo).
+        """
+        with self.lock:
+            meta = dict(meta or {})
+            source = meta.get("source") or "app"
+            labels = GRANT_LABELS["demo" if source == "demo" else "app"]
+            try:
+                holder = sdjwt.public_jwk(sdjwt.jwk_to_public_key(holder_jwk))
+            except (sdjwt.VerificationError, ValueError, KeyError, TypeError, AttributeError) as exc:
+                raise DemoError("BAD_KEY", "P-256 공개키 형식이 아닙니다.") from exc
+            reg = self.chain.registry.functions
+            iid = self.issuer.issuer_id
+
             revoked_previous = None
-            prev = self.issuer.active.get(DEMO_SUBJECT)
-            if prev is not None and not self.chain.registry.functions.isRevoked(self.issuer.issuer_id, prev).call():
+            revoked_all = []   # 이번에 멈춘 이전 증명 전부(대장의 유효 증명과 체인에 연결된 증명이 다를 수 있다)
+            stale = []
+            if self.issuer.active.get(subject) is not None:
+                stale.append(int(self.issuer.active[subject]))
+            linked = self.linked_previous(subject)
+            if linked and linked["status_idx"] not in stale:
+                stale.append(linked["status_idx"])
+            for prev in stale:
+                if reg.isRevoked(iid, prev).call():
+                    continue
                 # 한 가구에 유효한 증명은 하나만: 재발급하면 이전 증명을 먼저 폐기한다
-                tx = self._tx("재발급 — 서구청이 이전 증명을 자동 폐기",
-                              self.chain.registry.functions.revoke(self.issuer.issuer_id, prev), "issuer")
-                revoked_previous = {"status_idx": prev, "tx": tx}
+                done = self.revoke_index(prev, category="technical", public_reason="재발급으로 예전 증명을 멈췄습니다.",
+                                         staff=meta.get("approved_by"), label=labels["revoke_previous"])
+                revoked_all.append({"status_idx": prev, "tx": done["tx"]})
+                revoked_previous = revoked_previous or revoked_all[-1]
+
             idx = secrets.randbelow(2**32)
+            while idx in self.issuer.ledger or reg.isRevoked(iid, idx).call():
+                idx = secrets.randbelow(2**32)   # 같은 번호를 두 가구가 쓰면 한 번의 폐기가 두 가구를 멈춘다(ch5 T4)
             chain_id = self.chain.w3.eth.chain_id
-            period = current_period()
+            selective = dict(claims)
+            selective["program_pseudonym"] = self.issuer.pseudonym(subject, PROGRAM_ID, self.program_round)
+            issued_at = _now()   # 발급자 JWT 의 iat — PyJWT 가 실제 시계로 미래 검사를 하므로 바꿔 끼운 벽시계를 쓰지 않는다
+            lifetime = self.settings.program_days * 86400
             token = sdjwt.issue(
                 issuer_key=self.issuer.key,
                 issuer_kid=self.issuer.signing_kid,
-                iss=f"https://{self.issuer.kid}.daegu.example/issuer",
+                iss=self.issuer_iss,
                 vct=VCT,
-                selective_claims={
-                    "guardian_name": "김보호 (데모)",
-                    "child_name": "김하늘 (데모)",
-                    "child_birth_year": 2016,
-                    "district": self.issuer.gungu,
-                    "resident_of": "대구광역시",
-                    "household_income_band": "소득 하위 구간 (데모 값)",
-                    "single_parent_household": True,
-                    "child_meal_eligible": True,
-                    "program_pseudonym": self.issuer.pseudonym(DEMO_SUBJECT, PROGRAM_ID, period),
-                    "eligible_children": 1,
-                },
+                selective_claims=selective,
                 fixed_claims={"status": {"status_list": {"idx": idx, "uri": f"evm:{chain_id}:{self.chain.registry.address}#{self.issuer.kid}"}}},
-                holder_jwk=sdjwt.public_jwk(self.wallet.holder_key),
-                lifetime_seconds=self.settings.program_days * 86400,
+                holder_jwk=holder,
+                lifetime_seconds=lifetime,
+                now=issued_at,
             )
             cred = {
                 "id": f"cred-{idx:08x}",
@@ -406,23 +525,76 @@ class World:
                 "issuer_kid": self.issuer.kid,
                 "issuer_name": self.issuer.name,
                 "vct": VCT,
-                "issued_at": _now(),
+                "issued_at": issued_at,
+                "expires_at": issued_at + lifetime,
             }
-            self.wallet.credentials.append(cred)
-            self.issuer.ledger[idx] = {"issued_at": cred["issued_at"], "subject": DEMO_SUBJECT, "period": period}
-            self.issuer.active[DEMO_SUBJECT] = idx
-            self._event("issue", "서구청이 아동급식 지원 자격 증명을 발급",
-                        "발급은 체인에 아무것도 기록하지 않습니다. 증명 원본은 시민 지갑에만 있습니다. 이름이나 개인정보는 기록되지 않습니다.")
-            return {"credential": self._credential_view(cred), "onchain_writes": 1 if revoked_previous else 0,
-                    "revoked_previous": revoked_previous}
+            self.issuer.ledger[idx] = {
+                "issued_at": issued_at, "subject": subject, "period": self.program_round,
+                "resident_id": meta.get("resident_id"), "request_id": meta.get("request_id"),
+                "holder_thumbprint": sdjwt.jwk_thumbprint(holder).hex(),
+                "key_thumbprint": "0x" + self.issuer.thumbprint.hex(),
+                "approved_by": meta.get("approved_by"), "source": source,
+                "revoked_at": None, "revoke_category": None, "public_reason": None, "internal_note": None,
+                "revoked_by": None, "revoke_tx": None,
+            }
+            self.issuer.active[subject] = idx
+            return {"cred": cred, "revoked_previous": revoked_previous, "revoked_all": revoked_all}
+
+    @property
+    def issuer_iss(self) -> str:
+        """발급자 식별자(iss) — 증명의 iss 이자 키 소유 증명(openid4vci-proof+jwt)의 aud."""
+        return f"https://{self.issuer.kid}.daegu.example/issuer"
+
+    def pseudonym_of(self, subject: str) -> bytes:
+        """이 가구의 이번 사업 회차 가명 번호(32바이트). 구청 비밀키로만 만들 수 있다."""
+        return bytes.fromhex(self.issuer.pseudonym(subject, PROGRAM_ID, self.program_round)[2:])
+
+    def linked_previous(self, subject: str) -> Optional[dict]:
+        """이 가구의 지원금에 체인에서 연결된 증명: 가명 번호 → nullifierOwner → grantRef(owner).statusIndex → isRevoked.
+
+        `{status_idx, revoked, balance}` — 주소는 돌려주지 않는다(서구청 화면에 수급자 주소를 내지 않는다, L4).
+        """
+        with self.lock:
+            v = self.chain.voucher.functions
+            owner = v.nullifierOwner(self.pseudonym_of(subject)).call()
+            if int(owner, 16) == 0:
+                return None
+            ref = v.grantRef(owner).call()   # (issuerId, statusIndex, keyThumbprint, exists)
+            if not ref[3]:
+                return None
+            idx = int(ref[1])
+            return {"status_idx": idx, "revoked": bool(self.chain.registry.functions.isRevoked(ref[0], idx).call()),
+                    "balance": int(v.balanceOf(owner).call())}
+
+    def revoke_index(self, idx: int, *, category: str, public_reason: str, note: Optional[str] = None,
+                     staff: Optional[str] = None, label: str = "증명 폐기(서구청)") -> dict:
+        """체인 폐기 + 대장 표시(분류·대상자 사유·내부 메모·담당자). 분류가 eligibility 면 그 주민의 모의 판정을 '대상 아님'으로.
+
+        대장에 없는 번호(서버 재시작 뒤)도 체인에서는 폐기한다. `{status_idx, tx, assessment_changed}`.
+        """
+        with self.lock:
+            from .services import residents
+
+            idx = int(idx)
+            tx = self._tx(label, self.chain.registry.functions.revoke(self.issuer.issuer_id, idx), "issuer")
+            entry = self.issuer.ledger.get(idx)
+            changed = False
+            if entry is not None:
+                entry.update(revoked_at=_wall(), revoke_category=category, public_reason=public_reason,
+                             internal_note=note, revoked_by=staff, revoke_tx=tx["hash"])
+                if category == "eligibility" and entry.get("resident_id"):
+                    residents.mark_ineligible(entry["resident_id"], public_reason)
+                    changed = True
+            return {"status_idx": idx, "tx": tx, "assessment_changed": changed}
 
     # 2. 제시 · 검증 · 지급 ----------------------------------
 
     def enroll(self, disclose: list) -> dict:
+        """/demo: 내장 지갑이 고른 항목을 제시하고, 통과하면 내장 지갑 주소로 지급(또는 재연결)한다."""
         with self.lock:
             cred = self.wallet.current()
             self.last_disclose = list(disclose)
-            nonce = self.operator.new_nonce()
+            nonce = self.operator.new_nonce(self.wallet.address, "demo")
             presentation = sdjwt.present(cred["sd_jwt"], disclose=set(disclose), holder_key=self.wallet.holder_key,
                                          aud=PROGRAM_AUD, nonce=nonce)
             result = self._verify(presentation, nonce)
@@ -431,28 +603,21 @@ class World:
                 self._event("enroll", "집행기관이 신청을 거절", result["error"]["message"])
                 return out
 
-            v = self.chain.voucher.functions
-            idx = cred["status_idx"]
-            nullifier = bytes.fromhex(result["disclosed"]["program_pseudonym"][2:])
-            kids = int(result["disclosed"]["eligible_children"])
-            key_thumb = bytes.fromhex(result["issuer_key_thumbprint"][2:])
-            amount = self.settings.monthly_amount * kids  # 급식 지원은 아동 1인 기준
-            owner = v.nullifierOwner(nullifier).call()
-            self.operator.children[self.wallet.address] = kids
-            if int(owner, 16) == 0:
-                tx = self._tx("집행기관이 목적성 지원금 지급", v.grant(
-                    self.wallet.address, amount, self.issuer.issuer_id, idx, nullifier, key_thumb), "operator")
-                self.operator.enrollments[nullifier.hex()] = {"beneficiary": self.wallet.address, "amount": amount, "at": _now()}
+            g = self.grant_for(self.wallet.address, result, source="demo")
+            if g["result"] == "granted":
+                amount, kids, tx = g["amount"], g["children"], g["tx"]
+                self.operator.enrollments[g["nullifier"][2:]] = {"beneficiary": self.wallet.address, "amount": amount, "at": _now()}
                 out["grant"] = {"amount": amount, "children": kids, "tx": tx}
                 self._event("grant", f"지원금 {amount:,}원(아동 {kids}명)이 목적성 토큰으로 지갑에 들어옴",
                             "집행기관은 이름도 소득도 모른 채, 증명이 유효하다는 사실만 확인했습니다. 체인에는 가명 주소와 금액만 남고, 이름이나 개인정보는 기록되지 않습니다.", tx)
-            elif owner == self.wallet.address and v.grantRef(owner).call()[1] == idx:
+            elif g["result"] == "already_granted":
                 out["grant"] = {"skipped": True, "message": "이 가구는 이번 기간 지원금을 이미 받았습니다."}
-            else:
-                tx = self._tx("재발급된 증명에 기존 지원금 연결 (추가 지급 없음)", v.rebind(nullifier, self.wallet.address, idx, key_thumb), "operator")
-                out["grant"] = {"rebound": True, "tx": tx,
+            elif g["result"] == "rebound":
+                out["grant"] = {"rebound": True, "tx": g["tx"],
                                 "message": "같은 가구의 재발급 증명입니다. 추가 지급 없이 남은 지원금을 새 증명에 연결했습니다."}
-                self._event("rebind", "재발급된 증명에 기존 지원금을 연결", "가명 번호가 같아 새 돈은 발행되지 않았습니다.", tx)
+                self._event("rebind", "재발급된 증명에 기존 지원금을 연결", "가명 번호가 같아 새 돈은 발행되지 않았습니다.", g["tx"])
+            else:   # 보류·주소 사용 중 — 내장 지갑은 재발급 때 이전 증명을 먼저 폐기하므로 보통 생기지 않는다
+                raise DemoError(g["error"]["code"], g["error"]["message"])
             out["balance"] = self.balance()
             return out
 
@@ -460,14 +625,16 @@ class World:
         with self.lock:
             cred = self.wallet.current()
             disclose = self.last_disclose or list(REQUIRED)
-            nonce = self.operator.new_nonce()
+            nonce = self.operator.new_nonce(self.wallet.address, "demo")
             presentation = sdjwt.present(cred["sd_jwt"], disclose=set(disclose), holder_key=self.wallet.holder_key,
                                          aud=PROGRAM_AUD, nonce=nonce)
             result = self._verify(presentation, nonce)
             self._event("reverify", "같은 증명으로 다시 검증", "통과" if result["ok"] else result["error"]["message"])
             return {"verification": result}
 
-    def _verify(self, presentation: str, nonce: str) -> dict:
+    def _verify(self, presentation: str, nonce: str, *, record_last: bool = True) -> dict:
+        """6단계 검증. record_last=False(시민 앱)면 결과를 operator.last_verification 에 남기지 않는다 —
+        그 값은 인증 없는 /api/state 로 나가고, 가명 번호 전체·아동 수가 들어 있다(결정 기록 D9)."""
         steps = {key: {"key": key, "label": label, "where": where, "state": "pending"} for key, label, where in VERIFY_STEPS}
         disclosed: dict = {}
         used_key: dict = {}  # 검증에 실제로 쓴 발급기관 키 지문 — 지급 기록에 남긴다
@@ -480,18 +647,26 @@ class World:
                 if jwk is None:
                     raise sdjwt.VerificationError("UNTRUSTED_ISSUER", "신뢰 목록에 없는 발급기관이거나 알 수 없는 키입니다.")
                 issuer_id = to_bytes32(kid.partition("#")[0])
+                reg = self.chain.registry.functions
+                # 발급기관 정지와 키 폐기를 나눠 알린다 — isTrustedKey 는 active 를 함께 보므로 정지면 늘 false 다
+                if not reg.isActiveIssuer(issuer_id).call():
+                    raise sdjwt.VerificationError("ISSUER_INACTIVE", "대구시가 이 발급기관을 신뢰 목록에서 정지했습니다.")
                 thumb = sdjwt.jwk_thumbprint(jwk)
-                if not self.chain.registry.functions.isTrustedKey(issuer_id, thumb).call():
+                if not reg.isTrustedKey(issuer_id, thumb).call():
                     raise sdjwt.VerificationError("UNTRUSTED_ISSUER", "이 증명에 서명한 키는 온체인 신뢰 목록에서 폐기됐습니다.")
                 used_key["thumbprint"] = thumb
                 return jwk
 
-            vp = sdjwt.verify(presentation, resolve_issuer_jwk=resolve, aud=PROGRAM_AUD, nonce=nonce)
+            vp = sdjwt.verify(presentation, resolve_issuer_jwk=resolve, aud=PROGRAM_AUD, nonce=nonce,
+                              kb_leeway=int(self.settings.kb_leeway_seconds))
             for k in ("trust", "signature", "disclosures", "holder"):
                 steps[k]["state"] = "ok"
             disclosed = vp.disclosed
 
-            idx = int(vp.status["status_list"]["idx"])
+            try:
+                idx = int(vp.status["status_list"]["idx"])
+            except (TypeError, KeyError, ValueError) as exc:
+                raise sdjwt.VerificationError("MALFORMED", "증명에 상태 번호가 없습니다.") from exc
             if self.chain.registry.functions.isRevoked(to_bytes32(vp.issuer_kid.partition("#")[0]), idx).call():
                 raise sdjwt.VerificationError("REVOKED", "발급기관이 폐기한 증명입니다.")
             steps["revocation"]["state"] = "ok"
@@ -515,6 +690,7 @@ class World:
                 "steps": list(steps.values()),
                 "disclosed": disclosed,
                 "issuer_key_thumbprint": "0x" + used_key["thumbprint"].hex(),
+                "status_idx": idx,
                 "verifier_view": self._verifier_view(disclosed, vp.undisclosed_count, extra),
             }
         except sdjwt.VerificationError as exc:
@@ -529,8 +705,52 @@ class World:
                 "error": {"code": exc.code, "message": exc.message},
                 "verifier_view": self._verifier_view(disclosed, None, []),
             }
-        self.operator.last_verification = result
+        if record_last:
+            self.operator.last_verification = result
         return result
+
+    def grant_for(self, address: str, verified: dict, *, source: str = "app") -> dict:
+        """검증을 통과한 제시(_verify 의 ok 결과)로 address 에 지급하거나 남은 지원금을 다시 연결한다.
+
+        - 가명 번호 주인이 없을 때만 grant. 그런데 이 주소가 이미 다른 가구의 지급에 연결돼 있으면 거절한다 —
+          grant 가 grantRef 를 덮어쓰면 그 가구의 폐기가 우회된다(주소 하나에 가구 하나, 결정 기록 D6).
+        - 주인이 이 주소이고 같은 증명이면 이미 받음.
+        - 그 밖에는 체인에 남은 이전 근거 증명이 폐기됐을 때만 rebind 한다(아니면 보류 — B4 의 앱 계층 대응, 6.4).
+        체인 거절(ProgramEnded 등)은 DemoError 로 올린다. 결과는 `{ok, result, …}` 이고 timeline 에는 쓰지 않는다.
+        """
+        with self.lock:
+            labels = GRANT_LABELS["demo" if source == "demo" else "app"]
+            v = self.chain.voucher.functions
+            reg = self.chain.registry.functions
+            address = Web3.to_checksum_address(address)
+            idx = int(verified["status_idx"])
+            pseudo = verified["disclosed"]["program_pseudonym"]
+            nullifier = bytes.fromhex(pseudo[2:])
+            kids = int(verified["disclosed"]["eligible_children"])
+            key_thumb = bytes.fromhex(verified["issuer_key_thumbprint"][2:])
+            amount = self.settings.monthly_amount * kids  # 급식 지원은 아동 1인 기준
+            owner = v.nullifierOwner(nullifier).call()
+            base = {"children": kids, "nullifier": pseudo, "status_idx": idx}
+            if int(owner, 16) == 0:
+                if v.grantRef(address).call()[3]:
+                    return {**base, "ok": False, "result": "rejected",
+                            "error": {"code": "BeneficiaryInUse", "message": "이 지갑 주소는 이미 다른 지원금에 연결돼 있습니다."}}
+                tx = self._tx(labels["grant"], v.grant(address, amount, self.issuer.issuer_id, idx, nullifier, key_thumb), "operator")
+                self.operator.children[address] = kids
+                return {**base, "ok": True, "result": "granted", "amount": amount, "tx": tx}
+            ref = v.grantRef(owner).call()
+            if owner == address and int(ref[1]) == idx:
+                return {**base, "ok": True, "result": "already_granted", "amount": 0}
+            prev = int(ref[1])
+            if not reg.isRevoked(ref[0], prev).call():
+                return {**base, "ok": False, "result": "held", "previous_status_idx": prev,
+                        "error": {"code": "PREVIOUS_NOT_REVOKED",
+                                  "message": f"이전 증명 #{prev} 이 아직 폐기되지 않아 지원금을 옮길 수 없습니다. "
+                                             f"서구청 창구에 예전 증명 #{prev} 폐기를 요청해 주세요."}}
+            moved = int(v.balanceOf(owner).call()) if owner != address else 0
+            tx = self._tx(labels["rebind"], v.rebind(nullifier, address, idx, key_thumb), "operator")
+            self.operator.children[address] = kids
+            return {**base, "ok": True, "result": "rebound", "amount": 0, "moved": moved, "tx": tx}
 
     @staticmethod
     def _verifier_view(disclosed: dict, hidden: Optional[int], extra: list) -> dict:
@@ -543,17 +763,18 @@ class World:
     # 3. 결제 ----------------------------------------------
 
     def pay(self, shop_id: str, amount: int) -> dict:
+        """/demo: 서버가 내장 지갑 결제 키로 서명하고 submit_payment 로 대납 제출한다."""
         with self.lock:
             merchant = self.merchants.find(shop_id)
             addr = MerchantDirectory.address(shop_id)
-            deadline = self._chain_now() + 600  # 로컬 EVM 시각을 옮긴 뒤에도 유효시간이 아니라 사업 종료가 사유로 뜨게
+            deadline = self.now() + 600  # 로컬 EVM 시각을 옮긴 뒤에도 유효시간이 아니라 사업 종료가 사유로 뜨게
             receipt_ref = keccak(text=f"{shop_id}:{secrets.token_hex(8)}")
             typed = self.chain.payment_typed_data(self.wallet.address, addr, amount, deadline, receipt_ref)
             v, r, s = sign_payment(self.wallet.account.key, typed)
-            fn = self.chain.voucher.functions.payWithSig(self.wallet.address, addr, amount, deadline, receipt_ref, v, r, s)
             pos_log = self.merchants.pos.setdefault(shop_id, [])
             try:
-                tx = self._tx(f"결제 {amount:,}원 — {merchant['name']}", fn, "operator")
+                tx = self.submit_payment(beneficiary=self.wallet.address, shop_id=shop_id, amount=amount, deadline=deadline,
+                                         receipt_ref=receipt_ref, v=v, r=r, s=s, label=f"결제 {amount:,}원 — {merchant['name']}")
             except DemoError as exc:
                 pos_log.append({"ok": False, "amount": amount, "reason": exc.message, "at": _now()})
                 self._event("pay", f"{merchant['name']}에서 결제 거절", exc.message)
@@ -567,10 +788,25 @@ class World:
                         "가맹점 단말에는 금액과 승인번호만 뜹니다. 지원 대상이라는 사실은 넘어가지 않습니다.", tx)
             return {"ok": True, "pos": pos_log[-1], "merchant": merchant, "tx": tx, "balance": self.balance()}
 
+    def submit_payment(self, *, beneficiary: str, shop_id: str, amount: int, deadline: int, receipt_ref: bytes,
+                       v: int, r: bytes, s: bytes, label: Optional[str] = None) -> dict:
+        """수급자가 서명한 결제 의사를 집행기관 계정으로 대납 제출한다(payWithSig). 거절은 DemoError(체인 코드).
+
+        서명은 받기만 한다 — 시민 앱의 결제 키는 브라우저에 있다. 라벨에 수급자 정보를 넣지 않는다.
+        """
+        with self.lock:
+            fn = self.chain.voucher.functions.payWithSig(
+                Web3.to_checksum_address(beneficiary), MerchantDirectory.address(shop_id), int(amount), int(deadline),
+                receipt_ref, int(v), r, s)
+            return self._tx(label or f"결제 {int(amount):,}원(시민 앱)", fn, "operator")
+
     # 서명키 관리 ----------------------------------------------
 
-    def rotate_issuer_key(self, compromised: bool) -> dict:
-        """정기 교체(compromised=False)는 이전 키로 발급한 증명을 유지하고, 유출 대응(True)은 무효로 만든다."""
+    def rotate_issuer_key(self, compromised: bool, *, timeline: bool = True) -> dict:
+        """정기 교체(compromised=False)는 이전 키로 발급한 증명을 유지하고, 유출 대응(True)은 무효로 만든다.
+
+        timeline=False: 관리자 콘솔에서 부를 때 — 새 흐름은 /demo 타임라인에 쓰지 않는다.
+        """
         with self.lock:
             old = self.issuer.thumbprint
             candidate = sdjwt.generate_key()
@@ -580,7 +816,8 @@ class World:
             self.issuer.key = candidate            # 온체인 교체가 성공한 뒤에만 발급 키를 바꾼다
             self.issuer.keys[new.hex()] = candidate
             self._persist_issuer()
-            self._event("rotate", label)
+            if timeline:
+                self._event("rotate", label)
             return {"old": "0x" + old.hex(), "new": "0x" + new.hex(), "old_retired": compromised, "tx": tx}
 
     def retire_issuer_key(self, thumbprint_hex: str) -> dict:
@@ -594,22 +831,26 @@ class World:
 
     # 7. AI 부정사용 탐지 --------------------------------------
 
-    def monitor_simulate(self, seed: int = 7) -> dict:
+    def monitor_simulate(self, seed: int = 7, *, timeline: bool = True) -> dict:
         """가상의 모의 가맹점 120곳과 한 달치 모의 거래를 만든다. 실존 가맹점에는 의심 딱지를 붙이지 않는다.
 
         REAL_PAYMENTS_CSV 가 설정돼 있으면 모의 거래 대신 실제 결제 파일(app/realdata.py)을 한 번 적재한다.
         """
         with self.lock:
             if self._real_configured():
-                return self._load_real_payments()
+                return self._load_real_payments(timeline=timeline)
+            self.sim_registered = 0
             if self.sim and self.sim["seed"] == seed:
                 return self._sim_summary()
             end = _now()
             payments, truth, merchants, children, _labels = fraud.simulate_month(
                 seed=seed, max_per_payment=self.settings.max_per_payment,
                 monthly_amount=self.settings.monthly_amount, window_end=end)
-            new = [m for m in merchants if m["shop_id"] not in self.merchants.extra]
             v = self.chain.voucher.functions
+            # 체인에 이미 활성인 모의 가맹점은 건너뛴다 — rpc 모드에서 서버를 켤 때마다 120곳(약 0.23 POL)을 다시 등록하던 문제
+            new = [m for m in merchants if m["shop_id"] not in self.merchants.extra
+                   and not v.merchants(MerchantDirectory.address(m["shop_id"])).call()[0]]
+            self.sim_registered = len(new)
             for i in range(0, len(new), 100):
                 chunk = new[i:i + 100]
                 self._tx(f"모의 가맹점 화이트리스트 등록 ({i + 1}–{i + len(chunk)}, 부정사용 탐지 시연용)", v.setMerchants(
@@ -620,7 +861,8 @@ class World:
                 self.merchants.extra[m["shop_id"]] = m
             self.sim = {"seed": seed, "window_end": end, "payments": payments, "truth": truth, "children": children, "real": None}
             self.monitor_report = None
-            self._event("simulate", f"모의 거래 {len(payments):,}건 생성 (가맹점 {len(merchants)}곳, 30일)")
+            if timeline:
+                self._event("simulate", f"모의 거래 {len(payments):,}건 생성 (가맹점 {len(merchants)}곳, 30일)")
             return self._sim_summary()
 
     # 실데이터 ------------------------------------------------
@@ -628,7 +870,7 @@ class World:
     def _real_configured(self) -> bool:
         return bool((self.settings.real_payments_csv or "").strip())
 
-    def _load_real_payments(self) -> dict:
+    def _load_real_payments(self, *, timeline: bool = True) -> dict:
         """실제 결제 파일을 한 번만 적재하고, 그 가맹점을 실데이터 표시와 함께 화이트리스트에 올린다. 정답지는 없다."""
         if self.sim and self.sim.get("real"):
             return self._sim_summary()
@@ -660,8 +902,10 @@ class World:
                     "children": ds.children, "real": ds.report}
         self.monitor_report = None
         rng = ds.report["date_range"]
-        self._event("simulate", f"실데이터 결제 {len(ds.payments):,}건 적재 (가맹점 {len(ds.merchants)}곳, {rng[0][:10]} ~ {rng[1][:10]})",
-                    "합성 거래가 아닌 실제 결제 파일입니다. 심어 둔 정답지는 없습니다.")
+        self.sim_registered = len(new)
+        if timeline:
+            self._event("simulate", f"실데이터 결제 {len(ds.payments):,}건 적재 (가맹점 {len(ds.merchants)}곳, {rng[0][:10]} ~ {rng[1][:10]})",
+                        "합성 거래가 아닌 실제 결제 파일입니다. 심어 둔 정답지는 없습니다.")
         return self._sim_summary()
 
     def _sim_summary(self) -> dict:
@@ -694,15 +938,15 @@ class World:
                                      amount=int(ev["args"]["amount"]), ts=int(ts_cache[bn]), source="onchain"))
         return out
 
-    def _get_logs_batched(self, contract, event_name: str, batch: int = LOG_BATCH) -> list:
-        """deploy_block 부터 최신 블록까지 batch 크기로 나눠 이벤트를 읽는다. 노드가 범위 제한으로 거부하면 절반씩 줄인다."""
+    def _get_logs_batched(self, contract, event_name: str, batch: int = LOG_BATCH, from_block: Optional[int] = None) -> list:
+        """from_block(기본 deploy_block)부터 최신 블록까지 batch 크기로 나눠 이벤트를 읽는다. 노드가 범위 제한으로 거부하면 절반씩 줄인다."""
         w3 = self.chain.w3
         abi = next(i for i in contract.abi if i.get("type") == "event" and i["name"] == event_name)
         topic = "0x" + event_abi_to_log_topic(abi).hex()
         event = contract.events[event_name]()
         latest = int(w3.eth.block_number)
         out = []
-        start = int(self.deploy_block)
+        start = int(self.deploy_block if from_block is None else from_block)
         while start <= latest:
             end = min(start + batch - 1, latest)
             out += self._get_logs_range(w3, contract.address, topic, start, end)
@@ -721,10 +965,10 @@ class World:
             log.info("get_logs 범위 %d–%d 거부 → 절반으로 나눠 다시 읽음", start, end)
             return self._get_logs_range(w3, address, topic, start, mid) + self._get_logs_range(w3, address, topic, mid + 1, end)
 
-    def monitor_scan(self) -> dict:
+    def monitor_scan(self, *, timeline: bool = True) -> dict:
         with self.lock:
             if not self.sim:
-                self.monitor_simulate()
+                self.monitor_simulate(timeline=timeline)
             payments = self.sim["payments"] + self._onchain_payments()
             directory = {**self.merchants.whitelist, **self.merchants.extra, OUTSIDE_MERCHANT["shop_id"]: OUTSIDE_MERCHANT}
             children = {**self.sim["children"], **self.operator.children}
@@ -751,16 +995,24 @@ class World:
             report["scanned_at"] = _now()
             self.monitor_report = report
             n = report["counts"]
-            self._event("scan", "AI가 30일 결제 패턴을 분석",
-                        f"정지 권고 {n.get('정지 권고', 0)} · 확인 필요 {n.get('확인 필요', 0)} — 온체인 조치는 담당자가 결정합니다.")
+            if timeline:
+                self._event("scan", "AI가 30일 결제 패턴을 분석",
+                            f"정지 권고 {n.get('정지 권고', 0)} · 확인 필요 {n.get('확인 필요', 0)} — 온체인 조치는 담당자가 결정합니다.")
             return report
 
-    def set_merchant_suspended(self, shop_id: str, suspended: bool, note: str = "") -> dict:
-        """담당자가 AI 권고를 확인한 뒤 누른다. AI가 스스로 호출하지 않는다."""
+    def set_merchant_suspended(self, shop_id: str, suspended: bool, note: str = "", staff: Optional[str] = None,
+                               *, timeline: bool = True) -> dict:
+        """담당자가 AI 권고를 확인한 뒤 누른다. AI가 스스로 호출하지 않는다.
+
+        해제는 서구 화이트리스트와 시연 중 등록한 모의·실데이터 가맹점만 받는다 — 시 전체 목록에서 찾으면
+        달서구 가맹점을 "해제"해 화이트리스트 밖 가게가 체인에서 결제 가능해진다(설계 4.1).
+        """
         with self.lock:
             m = self.merchants.find(shop_id)
             if m.get("demo"):
                 raise DemoError("NO_MERCHANT", "화이트리스트 밖 업소는 정지할 대상이 아닙니다.")
+            if not suspended and shop_id not in self.merchants.whitelist and shop_id not in self.merchants.extra:
+                raise DemoError("NO_MERCHANT", "서구 화이트리스트에 없는 가맹점은 정지를 풀 수 없습니다.")
             if m.get("real"):
                 ref = shop_id                                   # 실데이터 shop_id 는 "real:" 접두어를 이미 갖는다
             else:
@@ -771,22 +1023,36 @@ class World:
             if suspended:
                 row = next((r for r in (self.monitor_report or {}).get("rows", []) if r["shop_id"] == shop_id), None)
                 self.merchants.suspended[shop_id] = {"at": _now(), "tx": tx["hash"], "level": row["level"] if row else None,
-                                                     "reasons": [r["label"] for r in row["reasons"]] if row else [], "note": note}
+                                                     "reasons": [r["label"] for r in row["reasons"]] if row else [], "note": note,
+                                                     "staff": staff}
             else:
                 self.merchants.suspended.pop(shop_id, None)
-            self._event("suspend" if suspended else "restore", label, "담당자 확인 후 온체인에 반영했습니다.", tx)
+            if timeline:
+                self._event("suspend" if suspended else "restore", label, "담당자 확인 후 온체인에 반영했습니다.", tx)
             return {"shop_id": shop_id, "suspended": suspended, "tx": tx,
                     "active_onchain": self.chain.voucher.functions.merchants(MerchantDirectory.address(shop_id)).call()[0]}
 
     # 4. 폐기 ----------------------------------------------
 
     def revoke(self) -> dict:
+        """/demo: 내장 지갑의 현재 증명을 자격 사유로 폐기한다."""
         with self.lock:
             cred = self.wallet.current()
-            tx = self._tx("서구청이 자격 증명을 폐기", self.chain.registry.functions.revoke(self.issuer.issuer_id, cred["status_idx"]), "issuer")
+            done = self.revoke_index(cred["status_idx"], category="eligibility", public_reason="가구 상황 변경(시연)",
+                                     label="서구청이 자격 증명을 폐기")
             self._event("revoke", "가구 상황이 바뀌어 서구청이 증명을 폐기",
-                        "체인에는 폐기 비트 하나만 켜집니다. 이름이나 개인정보는 기록되지 않습니다.", tx)
-            return {"tx": tx}
+                        "체인에는 폐기 비트 하나만 켜집니다. 이름이나 개인정보는 기록되지 않습니다.", done["tx"])
+            return {"tx": done["tx"]}
+
+    def set_issuer_active(self, kid: str, active: bool) -> dict:
+        """대구시(governor)가 발급기관을 신뢰 목록에서 정지하거나 재개한다(setIssuerActive).
+
+        정지하면 isTrustedKey 가 false 가 되어 그 기관 증명으로 하는 지원 신청·결제가 모두 멈추고, 그 기관의 폐기도 막힌다.
+        """
+        with self.lock:
+            label = "발급기관 정지 해제(대구시)" if active else "발급기관 정지(대구시)"
+            tx = self._tx(label, self.chain.registry.functions.setIssuerActive(to_bytes32(kid), bool(active)), "governor")
+            return {"kid": kid, "active": bool(active), "tx": tx}
 
     # 5. 사업 종료 · 잔액 소각 ------------------------------------
 
@@ -797,35 +1063,99 @@ class World:
         테스트넷에서는 시각을 옮길 수 없으므로 종료일이 실제로 지난 뒤 같은 함수를 호출하면 된다.
         """
         with self.lock:
+            self.advance_to_end()
+            out = self.burn_expired()
+            self._event("end", f"사업 기간 종료 — 미사용 잔액 {out['burned']:,}원 자동 소각(반납)",
+                        "종료일이 지나면 결제가 막히고, 남은 잔액은 누구나 소각을 실행할 수 있습니다. 가맹점 정산 대기액은 그대로 남습니다.", out["tx"])
+            return {"burned": out["burned"], "balance": self.balance(), "tx": out["tx"], "ended": True,
+                    "expired_total": out["expired_total"]}
+
+    def advance_to_end(self) -> dict:
+        """로컬 EVM 의 시각을 사업 종료일 뒤로 옮긴다(되돌릴 수 없다 — 이 서버의 모든 화면이 종료 상태가 된다)."""
+        with self.lock:
             if self.settings.chain_mode != "local":
                 raise DemoError("NOT_LOCAL", "테스트넷에서는 체인 시각을 옮길 수 없습니다. 사업 종료일 이후 burnExpired 를 호출하면 같은 동작을 합니다.")
             tester = self.chain.w3.provider.ethereum_tester
-            target = max(self.valid_until + 1, self._chain_now() + 1)
+            target = max(self.valid_until + 1, self.now() + 1)
             tester.time_travel(target)
             tester.mine_blocks(1)
-            before = self.ledger_balance()   # 종료 뒤에는 spendable 이 이미 0 이라 장부 잔액으로 소각액을 잰다
+            if getattr(self, "index", None) is not None:
+                self.index.invalidate()
+            now = self.now()
+            return {"chain_now": now, "ended": now > self.valid_until}
+
+    def beneficiaries(self) -> list:
+        """체인의 Granted·Rebound 로 모은 수급 주소(한 번이라도 지원금을 받은 주소). 소각 대상의 근거."""
+        return self.index.beneficiaries()
+
+    def burn_expired(self) -> dict:
+        """burnExpired(모든 수급 주소). 소각액은 그 트랜잭션의 Expired 합이다(잔액 0 인 주소는 컨트랙트가 건너뛴다)."""
+        with self.lock:
             tx = self._tx("사업 기간 종료 — 미사용 잔액 자동 소각 (반납)",
-                          self.chain.voucher.functions.burnExpired([self.wallet.address]), "operator")
-            self._event("end", f"사업 기간 종료 — 미사용 잔액 {before:,}원 자동 소각(반납)",
-                        "종료일이 지나면 결제가 막히고, 남은 잔액은 누구나 소각을 실행할 수 있습니다. 가맹점 정산 대기액은 그대로 남습니다.", tx)
-            return {"burned": before, "balance": self.balance(), "tx": tx, "ended": True,
-                    "expired_total": self.chain.voucher.functions.expiredTotal().call()}
+                          self.chain.voucher.functions.burnExpired(self.beneficiaries()), "operator")
+            burned = [e for e in tx["events"] if e["event"] == "Expired"]
+            return {"burned": sum(int(e["args"]["amount"]) for e in burned), "addresses": len(burned),
+                    "expired_total": int(self.chain.voucher.functions.expiredTotal().call()), "tx": tx}
+
+    def settle(self, shop_id: str) -> dict:
+        """가맹점 정산 대기액을 정산 처리(settle) — 원화 이체는 모의다(비목표 N7). `{shop_id, amount, tx}`."""
+        with self.lock:
+            addr = MerchantDirectory.address(shop_id)
+            tx = self._tx("가맹점 정산(iM뱅크)", self.chain.voucher.functions.settle(addr), "operator")
+            amount = sum(int(e["args"]["amount"]) for e in tx["events"] if e["event"] == "Settled")
+            return {"shop_id": shop_id, "amount": amount, "tx": tx}
 
     # 조회 ---------------------------------------------------
 
-    def _chain_now(self) -> int:
-        """컨트랙트가 보는 시각. 로컬 EVM은 시연을 위해 시각을 옮길 수 있어 최신 블록 시각을 따른다."""
+    def now(self) -> int:
+        """컨트랙트가 보는 시각(체인 시계). 로컬 EVM은 시연을 위해 시각을 옮길 수 있어 최신 블록 시각을 따른다.
+
+        결제 deadline·결제 요청 만료·사업 종료 판단처럼 체인과 비교하는 일에만 쓴다. KB-JWT·요청 번호의 시각은 벽시계다(4.5).
+        """
         if self.settings.chain_mode != "local":
             return _now()
         return max(_now(), int(self.chain.w3.eth.get_block("latest").timestamp))
 
+    def _chain_now(self) -> int:
+        return self.now()
+
+    def balance_of(self, address: str) -> int:
+        """쓸 수 있는 잔액(spendableBalanceOf) — 사업 종료 뒤에는 소각 전이라도 0."""
+        return int(self.chain.voucher.functions.spendableBalanceOf(Web3.to_checksum_address(address)).call())
+
+    def ledger_balance_of(self, address: str) -> int:
+        """장부 잔액(balanceOf) — 종료 뒤 소각되기 전까지 남아 있는 금액."""
+        return int(self.chain.voucher.functions.balanceOf(Web3.to_checksum_address(address)).call())
+
+    def spend_block(self, address: str) -> Optional[str]:
+        """이 주소의 지원금이 지금 결제되지 않는 이유(체인 기준). 없으면 None.
+
+        ProgramEnded · MovedAway(이 주소에서 나간 Rebound 가 있고 지금 연결이 없음) · IssuerInactive · CredentialRevoked ·
+        UntrustedIssuerKey. 결제 거절 순서와 같게 사업 종료를 먼저 본다.
+        """
+        with self.lock:
+            address = Web3.to_checksum_address(address)
+            if self.now() > self.valid_until:
+                return "ProgramEnded"
+            ref = self.chain.voucher.functions.grantRef(address).call()
+            if not ref[3]:
+                return "MovedAway" if self.index.moved_away(address) else None
+            reg = self.chain.registry.functions
+            if not reg.isActiveIssuer(ref[0]).call():
+                return "IssuerInactive"
+            if reg.isRevoked(ref[0], ref[1]).call():
+                return "CredentialRevoked"
+            if not reg.isTrustedKey(ref[0], ref[2]).call():
+                return "UntrustedIssuerKey"
+            return None
+
     def balance(self) -> int:
-        """쓸 수 있는 잔액 — 사업 종료 뒤에는 소각 전이라도 0."""
-        return self.chain.voucher.functions.spendableBalanceOf(self.wallet.address).call()
+        """/demo 내장 지갑의 쓸 수 있는 잔액 — 사업 종료 뒤에는 소각 전이라도 0."""
+        return self.balance_of(self.wallet.address)
 
     def ledger_balance(self) -> int:
-        """장부 잔액(balanceOf) — 종료 뒤 소각되기 전까지 남아 있는 금액."""
-        return self.chain.voucher.functions.balanceOf(self.wallet.address).call()
+        """/demo 내장 지갑의 장부 잔액(balanceOf)."""
+        return self.ledger_balance_of(self.wallet.address)
 
     def _network_name(self) -> str:
         if self.settings.chain_mode == "local":
@@ -837,6 +1167,9 @@ class World:
             res = self.chain.transact(label, fn, role)
         except ChainError as exc:
             raise DemoError(exc.code, exc.message) from exc
+        finally:
+            if getattr(self, "index", None) is not None:
+                self.index.invalidate()   # 우리가 쓴 기록은 rpc 의 5초 간격을 기다리지 않고 다음 조회에 보이게
         return {"hash": res.hash, "block": res.block, "gas_used": res.gas_used, "events": res.events,
                 "explorer": self.chain.log[-1]["explorer"]}
 
@@ -913,7 +1246,9 @@ class World:
                     "citywide_count": len(self.merchants.records),
                     "featured": shown + [OUTSIDE_MERCHANT],
                     "pos": self.merchants.pos,
-                    "suspended": self.merchants.suspended,
+                    # 내부 메모·담당자 이름은 빼고 낸다 — 인증 없는 경로이고, 내부 메모는 iM뱅크 콘솔에서만 본다
+                    "suspended": {sid: {k: v for k, v in rec.items() if k not in ("note", "staff")}
+                                  for sid, rec in self.merchants.suspended.items()},
                 },
                 "timeline": self.timeline,
                 "monitor": self._monitor_view(),

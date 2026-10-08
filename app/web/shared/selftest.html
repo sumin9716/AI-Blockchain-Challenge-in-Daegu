@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- 지갑 코어 자체 점검 — 자동 시험(tests/e2e/test_wallet_core.py) 전용 화면.
+     SERVE_SELFTEST=1 일 때만 서버가 내준다(app/api/guards.py). 시민 앱 지갑(daegu-wallet)과 섞이지 않게
+     별도 DB(daegu-wallet-selftest)를 쓴다(설계 6.5). 인라인 스크립트·style 속성 없음(CSP). -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="daegu-wallet-db" content="daegu-wallet-selftest">
+<title>지갑 코어 자체 점검</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/shared/base.css">
+</head>
+<body>
+<main class="page stack loose">
+  <header class="stack tight">
+    <h1>지갑 코어 자체 점검</h1>
+    <p class="banner warn">시험 전용 화면입니다. 별도 저장소(daegu-wallet-selftest)를 써서 시민 앱 지갑에는 닿지 않습니다.
+      서버에 아무것도 보내지 않습니다.</p>
+  </header>
+
+  <section class="card stack tight" aria-labelledby="st-status-title">
+    <h2 id="st-status-title">이 브라우저의 지갑</h2>
+    <dl id="st-status" class="stack tight" data-testid="selftest-status"></dl>
+  </section>
+
+  <section class="stack" aria-labelledby="st-run-title">
+    <h2 id="st-run-title">점검</h2>
+    <div class="row">
+      <button type="button" class="btn primary" id="st-run" data-testid="selftest-run">자체 점검 실행</button>
+      <button type="button" class="btn ghost" id="st-wipe" data-testid="selftest-wipe">점검용 지갑 지우기</button>
+    </div>
+    <p id="st-summary" class="banner" role="status" aria-live="polite" data-testid="selftest-summary" hidden></p>
+    <ol id="st-results" class="list" data-testid="selftest-results"></ol>
+  </section>
+</main>
+<script src="/static/vendor/ethers.umd.min.js"
+        integrity="sha384-lApM4ELRuFNT7NgNqnXB2zFWgSDdhVvmnOHov2DPJz/2zuNpZImXBeklFr18ilvi"></script>
+<script src="/static/shared/sdjwt.js"></script>
+<script src="/static/shared/wallet.js"></script>
+<script src="/static/shared/ui.js"></script>
+<script src="/static/shared/selftest.js"></script>
+</body>
+</html>

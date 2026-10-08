@@ -1,4 +1,4 @@
-"""시연 영상 초안 녹화 — 녹화 모드(?present=1)의 "다음 →" 버튼을 실제로 눌러 12단계 표준 순서를 무음으로 담는다.
+"""시연 영상 초안 녹화 — 기존 통합 시연 화면 녹화 모드(/demo?present=1)의 "다음 →" 버튼을 실제로 눌러 12단계 표준 순서를 무음으로 담는다.
 
 준비:  cd <repo> && TZ=Asia/Seoul MATCHING_ENGINE=rule PORT=8700 .venv/bin/python -m app   (다른 터미널)
 실행:  .venv/bin/python docs/presentation/record_demo.py [--base http://127.0.0.1:8700] [--out docs/presentation]
@@ -112,7 +112,7 @@ def record(base: str, out_dir: Path, chromium: str, tmp: Path) -> tuple[Path, li
         )
         page = ctx.new_page()
         t_start = time.time()
-        page.goto(base + "/?present=1", wait_until="load")
+        page.goto(base + "/demo?present=1", wait_until="load")
         page.wait_for_function("() => typeof S !== 'undefined' && !!S.state", timeout=30000)
         page.evaluate("() => document.fonts.ready")
         page.wait_for_timeout(1500)

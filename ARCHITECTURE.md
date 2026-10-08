@@ -26,6 +26,58 @@
 - **데이터 주권** — 그 검증이 개인정보를 통째로 넘기지 않으려면 선택적 공개가 필요합니다.
 - **토큰화** — 집행 이력이 다시 증명의 근거가 되면서 루프가 닫힙니다.
 
+## 앱 구성과 신뢰 경계
+
+기본 구성은 **사람별 화면 세 개**입니다(설계 [docs/design/APP_SPLIT.md](docs/design/APP_SPLIT.md)). 제출본의 한 화면 시연은 `/demo` 로 옮겨 그대로 두었습니다.
+
+```
+ 시민 폰  /app                       관리자 콘솔  /admin                     가맹점 단말  /pos
+ 보유자 키 P-256 (WebCrypto)          역할 로그인 4개 — 서구청 발급 ·          금액 → 6자리 결제 번호
+ 결제 키 secp256k1 (ethers 6.17)      iM뱅크 집행 · 대구시 · 감사(읽기 전용)    승인 확인 · 오늘 매출 · 정산
+ 증명 원본 (IndexedDB, 암호화)
+   │ /api/citizen/office/*  모의 본인확인 세션 + 보유자 키 증명 (구청 창구)
+   │ /api/citizen/{applications,pay,wallet,merchants}  세션 없음 — 서명으로 증명 (은행 창구·결제)
+   ▼                                   ▼ /api/admin/* (역할 검사)              ▼ /api/pos/* (단말 세션)
+ ┌──────────────────────────── FastAPI 한 프로세스 (app/main.py) ────────────────────────────┐
+ │ api/guards.py  Host 허용 목록 · Origin 검사 · 보안 헤더(CSP) · 기존 /api/* 는 서버를 켠 컴퓨터에서만 │
+ │ api/{citizen,admin,pos,demo}.py → services/{issuance,enrollment,payments,oversight,chain_index…} │
+ │ world.py  체인 연결 · 서구청 서명키 · 집행기관 계정 · 가맹점 목록 · /demo 내장 지갑(서버 보관, 시연 전용) │
+ └───────────────────────────────────────────┬─────────────────────────────────────────────┘
+                                             ▼
+                    CredentialRegistry · PurposeVoucher (로컬 EVM | Polygon Amoy) — ABI 변경 없음
+```
+
+(이 그림은 설계 문서용입니다. 세 화면 어디에도 구성 그림을 넣지 않고, 첫 화면은 그 사람이 지금 할 일입니다.)
+
+### 누가 무엇을 할 수 있는가 — 서버가 경로마다 검사
+
+| 화면 · 역할 | 할 수 있는 일 | 막는 방법 |
+|---|---|---|
+| 시민 앱(구청 창구) | 데모 주민을 골라 발급 신청, 승인된 증명 받기·수령 확인, 분실 신고 재발급 신청 | 세션 쿠키 `Path=/api/citizen/office` — 은행 창구 API 에는 쿠키가 실려 가지 않는다. 받기·수령 확인은 세션이 아니라 **보유자 키 소유 증명**으로 |
+| 시민 앱(은행 창구 · 결제) | 지원 신청(제시), 결제 승인·취소 | 세션 없음. 제시물(KB-JWT) · 주소 증명(EIP-191) · 결제 의사(EIP-712) 서명만 본다 |
+| 서구청 `issuer` | 발급 승인·반려, 분실 신고 접수, 폐기, 서명키 교체 | 역할 쿠키 `dg_admin` + 경로별 역할 표. 지갑 키가 바뀌는 재발급·분실 신고 접수는 **담당자의 본인 확인 체크**가 있어야 한다 |
+| iM뱅크 `operator` | 부정 의심 검토·정지·해제·소명, 일괄 정산, 사업 종료 소각 | 정지는 **이 로그인에서 결제 기록 탭을 연 뒤** 확인 항목을 체크해야 한다. 정지 가맹점 정산은 보류 |
+| 대구시 `city` | 예산 현황, 발급기관 정지·재개 | 체인 `setIssuerActive`(governor) |
+| 감사 `auditor` | 예외 목록(X1–X5) · 지급 건 추적 · 관리 조치 기록 · 장부 대조 | 로그인·로그아웃 말고 어떤 POST 도 403 |
+| 가맹점 단말 | 결제 요청·취소, 오늘 매출·정산 내역 | 단말 세션(가게 하나). 응답에 수급자 주소·잔액·자격 상태가 없다 — 고객 쪽 거절은 "고객 쪽에서 결제가 되지 않았습니다" 한 줄 |
+| 기존 `/demo` 와 `/api/*` 17개 | 인증 없는 한 화면 시연 | **서버를 켠 컴퓨터(루프백)에서만**, Host·Origin 검사로 다른 사이트의 요청(CSRF·DNS rebinding)도 거절. 조치는 "통합 시연 화면" 으로 감사 기록에 남는다 |
+
+관리자 비밀번호는 역할별 공용값이고 담당자 이름은 로그인 때 스스로 적는 값입니다. 로그인 실패는 (클라이언트, 역할/가게)마다 잠그고, `HOST` 를 외부로 열면서 기본 비밀번호·PIN 이면 서버가 시작하지 않습니다. 불리한 결정(반려·폐기·정지)은 **대상자에게 보일 사유**와 **내부 메모**를 따로 받아, 시민·가맹점은 날짜·사유·이의(소명) 안내를 봅니다.
+
+### 암호 — 열쇠는 시민 브라우저에, 서버는 서명만 검증
+
+| 열쇠 | 어디서 만들고 두는가 | 무엇에 서명하는가 | 서버가 확인하는 것 |
+|---|---|---|---|
+| 보유자 키 P-256 | 시민 브라우저 WebCrypto, `extractable: false` 로 IndexedDB 에 | 발급 신청·증명 받기의 키 소유 증명 JWT, 지원 신청 제시물의 KB-JWT | 엄격한 JWK 검사(정규형만 저장), 받은 증명의 `cnf.jwk` = 신청한 공개키, KB-JWT `aud`·`nonce`·`sd_hash`·`iat`(서버 벽시계 ± 허용 오차) |
+| 결제 키 secp256k1 | 시민 브라우저(ethers), AES-GCM 감싸기 키(non-extractable)로 암호화해 IndexedDB 에 | 지급 주소 증명(EIP-191), 결제 의사(EIP-712), 결제 취소 문장 | 서버가 결제 데이터를 **다시 만들어** 서명자를 복원(금액을 바꾼 서명은 `BAD_SIGNATURE`) → 집행기관이 `payWithSig` 대납 |
+| 서구청 서명키 P-256 | 서버(`world.py`) | 증명(SD-JWT) | 체인 신뢰 목록의 키 지문 |
+
+**요청 번호에 지급 주소를 넣는다.** 지원 신청의 요청 번호는 `<무작위>.<EIP-55 주소>` 이고, 보유자 키(KB-JWT)와 결제 키(주소 증명)가 같은 번호에 각각 서명합니다. 그래서 가로챈 제시물을 다른 주소로 내는 공격은 서버가 막고(`ADDRESS_MISMATCH`), 나중에 기록으로 다시 확인할 수 있습니다(감사의 재검증). 체인은 이 묶음을 확인하지 않습니다. 지갑은 번호 끝이 자기 주소가 아니면 서명하지 않고, 결제 의사는 금액·가게 주소·수급자·기한(10분 이내)·타입 순서를 확인한 뒤에만 서명합니다.
+
+**폰을 잃어버리면** 새 브라우저에서 새 지갑을 만들고 분실 신고 재발급을 신청합니다. 서구청 담당자가 본인 확인을 체크한 뒤 [분실 신고 접수]로 예전 증명을 멈추고 재발급을 승인하면, 새 증명으로 지원 신청할 때 집행기관이 체인에서 이전 증명이 폐기됐는지 확인하고 `rebind` 로 **남은 잔액만** 새 주소로 옮깁니다(새로 지급되는 돈 없음). 복구 문구 12단어는 쓰지 않습니다.
+
+**정직한 범위**: 웹 앱이라 지갑 코드(`wallet.js`·`sdjwt.js`·ethers)를 이 서버가 내려줍니다. 서버(또는 서버를 장악한 사람)가 바꾼 코드를 내려보내면 결제 키를 복호화해 가져갈 수 있고, SRI 해시도 같은 서버가 준 HTML 안에 있어 막지 못합니다. "서버는 시민 키를 쓸 수 없다"는 **서버 코드가 정직하다는 전제** 위에서만 맞고, 앱 배포·코드 서명이 실서비스 과제입니다. 기존 `/demo` 는 시연을 위해 서버가 열쇠를 들고 있습니다.
+
 ## 체인에 무엇을 쓰고, 무엇을 쓰지 않는가
 
 | 사건 | 온체인 기록 | 기록하지 않는 것 |
@@ -57,7 +109,7 @@
 
 컨트랙트도 같은 폐기 비트와 서명키 신뢰 여부를 직접 확인합니다 — `grant`, `rebind`, `payWithSig` 모두 폐기된 증명이거나 신뢰 목록에서 빠진 키에 기반하면 거부합니다. 오프체인 검증을 건너뛰어도 체인에서 막힙니다.
 
-모든 거부는 이름 있는 custom error 로 돌아오고(`app/chain.py` 가 한국어 사유로 바꿔 단말·화면에 그대로 띄운다), 거부 사유 목록이 곧 컨트랙트가 강제하는 규칙입니다.
+모든 거부는 이름 있는 custom error 로 돌아오고(`app/chain.py` 가 한국어 사유로 바꾼다), 거부 사유 목록이 곧 컨트랙트가 강제하는 규칙입니다. 시민 앱은 부록 A 의 쉬운 말로 보이고, 새 가맹점 단말은 가맹점 쪽 사유(정지·한도·사업 종료)만 구체적으로 보입니다 — 증명 폐기 같은 수급자 쪽 사유는 "고객 쪽에서 결제가 되지 않았습니다"로만 보여 낙인을 줄입니다(기존 `/demo` 단말은 사유를 그대로 보인다).
 
 - CredentialRegistry (9): `NotGovernor` · `NotIssuerController` · `IssuerAlreadyRegistered` · `UnknownIssuer` · `ZeroAddress` · `IssuerInactive` · `AlreadyRevoked` · `SameKey` · `KeyNotTrusted`
 - PurposeVoucher (18): `NotOperator` · `LengthMismatch` · `ZeroAddress` · `ZeroAmount` · `AlreadyGranted` · `UnknownGrant` · `BeneficiaryInUse` · `UntrustedIssuerKey` · `IssuerInactive` · `CredentialRevoked` · `MerchantNotAllowed` · `ExceedsPerPaymentLimit` · `InsufficientBalance` · `ProgramEnded` · `ProgramNotEnded` · `SignatureExpired` · `BadSignature` · `NothingToSettle`
@@ -94,6 +146,54 @@
 | 필요 이상 공개 | 집행기관 화면에 경고, 요건 확인에 쓰지 않음 | `test_over_and_under_disclosure` |
 | 가맹점 카드깡·한도 쪼개기·월말 잔액 소진 | AI가 결제 패턴으로 정지를 권고 → 담당자 확인 → 컨트랙트가 결제 거부 | `tests/test_fraud.py` |
 | AI 오판으로 멀쩡한 가맹점 정지 | AI는 온체인 권한 없음. 정지 권고에는 서로 다른 증거 2개 이상, 규모 보정, 사람 확인 필수 | `test_injected_fraud_recommended_and_normal_merchants_never_suspended` |
+| 담당자가 결제 기록을 보지 않고 정지 | 서버가 "이 로그인에서 결제 기록 탭을 30분 안에 열었는가"와 확인 항목을 검사하고 결정 기록에 남긴다. 가맹점은 소명할 수 있다(열람 기록이 실제 확인을 보장하지는 않는다) | `test_suspend_requires_viewing_payments`, `test_fraud_review_cases_and_appeals_are_recorded` |
+
+### 앱 구성(시민 앱 · 관리자 콘솔 · 단말)에서 더한 위협
+
+| 위협 | 방어 | 테스트 |
+|---|---|---|
+| 가로챈 제시물을 다른 지급 주소로 제출 | 요청 번호 끝에 지급 주소, 보유자 키와 결제 키가 같은 번호에 각각 서명. 주소가 다르면 번호를 쓰지 않은 채 거절 | `test_intercepted_presentation_cannot_be_redirected`, `test_application_nonce_must_be_address_bound` |
+| 서버가 시민 개인키를 보관·기록 | 키는 브라우저가 만들고 서버는 공개키·서명만 받는다. 공개키에 `d` 가 있으면 `BAD_KEY`(저장·기록하지 않음) | `test_server_never_holds_citizen_private_keys`, `test_strict_jwk_rejects_noncanonical_and_invalid_keys` |
+| **서버가 바꾼 지갑 코드를 내려보냄** | **막지 못한다**(웹 앱의 구조 — 위 "정직한 범위"). ethers 파일은 sha256·SRI 로 고정해 저장소의 변경만 잡는다 | `test_vendored_ethers_is_pinned` (변경 감지만) |
+| 같은 데모 주민을 고른 남이 증명을 받아 감 | 받기·수령 확인에 신청한 보유자 키의 소유 증명, 수령 확인은 1회용 토큰 | `test_pickup_requires_holder_key` |
+| 관리자 권한 우회 · 감사가 상태를 바꿈 | 모든 `/api/admin/*` 경로가 역할 표대로 401/403, 감사의 POST 는 전부 403 | `test_every_admin_route_checks_role`, `test_wrong_role_gets_403_and_no_session_gets_401`, `test_auditor_cannot_change_anything` |
+| 인증 없는 `/demo` API 가 역할 검사를 건너뛰는 통로 · CSRF · DNS rebinding | 기존 17개 경로는 루프백만, 모든 경로에 Host 허용 목록과 Origin·Sec-Fetch-Site 검사, CORS 없음 | `test_legacy_routes_are_loopback_only`, `test_cross_origin_post_is_refused`, `test_legacy_mutations_refuse_cross_origin` |
+| 한 주소에 두 가구(`grant` 가 `grantRef` 를 덮어써 폐기 우회) | 발급 승인 때 `HOLDER_KEY_IN_USE`, 지원 신청 사전 검사 `BeneficiaryInUse` | `test_one_address_cannot_hold_two_households` |
+| 모의 본인확인만으로 남의 증명을 멈추고 잔액을 옮김 | 분실 신고 접수·지갑 키가 바뀌는 재발급은 담당자의 본인 확인 체크 필수, 재연결 전 이전 증명 폐기를 체인에서 확인 | `test_reissue_requires_identity_check`, `test_lost_phone_reissue_rebinds_without_new_money`, `test_rebind_is_held_when_previous_not_revoked` |
+| 자격 사유로 폐기된 가구가 스스로 재신청해 지원금을 되살림 | 자격 사유 폐기 시 모의 판정이 "대상 아님", 판정과 다르게 승인하려면 사유와 별도 조치 기록 | `test_revoked_household_cannot_self_reissue` |
+| 월을 넘긴 재발급으로 중복 발행 | 가명 번호의 기간을 사업 회차로 | `test_reissue_across_month_boundary_does_not_mint` |
+| 단말에 수급자 쪽 거절 사유가 보여 낙인 | 단말 응답은 공개 사유 표의 문구만, 고객 쪽 실패는 요청을 닫지 않는다 | `test_pos_never_sees_beneficiary_reasons`, `test_customer_side_failure_keeps_request_open` |
+| 6자리 결제 번호 추측 · 남의 결제 취소 | 번호 조회 실패 제한(클라이언트별·전체), 취소는 지원금이 연결된 수급자 서명만 | `test_payment_lookup_is_rate_limited`, `test_decline_requires_beneficiary_signature` |
+| 은행 혼자 서버 절차 밖에서 `grant`·`rebind` | 막지 못한다(체인 권한 구조). 감사가 체인과 발급대장·지원 신청 기록을 대조해 예외(X1–X5)로 찾는다 | `test_audit_flags_grant_without_ledger_entry`, `test_audit_flags_rebind_before_revocation`, `test_audit_reverifies_application_signatures` |
+| 인증 없는 `/api/state` 로 시민 앱 신청 값 노출 | 새 흐름의 검증 결과는 기록하지 않음(`record_last=False`) | `test_state_does_not_leak_citizen_app_values` |
+| 세 화면 전체가 실제 브라우저에서 깨짐 · CSP 위반 | Playwright 로 시민 A·B, 네 역할, 단말을 한 바퀴 — 콘솔 오류·CSP 위반·5xx 0건 | `tests/e2e/test_full_flow.py`, `tests/e2e/test_demo_and_reset.py`, `tests/e2e/test_wallet_core.py` |
+
+## 남는 한계 — 앱 구성 (설계 10장)
+
+| # | 한계 | 영향 |
+|---|---|---|
+| L1 | 본인확인은 모의다 | 누구나 데모 주민을 고를 수 있다. 증명 받기는 보유자 키 증명, 예전 증명 멈추기·지갑 키가 바뀌는 재발급은 담당자의 본인 확인 체크가 필요하지만, **모의 본인확인 아래서는 담당자가 체크만 하면 누구나 데모 주민의 지원금을 자기 지갑으로 옮길 수 있다**. 실서비스는 실제 본인확인이 전제다 |
+| L2 | 기관 기록이 메모리다 | 재시작하면 세션·발급 신청·발급 대장(폐기 사유)·지원 신청 기록·결정·관리 조치 기록이 사라진다. 로컬 EVM 은 체인도 새로 배포돼 시민 증명이 쓸모없어진다(앱이 알아채 안내). 잔액·폐기·정산·소각과 그것으로 만든 화면은 체인에서 다시 맞는다 |
+| L3 | 체인 권한 구조는 그대로다 | 화면·API 에서는 역할을 나눴지만 체인에서는 iM뱅크 계정 혼자 `grant`·`rebind`·가맹점 관리·정산을 할 수 있다. 주소 하나에 가구 하나, 재연결 전 폐기 확인은 앱 계층이라 감사 예외로 사후에 찾을 뿐이다. 테스트넷은 세 역할이 한 계정이다 |
+| L4 | 기관 키가 한 서버 프로세스에 있다 | 구청 서명키·대구시·iM뱅크 계정 키와 구청·은행 기록이 같은 서버에 있다. 은행 창구가 본인확인 세션을 받지 않는 것은 코드 경계이지 기관 분리가 아니다 |
+| L5 | 결제 키는 XSS·기기 탈취에 무력하다 | 감싸기 키도 같은 브라우저 프로필에 있다. 보유자 키는 값이 빠져나가지 않지만 XSS 가 그 순간 서명할 수는 있다. 결제 PIN·생체 인증 없음 |
+| L6 | 브라우저 저장소가 지워질 수 있다 | Safari 7일 규칙·저장 공간 정리 → 재발급까지 결제 불가 |
+| L7 | 보안 컨텍스트가 필요하다 | 같은 와이파이의 폰으로 http 주소를 열면 지갑을 못 만든다(https 설정 필요) |
+| L8 | `/demo` 와 새 화면이 한 상태를 쓴다 | `/demo` 의 "처음부터 다시"·키 교체·정지가 새 화면에도 반영된다. 서버를 켠 컴퓨터를 쓰는 사람은 인증 없이 누를 수 있다(`DEMO_API_ENABLED=0` 으로 닫음) |
+| L9 | 공개 원장의 가명정보 | 가명 주소의 지급·결제·정산과 재연결(예전→새 주소)이 이어지고, 아동 수는 지급액으로 드러난다. 가게는 공개 체인으로 폐기 여부를 알아낼 수 있다 — 단말이 사유를 감추는 것은 낙인을 줄일 뿐 막지 못한다 |
+| L10 | 제시물 연결 가능·발급기관 노출 | 같은 증명을 두 번 내면 이어지고, `iss`·`kid` 로 서구가 드러난다 |
+| L11 | 정산 보류는 앱 규칙이다 | 컨트랙트 `settle` 은 정지 가맹점도 받는다. 일부 정산·결제 취소 경로 없음 |
+| L12 | 결제 확정 대기가 없다 | 영수증을 받으면 승인으로 본다. 블록 재편성 처리 없음 |
+| L13 | 6자리 결제 번호는 추측할 수 있다 | 실패 제한으로 늦추고, 고객 쪽 실패로는 요청이 닫히지 않는다. 다른 수급자가 번호를 맞히면 자기 서명으로 남의 결제를 취소할 수 있다(단말은 새 번호를 낸다) |
+| L14 | 역할별 공용 비밀번호·공용 단말 PIN | 담당자 이름은 스스로 적는 값이라 개인별 책임 추적이 약하다 |
+| L15 | 발급기관 하나, 사업 하나 | 다른 구청·월별 지급 시나리오 없음 |
+| L16 | 다른 페이지가 지갑을 속이는 경우 | 지갑은 번호 끝이 자기 주소인 요청에만 제시하고 다른 출처는 키를 못 쓴다. 남는 것은 이 서버의 코드 자체가 바뀌는 경우(L17) |
+| L17 | **웹 지갑은 앱 코드를 서버가 내려준다** | 서버가 바꾼 `wallet.js` 를 내려보내면 결제 키를 가져가거나 아무 제시물에나 서명하게 할 수 있다. 네이티브 앱·코드 서명·재현 가능한 배포가 실서비스 과제 |
+| L18 | 자격 사유 폐기의 재신청 차단은 메모리다 | 재시작하면 모의 판정이 처음 값으로 돌아간다. 실서비스에서는 판정 원천이 바뀐 자격을 돌려준다 |
+| L19 | 담당자 확인은 기록이지 증명이 아니다 | 본인 확인 체크·결제 기록 열람은 실제로 확인했다는 보장이 아니다 |
+| L20 | 나눠 결제가 없다 | 다자녀 가구는 9,000원씩 여러 번 결제해야 하고, 그 모양이 한도 쪼개기와 같아 오탐이 날 수 있다(검토 화면에 아동 수를 함께 보인다) |
+
+정직한 문구는 설계 10.2 를 따릅니다 — 예: "iM뱅크에는 이름·소득을 보내지 않았습니다. 다만 시연 서버 한 대가 구청과 은행 역할을 함께 하므로, 서버 운영자 수준에서는 둘을 이을 수 있습니다."
 
 ## 체인 어댑터
 

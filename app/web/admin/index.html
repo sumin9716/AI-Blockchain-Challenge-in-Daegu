@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- 관리자 콘솔(/admin) — 서구청 발급 · iM뱅크 집행 · 대구시 · 감사(설계 2.2–2.5, 3.3).
+     CSP(script-src 'self'; style-src 'self')를 지킨다: 인라인 스크립트·onclick=""·style="" 를 쓰지 않는다. 화면은 admin.js 가 그린다. -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>관리자 콘솔 · 대구 증명지갑</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/shared/base.css">
+<link rel="stylesheet" href="/static/admin/style.css">
+<script src="/static/shared/ui.js" defer></script>
+<script src="/static/admin/admin.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">본문으로 건너뛰기</a>
+<header class="topbar" id="topbar" hidden></header>
+<div class="layout" id="layout">
+  <nav class="sidenav" id="sidenav" aria-label="업무 메뉴" hidden></nav>
+  <main class="main" id="main" tabindex="-1">
+    <p class="boot muted" id="boot">관리자 콘솔을 여는 중입니다…</p>
+    <noscript><p class="banner warn">이 화면은 자바스크립트가 필요합니다.</p></noscript>
+  </main>
+</div>
+</body>
+</html>

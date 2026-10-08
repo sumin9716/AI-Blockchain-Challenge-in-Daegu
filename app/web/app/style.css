@@ -1,0 +1,298 @@
+/* 시민 앱(/app) 배치 — shared/base.css 뒤에 덮어쓴다. 모바일 우선(폭 360–480px), 아래 탭 네 개.
+ * 색·글꼴·버튼·입력·띠는 base.css 의 변수를 쓴다. 누르는 곳 44px 이상, 글자 대비 4.5:1 이상.
+ * style="" 속성 없이 클래스만으로 꾸민다(CSP style-src 'self').
+ */
+
+:root {
+  --tabbar-h: 64px;
+  --topbar-h: 56px;
+  --card-dark: #1b2a3a;
+  --card-dark-2: #243a50;
+}
+
+body.citizen { min-height: 100vh; min-height: 100dvh; }
+
+/* ── 위 띠 ───────────────────────────── */
+.topbar {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; gap: 10px;
+  height: var(--topbar-h); padding: 0 16px; padding-top: env(safe-area-inset-top, 0);
+  background: var(--surface); border-bottom: 1px solid var(--hair);
+}
+.brand { display: flex; align-items: center; gap: 10px; min-height: var(--tap); color: var(--ink); text-decoration: none; margin-right: auto; }
+.brand-mark {
+  display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 8px;
+  background: var(--ink); color: #fff; font-weight: 800; font-size: 15px;
+}
+.brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+.brand-text strong { font-size: 1rem; }
+.brand-sub { font-size: .75rem; color: var(--muted); }
+.demo-chip { font-size: .75rem; }
+.topbar-link {
+  display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 6px;
+  color: var(--ink); font-weight: 600; text-decoration: none;
+}
+.topbar-link:hover { text-decoration: underline; }
+
+/* ── 본문 ────────────────────────────── */
+.app-main { padding-top: 16px; padding-bottom: 32px; outline: none; }
+body.has-tabs .app-main { padding-bottom: calc(var(--tabbar-h) + 32px + env(safe-area-inset-bottom, 0px)); }
+.app-main > * + * { margin-top: 16px; }
+.app-main h1 { font-size: 1.4rem; }
+.app-main h1:focus { outline: none; }
+.lead { font-size: 1.02rem; color: var(--ink); }
+.loading { display: flex; align-items: center; gap: 8px; padding: 24px 0; }
+.waiting { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.small-btn { min-height: 40px; padding: 6px 12px; margin-top: 8px; }
+
+.back-link {
+  display: inline-flex; align-items: center; min-height: var(--tap); margin: -8px 0 -4px;
+  color: var(--info); font-weight: 600; text-decoration: none;
+}
+.back-link:hover { text-decoration: underline; }
+
+.points { margin: 0; padding-left: 20px; color: var(--ink); }
+.points li + li { margin-top: 6px; }
+
+/* ── 아래 탭 ─────────────────────────── */
+.tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  height: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--surface); border-top: 1px solid var(--line);
+  box-shadow: 0 -4px 16px rgba(22, 32, 43, .06);
+}
+.tabbar a {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  min-height: var(--tap); color: var(--muted); font-size: .75rem; font-weight: 600; text-decoration: none;
+  border-top: 3px solid transparent;
+}
+.tabbar a[aria-current="page"] { color: var(--ink); border-top-color: var(--ink); }
+.tabbar a:hover { color: var(--ink); }
+@media (min-width: 520px) {
+  .tabbar { left: 50%; right: auto; width: 480px; transform: translateX(-50%); border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+}
+
+/* 탭 그림 — 글꼴 기호 대신 선으로 그린다(기기마다 같게) */
+.tab-icon { position: relative; display: block; width: 22px; height: 20px; }
+.icon-home::before {
+  content: ""; position: absolute; left: 4px; top: 8px; width: 14px; height: 11px;
+  border: 2px solid currentColor; border-top: 0; border-radius: 0 0 2px 2px;
+}
+.icon-home::after {
+  content: ""; position: absolute; left: 4px; top: 1px; width: 14px; height: 14px;
+  border-left: 2px solid currentColor; border-top: 2px solid currentColor; transform: scale(.78, .55) rotate(45deg);
+  transform-origin: center;
+}
+.icon-pay::before {
+  content: ""; position: absolute; left: 1px; top: 3px; width: 20px; height: 14px;
+  border: 2px solid currentColor; border-radius: 3px;
+}
+.icon-pay::after { content: ""; position: absolute; left: 1px; top: 7px; width: 20px; height: 2px; background: currentColor; }
+.icon-places::before {
+  content: ""; position: absolute; left: 5px; top: 0; width: 12px; height: 12px;
+  border: 2px solid currentColor; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+}
+.icon-places::after { content: ""; position: absolute; left: 10px; top: 5px; width: 3px; height: 3px; border-radius: 50%; background: currentColor; }
+.icon-history::before {
+  content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 2px; background: currentColor;
+  box-shadow: 0 6px 0 currentColor, 0 12px 0 currentColor;
+}
+
+/* ── 첫 화면 ─────────────────────────── */
+.find-card {
+  display: flex; flex-direction: column; gap: 4px; min-height: 72px;
+  border-left: 4px solid var(--info); color: var(--ink); text-decoration: none;
+}
+.find-card:hover { border-color: var(--info); background: #f7f9fb; }
+.find-card-title { font-weight: 700; color: var(--info); }
+.hero h1 { font-size: 1.55rem; }
+.recover-btn { border-color: var(--ink); }
+
+/* ── 여정 진행 표시 ①②③ ─────────────── */
+.journey {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; counter-reset: none;
+}
+.journey-step { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.journey-step + .journey-step::before {
+  content: ""; position: absolute; top: 14px; right: 50%; width: 100%; height: 2px; background: var(--line); z-index: 0;
+}
+.journey-step.done + .journey-step::before, .journey-step.done + .journey-step.current::before { background: var(--ok); }
+.journey-num {
+  position: relative; z-index: 1;
+  display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  border: 2px solid var(--line); background: var(--surface); color: var(--muted); font-weight: 700; font-size: .9rem;
+}
+.journey-step.current .journey-num { border-color: var(--ink); background: var(--ink); color: #fff; }
+.journey-step.done .journey-num { border-color: var(--ok); background: var(--ok); color: #fff; }
+.journey-label { font-size: .8125rem; line-height: 1.3; color: var(--muted); }
+.journey-step.current .journey-label { color: var(--ink); font-weight: 700; }
+.journey-step.done .journey-label { color: var(--ok); }
+
+.journey-card { gap: 14px; }
+.journey-line { font-weight: 600; }
+
+/* ── 홈: 잔액 카드 ───────────────────── */
+.home-title { font-size: 1.25rem; }
+.balance-card {
+  padding: 20px; border-radius: 14px; color: #fff;
+  background: linear-gradient(140deg, var(--card-dark) 0%, var(--card-dark-2) 100%);
+  box-shadow: 0 8px 24px rgba(22, 32, 43, .18);
+}
+.balance-label { font-size: .9rem; color: #d5dee7; }
+.balance-card.frozen { background: linear-gradient(140deg, #4a3b2c 0%, #5c4a36 100%); }
+.balance-amount { margin: 4px 0 6px; font-size: 2.25rem; font-weight: 800; letter-spacing: -.01em; line-height: 1.15; }
+.balance-meta { font-size: .875rem; color: #d5dee7; }
+.balance-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.btn.light { background: #fff; color: var(--ink); border-color: #fff; }
+.btn.light:hover { background: #e9eef2; }
+.btn.outline-light { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .7); }
+.btn.outline-light:hover { background: rgba(255, 255, 255, .1); }
+
+/* 상태 띠(결제가 막힌 이유) */
+.band { gap: 10px; }
+.band-text { font-weight: 600; }
+
+.row-link {
+  display: flex; flex-direction: column; gap: 2px; min-height: 56px; padding: 12px 16px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
+  color: var(--ink); font-weight: 700; text-decoration: none;
+}
+.row-link:hover { border-color: var(--ink); }
+.row-link .help { font-weight: 400; }
+
+/* 돈 내역 */
+.money-row { display: flex; align-items: center; gap: 12px; }
+.money-row > details { width: 100%; }
+.money-name { display: block; font-weight: 600; }
+.money-amount { flex: none; font-weight: 700; white-space: nowrap; }
+.money-amount.plus { color: var(--ok); }
+.list.money .help { display: block; }
+
+.row-details > summary {
+  display: flex; align-items: center; gap: 12px; min-height: var(--tap); cursor: pointer; list-style: none;
+}
+.row-details > summary::-webkit-details-marker { display: none; }
+.row-details[open] > summary { margin-bottom: 8px; }
+.row-details .facts { padding: 10px 12px; background: var(--sunk); border-radius: var(--radius-sm); }
+
+/* ── 본인 확인(모의) ─────────────────── */
+.demo-band { font-weight: 600; }
+.residents { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.resident {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; min-height: 72px;
+  padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
+  text-align: left; cursor: pointer;
+}
+.resident:hover { border-color: var(--ink); }
+.resident.current { border-color: var(--info); box-shadow: inset 4px 0 0 var(--info); }
+.resident-name { font-weight: 700; font-size: 1.05rem; }
+.resident-meta { color: var(--muted); font-size: .9rem; }
+.resident[aria-busy="true"] { opacity: .6; }
+.identity { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: .9rem; color: var(--muted); }
+
+/* ── ② 동의 ──────────────────────────── */
+.send-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.send-list li { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--ok-soft); }
+.send-name { font-weight: 700; }
+.not-sent { margin-top: 6px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--sunk); }
+.not-sent h3 { font-size: .95rem; margin-bottom: 4px; }
+
+/* ── 결과 카드 ───────────────────────── */
+.result-card {
+  padding: 18px; border-radius: var(--radius); border: 1px solid var(--line); border-left-width: 5px; background: var(--surface);
+}
+.result-card.ok { border-color: var(--ok); background: var(--ok-soft); }
+.result-card.fail { border-color: var(--accent); background: var(--accent-soft); }
+.result-card.info { border-color: var(--info); background: var(--info-soft); }
+.result-title { font-size: 1.15rem; font-weight: 800; line-height: 1.4; }
+.actions { margin-top: 8px; }
+.checks { margin: 8px 0; padding-left: 20px; }
+.checks li + li { margin-top: 6px; }
+.ok-card { border-color: var(--ok); background: var(--ok-soft); cursor: pointer; }
+
+/* ── 자세히 ──────────────────────────── */
+details.more > summary {
+  display: inline-flex; align-items: center; min-height: var(--tap); cursor: pointer;
+  color: var(--info); font-weight: 600;
+}
+details.more[open] > summary { margin-bottom: 4px; }
+details.more > *:not(summary) + * { margin-top: 8px; }
+details.more.card > summary { display: flex; color: var(--ink); }
+
+/* ── 정보 나열(dl) ───────────────────── */
+.facts { display: grid; gap: 8px; margin: 0; }
+.fact { display: flex; justify-content: space-between; gap: 12px; }
+.fact dt { color: var(--muted); }
+.fact dd { text-align: right; font-weight: 600; }
+.facts.on-dark .fact dt { color: #d5dee7; }
+
+/* ── 지원 찾기 ───────────────────────── */
+fieldset.field { margin: 0; padding: 0; border: 0; min-width: 0; }
+fieldset.field > legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
+.tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.tag-toggle {
+  min-height: var(--tap); padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); color: var(--ink); font-weight: 600; cursor: pointer;
+}
+.tag-toggle:hover { border-color: var(--ink); }
+.tag-toggle[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.matches { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.match h3 { font-size: 1rem; }
+.facts-needed { display: flex; flex-direction: column; gap: 6px; }
+
+/* ── 쓸 수 있는 곳 ───────────────────── */
+.place { display: flex; flex-direction: column; gap: 2px; }
+.place-name { font-weight: 700; }
+.source { padding-top: 4px; }
+
+/* ── 결제 ────────────────────────────── */
+input.code-input {
+  height: 64px; font-family: var(--mono); font-size: 2rem; letter-spacing: .18em; text-align: center;
+}
+.confirm-card { border-width: 2px; border-color: var(--ink); }
+.pay-question { font-size: 1.3rem; line-height: 1.4; }
+.pay-actions { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; }
+
+/* ── 내역 탭 ─────────────────────────── */
+.tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }
+.tabs [role="tab"] {
+  min-height: var(--tap); border: 0; border-bottom: 3px solid transparent; background: none;
+  color: var(--muted); font-weight: 700; cursor: pointer;
+}
+.tabs [role="tab"][aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+[role="tabpanel"]:focus-visible { outline-offset: 4px; }
+.empty { padding: 20px 0; text-align: center; }
+.chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ── 내 증명 ─────────────────────────── */
+.cred-card {
+  padding: 20px; border-radius: 14px; color: #fff;
+  background: linear-gradient(150deg, #2b4a6f 0%, #1d3552 100%);
+  box-shadow: 0 8px 24px rgba(22, 32, 43, .18);
+}
+.cred-issuer { font-size: .9rem; color: #d5dee7; font-weight: 600; }
+.cred-title { font-size: 1.2rem; margin: 6px 0 10px; }
+.check-number { display: block; }
+.check-number strong { font-size: 1.1rem; letter-spacing: .06em; }
+
+/* ── 다시 받기 단계 ──────────────────── */
+.recover-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.recover-steps li { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.recover-steps li.current { color: var(--ink); font-weight: 700; }
+.recover-steps li.current .journey-num { border-color: var(--ink); background: var(--ink); color: #fff; }
+.recover-steps li.done { color: var(--ok); }
+.recover-steps li.done .journey-num { border-color: var(--ok); background: var(--ok); color: #fff; }
+
+/* ── 정보 시트 ───────────────────────── */
+dialog.sheet .facts { margin: 8px 0 12px; }
+
+.help-text p + p { margin-top: 8px; }
+
+@media (max-width: 374px) {
+  .app-main h1 { font-size: 1.3rem; }
+  .balance-amount { font-size: 2rem; }
+  .journey-label { font-size: .75rem; }
+  .pay-actions { grid-template-columns: 1fr 1.3fr; }
+}
