@@ -844,33 +844,59 @@ PROX_CLIP = 10.0
 
 
 def proximity_check(train_df: pd.DataFrame, eval_df: pd.DataFrame, rt_patterns: Sequence[str]) -> dict:
-    """자동 근접 점검 — Claude 의 자기 보고(closest_holdout) 대신, 가맹점-월 특징 공간에서 생성기 양성과 평가 전용 수법 양성이 얼마나 가까운지 잰다.
-    공간: 업종 내 z 특징 12개(±10 에서 자름). 평가 전용 수법 P 의 중심 = P 양성(그 수법이 나오는 평가 전용 세 조건)의 성분별 중앙값,
-    반경 = P 양성 각각과 중심 사이 거리의 중앙값. 생성기 G 의 중심 = G 양성(학습 데이터 전체)의 중앙값.
-    거리/반경 ≤ 1 이면(G 의 중심이 P 양성 구름의 절반 안쪽) 'P 근처'로 판정한다. 평가 전용 라벨은 이 점검(누수 진단)에만 쓰고 학습에는 쓰지 않는다."""
-    zc = list(ZF)
+    """자동 근접 점검 — Claude 의 자기 보고(closest_holdout) 대신, 지도 모델이 보는 입력 공간에서 생성기 양성과 평가 전용 수법 양성이 얼마나 가까운지 잰다.
+    공간: 지도 입력 특징 전부(FEATURE_COLS)를 학습 데이터 calib 달의 음성(정상) 중앙값·사분위 범위로 표준화하고 ±10 에서 자름(평가 전용 데이터로 척도를 정하지 않음).
+    평가 전용 수법 P 의 중심 = P 양성(그 수법이 나오는 평가 전용 세 조건)의 성분별 중앙값, 반경 = P 양성 각각과 중심 사이 거리의 중앙값.
+    생성기 G 의 중심 = G 양성(학습 데이터 전체)의 중앙값. 'P 근처' = 거리/반경 ≤ 1 이고 정상 중심보다 P 중심에 더 가까움.
+    평가 전용 라벨은 이 점검(누수 진단)에만 쓰고 학습에는 쓰지 않는다. 업종 내 z 특징만으로 재면 카드 맡기기·대여 양성의 중심이 정상 가게 구름 안에
+    들어가(z_space_note) 근접 판정이 '정상처럼 보임'과 구별되지 않아, 원값(규모)까지 포함한 입력 공간을 쓴다."""
+    cols = list(FEATURE_COLS)
+    neg = train_df[train_df["scored"] & (train_df["y"] == 0) & (train_df["split"] == "calib")]
+    Xn = neg[cols].to_numpy(float)
+    med = np.median(Xn, axis=0)
+    q75, q25 = np.percentile(Xn, [75, 25], axis=0)
+    iqr = np.where(q75 - q25 > 0, q75 - q25, np.std(Xn, axis=0) + 1e-9)
+
+    def S(X: np.ndarray) -> np.ndarray:
+        return np.clip((X - med) / iqr, -PROX_CLIP, PROX_CLIP)
+
+    normal_c = np.median(S(Xn), axis=0)
+    normal_r = float(np.median(np.linalg.norm(S(Xn) - normal_c, axis=1)))
     tr = train_df[train_df["scored"] & (train_df["y"] == 1)]
     ev = eval_df[eval_df["scored"] & (eval_df["y"] == 1)]
-    hold = {}
+    hold, zdiag = {}, {}
+    zc = list(ZF)
+    ev_neg = eval_df[eval_df["scored"] & (eval_df["y"] == 0)]
+    zn = np.clip(ev_neg[zc].to_numpy(float), -PROX_CLIP, PROX_CLIP)
+    zn_c = np.median(zn, axis=0)
+    zn_r = float(np.median(np.linalg.norm(zn - zn_c, axis=1)))
     for P in list(fraud.FRAUD_PATTERNS) + list(rt_patterns):
-        X = np.clip(ev.loc[ev["role"] == P, zc].to_numpy(float), -PROX_CLIP, PROX_CLIP)
-        if len(X):
-            med = np.median(X, axis=0)
-            hold[P] = (med, float(np.median(np.linalg.norm(X - med, axis=1))), len(X))
+        sel = ev["role"] == P
+        if not sel.any():
+            continue
+        X = S(ev.loc[sel, cols].to_numpy(float))
+        c = np.median(X, axis=0)
+        hold[P] = (c, float(np.median(np.linalg.norm(X - c, axis=1))), int(sel.sum()), float(np.linalg.norm(c - normal_c)))
+        Z = np.clip(ev.loc[sel, zc].to_numpy(float), -PROX_CLIP, PROX_CLIP)
+        zdiag[P] = {"center_to_normal_center": _r(float(np.linalg.norm(np.median(Z, axis=0) - zn_c)), 3)}
     rows = []
     for g, d in tr.groupby("generator"):
-        X = np.clip(d[zc].to_numpy(float), -PROX_CLIP, PROX_CLIP)
-        med = np.median(X, axis=0)
-        ratio = {P: float(np.linalg.norm(med - h[0]) / max(h[1], 1e-9)) for P, h in hold.items()}
+        c = np.median(S(d[cols].to_numpy(float)), axis=0)
+        dn = float(np.linalg.norm(c - normal_c))
+        dist = {P: float(np.linalg.norm(c - h[0])) for P, h in hold.items()}
+        ratio = {P: dist[P] / max(h[1], 1e-9) for P, h in hold.items()}
         nearest = min(ratio, key=ratio.get)
         rows.append({"generator": g, "family": d["family"].iloc[0], "self_reported": d["closest_holdout"].iloc[0], "nearest": nearest,
-                     "nearest_ratio": _r(ratio[nearest], 3), "near": sorted(P for P, v in ratio.items() if v <= 1.0),
-                     "ratio": {P: _r(v, 3) for P, v in ratio.items()}, "pos_rows": int(len(d))})
+                     "nearest_ratio": _r(ratio[nearest], 3), "near": sorted(P for P in hold if ratio[P] <= 1.0 and dist[P] < dn),
+                     "dist_to_normal_center": _r(dn, 3), "ratio": {P: _r(v, 3) for P, v in ratio.items()}, "pos_rows": int(len(d))})
     r1 = set(rt_patterns)
     auto_r1 = sorted(r["generator"] for r in rows if set(r["near"]) & r1)
     self_r1 = sorted(r["generator"] for r in rows if r["self_reported"] in r1)
-    return {"method": proximity_check.__doc__.strip(), "clip": PROX_CLIP,
-            "holdouts": {P: {"radius": _r(h[1], 3), "pos_rows": h[2]} for P, h in hold.items()},
+    return {"method": proximity_check.__doc__.strip(), "clip": PROX_CLIP, "space": "FEATURE_COLS (calib 음성 중앙값·IQR 표준화)",
+            "normal": {"radius": _r(normal_r, 3), "rows": int(len(Xn))},
+            "holdouts": {P: {"radius": _r(h[1], 3), "pos_rows": h[2], "center_to_normal_center": _r(h[3], 3)} for P, h in hold.items()},
+            "z_space_note": {"normal_radius": _r(zn_r, 3), "holdouts": zdiag,
+                             "note": "업종 내 z 특징 12개만의 공간: 정상 가게 반경보다 중심이 정상 중심에 더 가까운 수법은 z 만으로는 정상과 구별되지 않는다"},
             "generators": rows,
             "auto_near_r1": auto_r1, "self_reported_r1": self_r1,
             "auto_near_r1_not_self_reported": sorted(set(auto_r1) - set(self_r1)),
