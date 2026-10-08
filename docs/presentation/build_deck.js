@@ -11,7 +11,7 @@
  *
  * 10분판은 본선 심사 배점표(A 데이터·기술 40 · B 완성도 30 · C 사업화 20 · D 발표력·질의응답 10)에 맞춰 고친 최종본이다
  * (수정 계획: docs/presentation/심사기준_점검.md). 15분판 구성은 생성기에 남아 있지만 이번 수정 전 상태다.
- * 숨김 보조 슬라이드 B1~B25 는 본편 뒤에 둔다(덱 번호: 10분판 11+n, 15분판 16+n).
+ * 숨김 보조 슬라이드 B1~B26 은 본편 뒤에 둔다(덱 번호: 10분판 11+n, 15분판 16+n).
  *
  * 출력: docs/presentation/대구증명지갑_발표_10분.pptx · 발표대본_10분.md · 발표대본.md(색인)
  * PDF 는 LibreOffice 로 따로 만든다 (README.md 참고).
@@ -19,6 +19,7 @@
  * 숫자는 손으로 박지 않고 파일에서 읽는다:
  *   docs/proposal/제안요약서_본문.txt · docs/fraud_eval.json · docs/exp_children.json · docs/deck/testnet_evidence.js
  *   docs/ai/metrics.json · redteam.json · external.json · calibration.json(AI 표준 지표 · 블라인드 레드팀 · 외부 벤치마크 · 보정표 — docs/ai/AI_평가.md)
+ *   docs/ai/llm/train_eval.json · generation.json · usage_ledger.jsonl(보조 B26 · Q31 — Claude API 로 만든 라벨 데이터로 지도학습, 합성 데이터 기준)
  *   app/world.py(증명 항목 수) · app/fraud.py(가상 가게·가구 수) · app/config.py(금액) · app/web/app.js(시연 사연)
  *   docs/business/사업화_수치.json(사업화 — 출처 수치·계산 시나리오·가정; 출처 URL·원문은 docs/business/출처.md)
  * 예외: 영상 회차의 블록·가스(영상 프레임에서 읽은 값)와 자동 테스트 수(pytest --collect-only)는 아래 상수로 둔다.
@@ -346,6 +347,46 @@ must(lvl(AM_C10).ap > PR_BASE_HI * 10 && lvl(RT_B).ap > RT_B.ap_random_baseline 
 must(AIX.summary.filter((t) => t.method === 'robust_z_iforest').every((t) => t.ap < XS(t.dataset, 'logreg').ap) && X_MM.ap < XS('sparkov_mm', 'logreg').ap,
   '외부 벤치마크: 우리 방법의 PR AUC 는 모든 데이터에서 지도 기준선보다 낮다');
 
+// Claude API 로 만든 라벨 데이터로 지도학습 (보조 B26 · Q31) — docs/ai/llm/train_eval.json(scripts/train_supervised.py) · generation.json · usage_ledger.jsonl
+// 모두 합성 데이터 기준. 생성기는 Claude 가 탐지기 특징을 보지 않고 쓴 시나리오이고, 지도 모델은 운영 탐지기(app/fraud.py)에 넣지 않았다
+const LT = JSON.parse(read('docs/ai/llm/train_eval.json'));
+const LG = JSON.parse(read('docs/ai/llm/generation.json'));
+const LH = LT.headline;
+const L_TRAIN = LT.data.training;
+const L_GEN = LG.summary.passed; // 48
+const L_FAM = Object.keys(LG.summary.by_family).length; // 8
+const L_HOLD = Object.keys(LG.holdout_methods).length; // 7 — 평가 전용 수법(기존 3 + 레드팀 4)
+const L_COST = LG.cost.ledger_total_usd;
+const L_CALLS = LG.cost.ledger_calls;
+const L_BUDGET = LG.cost.budget_usd;
+const L_LEDGER = read('docs/ai/llm/usage_ledger.jsonl').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l));
+const L_RT = ['redteam_base', 'redteam_camo_100', 'redteam_camo_50'];
+const L_EV = (id) => { const r = LH.eval_only[id]; if (!r) throw new Error(`train_eval.json headline.eval_only 에 ${id} 가 없습니다`); return r; };
+const L_REV = (id, op, k) => L_EV(id).per_pattern_review[op][k]; // [잡힌 수, 30]
+const L_NV = (id) => LH.no_volume.eval_only[id].auc.sup_hgb; // 규모 특징(결제 건수·수급자 수·매출 합계)을 뺀 부스팅
+const L_PI = LT.permutation_importance.hgb; // 평가 전용 데이터에서 뒤섞었을 때 PR AUC 감소량(큰 순)
+const L_VAC = LH.stress_busy_vacant.full_features; // 부정 없이 손님만 40가구 더 붙은 정상 자리(vacant)
+const L_NAP = LT.ablation_closest_holdout.results.night_adult_proxy; // 가장 가깝다고 적은 시나리오를 뺀 재학습
+const L_FPR_B = LH.normal_fpr_base;
+const L_OPS = LT.lofo.pooled.operating_points;
+const pctL = (x) => `${(x * 100).toFixed(1)}%`;
+must(LT.api_calls === 0 && L_LEDGER.length === L_CALLS && Math.abs(L_LEDGER.reduce((a, r) => a + r.cost_usd, 0) - L_COST) < 1e-4 && L_COST < L_BUDGET,
+  'B26: 학습·평가 단계 API 0회 · 원장 호출 수·비용 합계가 generation.json 과 같고 예산 안');
+must(LG.summary.total === L_GEN && LT.args.generators === L_GEN && L_TRAIN.pos_unscored === 0, 'B26: 생성기 전부 통과 · 학습에 쓴 생성기 수 · 판정 보류된 양성 0');
+must(LT.primary_model === 'hgb' && LH.lofo_pooled.sup_hgb.ap > LH.lofo_pooled.sup_lr.ap, "B26: 주 모델(부스팅)은 미리 정한 규칙(교차검증 PR AUC)대로");
+must(L_RT.every((id) => LH.eval_only[id].auc.level_score.ap === lvl(aiCond(id, AIR)).ap && LH.eval_only[id].auc.level_score.roc === lvl(aiCond(id, AIR)).roc)
+  && LH.eval_only.existing_camo_10.auc.level_score.ap === lvl(AM_C10).ap && Object.values(LH.eval_only).every((c) => c.reference_check_all_same === true),
+  'B26: 다시 계산한 기존 운영 점수가 redteam.json · metrics.json 과 같다');
+must(L_RT.every((id) => ['card_custody', 'card_lending'].every((k) => L_REV(id, 'op_existing_review', k)[0] === 0 && L_REV(id, 'op_hyb_hgb_review', k)[0] >= 28)),
+  "B26: 기존 검토 목록이 놓친 카드 맡기기·대여를 하이브리드는 세 조건 모두 30건 중 28건 이상 검토 목록에");
+must(L_RT.concat(['existing_base', 'existing_camo_50', 'existing_camo_10']).every((id) => L_EV(id).normal_fp.op_existing_suspend === 0) && L_FPR_B.op_existing_suspend[0] === 0,
+  'B26: 하이브리드의 정지 권고 = 기존 정지 권고 — 정상 가게 정지 권고 0 그대로');
+must(L_PI[0].feature === 'n_tx' && L_RT.slice(1).every((id) => LH.volume_only_auc[id].ap > LH.eval_only[id].auc.level_score.ap) && LT.lofo.pooled.auc.n_tx.ap > LH.lofo_pooled.level_score.ap,
+  "B26: '규모 지름길' — 중요도 1위가 결제 건수이고, 결제 건수만으로도 레드팀 위장 조건·교차검증 PR AUC 가 기존 운영 점수보다 높다");
+must(L_VAC.op_existing_review.vacant[0] === 0 && L_VAC.op_sup_hgb_review.vacant[0] > 0, "B26: 부정 없는 '바쁜 정상 자리'를 지도 확인 필요 문턱이 표시한다");
+must(LH.no_volume.lofo_pooled.sup_hgb.ap < LH.lofo_pooled.sup_hgb.ap && L_RT.every((id) => L_NV(id).ap < L_EV(id).auc.sup_hgb.ap), 'B26: 규모 특징을 빼면 PR AUC 가 내려간다');
+must(L_NAP.conditions.redteam_base.sup_hgb.ablated.ap < L_NAP.conditions.redteam_base.sup_hgb.full.ap - 0.1, 'B26: 가장 가까운 시나리오를 빼면 심야 보호자 대리 사용 PR AUC 가 크게 떨어진다(누수)');
+
 // 테스트넷 기록 (testnet_evidence.js)
 const SUM = EV.summary;
 const ON_TESTNET = SUM.network === 'amoy';
@@ -647,6 +688,8 @@ const A_Q27 = `맞습니다. 운영 순서는 이유가 붙은 가게를 먼저 
 const A_Q28 = '탐지기를 만들지 않은 별도 AI 세션이 부록만 보고 수법을 먼저 커밋한 뒤 평가했습니다. 같은 계열 모델이라 상식이 겹치고 지시문에 건수 힌트도 있어 하한으로만 쓰고, 사람 외부인 재시험이 다음 과제입니다.';
 const A_Q29 = '카드 맡기기는 같은 지갑이 같은 가게에서 매일 같은 시각·금액으로 결제하는 규칙성을, 카드 대여는 평소 동네와 먼 결제를 봐야 잡힙니다. 지금 특징엔 없어 다음 라운드 후보이고, 고치면 새 작성자의 새 수법으로 다시 잽니다.';
 const A_Q30 = `합성 데이터의 PR AUC ${f2(lvl(AM_C10).ap)}은 한 달 ${SCORED_PER_MONTH}곳 중 ${FRAUD_PER_MONTH}곳이 부정이라는 가정 위의 값입니다. 1곳으로 줄이면 ${f2(PS10['level:ap'].mean)}로 떨어지고 검토 목록 정밀도도 낮아집니다. 그래서 정밀도보다 사람이 볼 정상 가게 수, 한 달 ${REVIEWS_PER_MONTH}곳을 함께 말합니다.`;
+// Q31 — Claude API 로 만든 라벨 데이터로 지도학습(B26 · docs/ai/llm/train_eval.json). Claude 를 미세조정한 것이 아니다
+const A_Q31 = `네, 다만 Claude 자체가 아니라 Claude가 탐지기 특징을 보지 않고 쓴 부정 시나리오 ${L_GEN}개의 합성 라벨로 저희 모델을 학습했습니다. 놓쳤던 카드 맡기기·대여도 합성 데이터에선 검토 목록에 올랐지만 '바쁜 가게=부정' 지름길이 섞여 있어 운영엔 넣지 않았습니다.`;
 const FIRST_COMMIT = '2026-09-17'; // git log --reverse 첫 커밋(Q23)
 const LIVE_FALLBACK = '(라이브 요청 시) 별도 폴더의 분리 브랜치 서버(8701)를 준비했으면 /app · /admin · /pos 를 열고, 아니면 §screens 캡처와 B18로 답하고 별도 브랜치임을 다시 말한다';
 const QA = [
@@ -683,8 +726,10 @@ const QA = [
   { rubric: 'A1', q: '레드팀 작성자가 같은 계열 AI라면 블라인드라고 할 수 있습니까?', a: A_Q28, b: ['B25'], memo: `지시문 원문 docs/ai/redteam_prompt.md(sha256 ${AIR.blind_protocol.prompt_sha256.slice(0, 12)}…, 저장소에 커밋). 건수 힌트('패턴 1곳당 10~60건')는 결제를 판정 문턱 아래로 흩는 회피를 쓰지 않게 이끌었을 수 있다 — 실제로 레드팀 가맹점은 모두 판정 대상이었다. 패턴 선커밋 ${AIR.git.pattern_commit.commit.slice(0, 7)} → 탐지기 수정 없이 평가.` },
   { rubric: 'A1', q: '놓친 카드 맡기기·카드 대여는 어떻게 잡습니까?', a: A_Q29, b: ['B25'], memo: '라운드 2 후보(미구현): 같은 지갑·같은 가게 결제의 시각·금액 분산 · 평소 결제 동네 대비 거리(동 단위, 가명 이력만 — 개인정보 최소화 검토 먼저) · 심야 건수형 특징 · 같은 수급자의 한도 결제 반복 건수. 고쳐도 라운드 1 결과는 그대로 둔다.' },
   { rubric: 'A1', q: 'PR AUC는 유병률 가정 위의 값인데, 실제 부정 가게가 더 드물면요?', a: A_Q30, b: ['B23'], memo: `숨기고 10분의 1(합성 데이터 기준): 한 달 1곳(유병률 ${f3(PS10.prevalence)})이면 운영 순서 PR AUC 평균 ${f2(PS10['level:ap'].mean)}(추첨 범위 ${f2(PS10['level:ap'].range[0])}~${f2(PS10['level:ap'].range[1])}), 검토 목록 정밀도 해석적 환산 ${f2(op(AM_C10, 'review').precision)} → ${f2(PS10_AN['precision_at_0.0090'].point)}(0.9%) → ${f2(PS10_AN['precision_at_0.0050'].point)}(0.5%).` },
+  // ---- Q31 신설 (Claude API 로 만든 라벨 데이터로 지도학습 — B26)
+  { rubric: 'A1', q: 'AI를 학습시켰나요?', a: A_Q31, b: ['B26', '(놓친 수법은) B25 — Q29', '(외부 데이터의 지도 기준선은) B24 — Q25'], memo: `합성 데이터 기준. Claude 미세조정이 아니라 Claude(Opus)가 생성기 코드 ${L_GEN}개(${L_FAM}계열)를 썼고 API ${L_CALLS}회 $${L_COST.toFixed(2)}(예산 $${L_BUDGET}) — 학습·평가 단계 API ${LT.api_calls}회. 계열 하나를 빼고 교차검증한 PR AUC: 기존 운영 ${f3(LH.lofo_pooled.level_score.ap)} → 부스팅 ${f3(LH.lofo_pooled.sup_hgb.ap)}(무작위 ${f3(LH.lofo_ap_random_baseline)}). 레드팀 위장 50%: ${f3(LH.eval_only.redteam_camo_50.auc.level_score.ap)} → ${f3(LH.eval_only.redteam_camo_50.auc.sup_hgb.ap)}, 규모 특징을 빼면 ${f3(L_NV('redteam_camo_50').ap)}. 정지 권고는 기존 규칙만이라 정상 0 그대로. 운영 탐지기(app/fraud.py)는 바꾸지 않았다.` },
 ];
-must(QA.length === 30, '질의응답은 Q1~Q30');
+must(QA.length === 31, '질의응답은 Q1~Q31');
 const qa = (n) => QA[n - 1];
 // 상위 8문항 — 세 심사의 예상 질문을 합쳐 중복을 뺀 암기 순서(심사기준_점검.md 5절). from 은 합친 기존 Q 번호
 const TOP8 = [
@@ -2439,8 +2484,61 @@ const HIDDEN = [
       ]), { fs: 14, tfs: 14, ls: 1.05, fill: C.blueSoft });
     },
   },
+  {
+    id: 'B26', answer: `Claude가 쓴 부정 생성기 ${L_GEN}개로 지도학습 — 놓친 둘도 검토 목록에, 단 '바쁜 가게' 지름길 섞임`,
+    title: 'AI ⑥ Claude API로 만든 라벨 데이터로 지도학습',
+    when: 'Q31 "AI를 학습시켰나요?" · Q29 "놓친 수법은 어떻게 잡나" · Q25 "지도학습이 더 높지 않나" · 팀장 요청(API 크레딧으로 학습)',
+    note: () => {
+      const o = (k) => L_OPS[k];
+      const rec = (x) => `${(100 * x.tp / (x.tp + x.fn)).toFixed(1)}%`; // 혼동행렬에서 바로 — 반올림을 두 번 하지 않게
+      const fpr = (x) => `${(100 * x.fp / (x.fp + x.tn)).toFixed(2)}%`;
+      const vac = (op) => kn2(L_VAC[op].vacant);
+      const nap = L_NAP.conditions.redteam_base.sup_hgb;
+      const pi = L_PI[0];
+      const ciN = (x) => `${f3(x.ap)} [${f2(x.ap_ci[0])}–${f2(x.ap_ci[1])}]`;
+      return `숫자는 모두 docs/ai/llm/train_eval.json(scripts/train_supervised.py — 이 단계 API ${LT.api_calls}회)과 generation.json·usage_ledger.jsonl 에서 읽는다. 합성 데이터 기준이고, 학습 데이터의 생성기는 Claude 가 탐지기 특징을 보지 않고 쓴 시나리오다. Claude 를 미세조정한 것이 아니다 — Claude(요청 모델 ${LG.models.requested.codegen}, 일부는 서버측 폴백으로 ${Object.keys(LG.models.served.passed_generators_by_final_model).filter((m) => m !== LG.models.requested.codegen).join('·')})는 부록 A 와 평가 전용 수법 ${L_HOLD}종의 한 줄 설명만 보고 생성기 코드 ${L_GEN}개(${L_FAM}계열)를 썼고(API ${L_CALLS}회 $${L_COST.toFixed(2)}, 예산 $${L_BUDGET}), 우리 쪽 지도 모델(로지스틱 회귀 · 그래디언트 부스팅, 하이퍼파라미터 고정)을 그 라벨로 학습했다. 데이터: 생성기 ${L_GEN} × 시드 ${LT.args.seeds} × 위장 없음/있음 = ${fmt(L_TRAIN.months)}달, 판정 대상 가맹점-월 ${fmt(L_TRAIN.rows_scored)}건 중 양성 ${fmt(L_TRAIN.pos)}(${pctL(L_TRAIN.prevalence_scored)}). 시드는 평가 전용(1~30)과 겹치지 않고, 생성기마다 마지막 ${LT.args.calib_seeds}개 시드는 문턱 보정에만 썼다. 주 모델(부스팅)은 평가 전용 데이터를 보기 전 규칙(교차검증 PR AUC)으로 정했다 — 로지스틱 회귀(화면에서 뺌)는 교차검증 ${ciN(LH.lofo_pooled.sup_lr)} · 레드팀 ${L_RT.map((id) => f3(LH.eval_only[id].auc.sup_lr.ap)).join('·')}이고, 기본 조건 학교 앞 인기 분식집 ${LT.normal_fpr.ops.op_sup_lr_review.benign_edge_flagged.popular_lunch[1]}건을 확인 필요 문턱에서 ${LT.normal_fpr.ops.op_sup_lr_review.benign_edge_flagged.popular_lunch[0]}건 표시(부스팅 ${LT.normal_fpr.ops.op_sup_hgb_review.benign_edge_flagged.popular_lunch[0]}건). 탐지기(app/fraud.py)는 바꾸지 않았다.\n교차검증 운영점(양성 ${fmt(o('op_sup_hgb_high').tp + o('op_sup_hgb_high').fn)}건 · 재현율 · 정상 오탐률): 기존 검토 ${rec(o('op_existing_review'))} · ${fpr(o('op_existing_review'))} / 지도 고확신 ${rec(o('op_sup_hgb_high'))} · ${fpr(o('op_sup_hgb_high'))}(정밀도 ${f2(o('op_sup_hgb_high').precision)}) / 지도 확인 필요 ${rec(o('op_sup_hgb_review'))} · ${fpr(o('op_sup_hgb_review'))} / 하이브리드 ${rec(o('op_hyb_hgb_review'))} · ${fpr(o('op_hyb_hgb_review'))}. 기본 조건 정상 ${fmt(L_FPR_B.op_existing_review[1])}곳 표시: 기존 검토 ${L_FPR_B.op_existing_review[0]} · 지도 확인 필요 ${L_FPR_B.op_sup_hgb_review[0]} · 하이브리드 ${L_FPR_B.op_hyb_hgb_review[0]} · 정지 권고 ${L_FPR_B.op_existing_suspend[0]}.\n(화면에서 뺀 단서) 규모 지름길: 중요도 1위 ${LT.features.labels[pi.feature]}(뒤섞으면 PR AUC ${f3(pi.mean)} 감소) · 부정 없이 손님만 40가구 많은 정상 자리 ${L_VAC.op_sup_hgb_review.vacant[1]}곳 표시 — 기존 검토 ${vac('op_existing_review')} · 지도 고확신 ${vac('op_sup_hgb_high')} · 지도 확인 필요 ${vac('op_sup_hgb_review')}. 바쁜 정상 자리를 음성으로 섞어 다시 재면 레드팀 PR AUC 기존 ${L_RT.map((id) => f3(LH.mixed_with_busy_normal[id].level_score.ap)).join('·')} · 부스팅 ${L_RT.map((id) => f3(LH.mixed_with_busy_normal[id].sup_hgb.ap)).join('·')} · 규모 특징 뺀 부스팅 ${L_RT.map((id) => f3(LH.mixed_with_busy_normal[id].nv_sup_hgb.ap)).join('·')}. 규모 특징을 빼도 맡기기·대여 검토(하이브리드)는 ${L_RT.map((id) => `${LH.no_volume.eval_only[id].per_pattern_review.op_hyb_hgb_review.card_custody[0]}·${LH.no_volume.eval_only[id].per_pattern_review.op_hyb_hgb_review.card_lending[0]}`).join(' / ')}(30건 중), 고확신 문턱만이면 ${L_RT.map((id) => `${LH.no_volume.eval_only[id].per_pattern_review.op_sup_hgb_high.card_custody[0]}·${LH.no_volume.eval_only[id].per_pattern_review.op_sup_hgb_high.card_lending[0]}`).join(' / ')}. 규모와 상관된 특징(원값 건수·IF 점수)이 남아 있어 규모의 영향을 다 지운 것은 아니다. 근접성: 심야 보호자 대리 사용에 가깝다고 적은 시나리오 ${L_NAP.n_excluded}개를 빼고 다시 학습하면 기본 조건 PR AUC ${f3(nap.full.ap)} → ${f3(nap.ablated.ap)}. '평소 동네' 특징이 없어 카드 대여는 대여 자체가 아니라 덧붙은 결제의 흔적으로 잡힌 것으로 본다. 생성기 근거 문장은 사람이 확인하지 않았다. 지도 모델은 정지 권고를 만들지 않는다(정지는 사람이 누름).`;
+    },
+    draw(s) {
+      const cc = { align: 'center' };
+      const ci = (a) => `${f3(a.ap)} [${f2(a.ap_ci[0])}–${f2(a.ap_ci[1])}]`;
+      const rt = (get) => L_RT.map((id) => f3(get(id)));
+      // 왼쪽 위 — PR AUC 표(교차검증 = 학습 데이터 안, 계열 하나를 통째로 뺌 · 레드팀 R1 = 학습·문턱에 쓰지 않은 평가 전용)
+      text(s, [{ text: 'PR AUC  ', options: { bold: true, color: C.blue } }, { text: '합성 데이터 기준 · 레드팀은 학습·문턱에 안 쓴 평가 전용', options: { color: C.muted } }], { x: 0.55, y: 1.7, w: 7.3, h: 0.32, fontSize: 14 });
+      const rb = f3(aiCond('redteam_base', AIR).ap_random_baseline);
+      must(L_RT.every((id) => f3(aiCond(id, AIR).ap_random_baseline) === rb), 'B26: 레드팀 세 조건의 무작위 PR AUC 가 같다');
+      // 로지스틱 회귀는 화면에서 뺐다(노트에 숫자) — 주 모델은 미리 정한 규칙대로 부스팅
+      const pr = [['점수', `교차검증 ${L_FAM}계열\n[95% CI]`, '레드팀 R1\n기본', '레드팀 R1\n위장 100%', '레드팀 R1\n위장 50%'],
+        ['기존 운영 점수(비지도)', ci(LH.lofo_pooled.level_score), ...rt((id) => LH.eval_only[id].auc.level_score.ap)],
+        [{ t: '지도 부스팅(주 모델)', o: { bold: true } }, { t: ci(LH.lofo_pooled.sup_hgb), o: { bold: true } }, ...rt((id) => LH.eval_only[id].auc.sup_hgb.ap).map((t) => ({ t, o: { bold: true } }))],
+        ['하이브리드(아래 정의)', ci(LH.lofo_pooled.hyb_hgb), ...rt((id) => LH.eval_only[id].auc.hyb_hgb.ap)],
+        ['부스팅 − 규모 특징 3개', ci(LH.no_volume.lofo_pooled.sup_hgb), ...rt((id) => L_NV(id).ap)],
+        [{ t: '결제 건수만(지름길)', o: { color: C.accent } }, { t: ci(LT.lofo.pooled.auc.n_tx), o: { color: C.accent } }, ...rt((id) => LH.volume_only_auc[id].ap).map((t) => ({ t, o: { color: C.accent } }))]];
+      smallTable(s, pr, { fs: 12, hfs: 12, colOpts: { 1: cc, 2: cc, 3: cc, 4: cc }, table: { x: 0.55, y: 2.06, w: 7.3, colW: [2.1, 2.0, 1.06, 1.07, 1.07], rowH: [0.56, 0.34, 0.34, 0.34, 0.34, 0.34] } });
+      // 왼쪽 아래 — 레드팀 R1 에서 기존 검토 목록이 놓친 둘(카드 맡기기·카드 대여) · 정상 가게 오탐
+      const rv = (k) => L_RT.map((id) => `${L_REV(id, 'op_existing_review', k)[0]} → ${L_REV(id, 'op_hyb_hgb_review', k)[0]} (${L_REV(id, 'op_hyb_hgb_review_high', k)[0]})`);
+      const nfp = L_RT.map((id) => `${L_EV(id).normal_fp.op_existing_review} → ${L_EV(id).normal_fp.op_hyb_hgb_review}`);
+      const nNeg = L_EV('redteam_base').neg;
+      const rr = [[`레드팀 R1 검토 목록 (30건 중)\n기존 → 하이브리드 (보수적)`, '기본', '위장 100%', '위장 50%'],
+        [RT_NAME.card_custody, ...rv('card_custody')],
+        [RT_NAME.card_lending, ...rv('card_lending')],
+        [`정상 가게 표시 (${fmt(nNeg)}곳 중)`, ...nfp]];
+      smallTable(s, rr, { fs: 12, hfs: 12, colOpts: { 1: cc, 2: cc, 3: cc }, table: { x: 0.55, y: 4.44, w: 7.3, colW: [2.95, 1.45, 1.45, 1.45], rowH: [0.56, 0.34, 0.34, 0.34] } });
+      text(s, `무작위 PR AUC = 교차검증 ${f3(LH.lofo_ap_random_baseline)} · 레드팀 ${rb} · 하이브리드 = 기존 검토 목록 ∪ 지도 '확인 필요' 문턱(괄호: 고확신 문턱만) · 정지 권고는 기존 규칙만 — 정상 가게 정지 권고 0 그대로`, { x: 0.55, y: 6.1, w: 7.3, h: 0.85, fontSize: 14, color: C.ink, lineSpacingMultiple: 1.0 });
+      // 오른쪽 — 만든 것 · 한계
+      box(s, 8.05, 1.72, 4.73, 1.92, '만든 것', lines([
+        `Claude가 탐지기 특징을 보지 않고 부정 생성기 ${L_GEN}개(${L_FAM}계열)를 씀 — API ${L_CALLS}회 $${L_COST.toFixed(2)}`,
+        `→ 가맹점-월 ${fmt(L_TRAIN.rows_scored)}건(부정 ${fmt(L_TRAIN.pos)}) 라벨로 우리 지도 모델 학습`,
+        `Claude 미세조정 아님 · 학습·평가 단계 API ${LT.api_calls}회`,
+      ]), { fs: 14, tfs: 14, ls: 1.05, fill: C.blueSoft });
+      box(s, 8.05, 3.76, 4.73, 3.16, '한계 — 그래서 운영 탐지기엔 넣지 않음', lines([
+        ['규모 지름길 ', `— 부정을 정상 위에 '더하는' 시뮬레이터라 '바쁜 가게 = 부정'이 통함. 중요도 1위 ${LT.features.labels[L_PI[0].feature]} · 부정 없는 바쁜 정상 자리 ${L_VAC.op_sup_hgb_review.vacant[1]}곳 중 ${L_VAC.op_sup_hgb_review.vacant[0]}곳 표시`],
+        ['근접성 ', `— 생성기 쪽 Claude는 평가 전용 수법의 한 줄 설명을 봄. 가까운 시나리오를 빼면 ${RT_NAME.night_adult_proxy} ${f3(L_NAP.conditions.redteam_base.sup_hgb.full.ap)} → ${f3(L_NAP.conditions.redteam_base.sup_hgb.ablated.ap)}`],
+        ['같은 세계 ', "— 같은 정상 시뮬레이터 · 문턱도 합성에서 정함 · '평소 동네' 특징 없음 → 실데이터 라벨로 다시"],
+      ]), { fs: 14, tfs: 14, ls: 1.05, fill: C.soft, tcolor: C.accent });
+    },
+  },
 ];
-must(HIDDEN.length === 25 && HIDDEN.every((b, i) => b.id === `B${i + 1}`), '숨김 보조 슬라이드는 B1~B25');
+must(HIDDEN.length === 26 && HIDDEN.every((b, i) => b.id === `B${i + 1}`), '숨김 보조 슬라이드는 B1~B26');
 const B_RANGE = `B1~B${HIDDEN.length}`;
 
 // ---------------------------------------------------------------- 덱 만들기
