@@ -638,6 +638,8 @@ const BE_SHARE = BX_L.team_year_krw / bizv('DRP-FEE-0_1'); // 0.833
 const BE_PCT = `${Math.floor(BE_SHARE * 100)}%`; // 83%
 must(BE_SHARE > 0.8 && BE_SHARE < 1 && BX_L.versus.includes(`${BE_PCT} 이상`) && /복제/.test(BX_L.versus), `business_extra.json labor.versus 가 손익분기 몫(${BE_PCT} 이상 · 복제가 전제)과 같다`);
 must(/^\(가설\)/.test(BX_REV) && /참여·배분 모두 합의 전/.test(BX_REV) && !/운영 은행/.test(BX_REV), "수익 구조 한 줄은 '(가설)'로 시작하고 참여·배분 모두 합의 전 — '운영 은행'이라 단정하지 않음");
+// 보조 B21 시장 표에서 뺀 '비고' 열(12pt 로 키우며 노트로 옮김)
+const B21_DROPPED = () => `시장 표에서 뺀 비고: 전국 급식카드 — 예산 전체 ${eok(bizv('D-F04'), 0)}은 단체급식 포함이라 상한만, 전부 온체인이면 체인비 ${eok(bizv('NAT-CHAIN-TOTAL'), 2)} · 지역사랑상품권 — 2024 지자체 운영비 ${eok(bizv('C-F14-OPEX'))}이 대체 대상(분모 18.2조 — 자료 기준 다름) · 광역시 1곳 — ${GJ.kids}명, 체인비 ${manw(bizv('GJ-CHAIN-TOTAL'))} 원, 지자체당 평균 충전액 ${eok(bizv('TAM-MEAL-PER-GOV'))} → ${FEE_PCT}면 ${manw(bizv('TAM-MEAL-PER-GOV') * FEE_BASE)} 원 · 대구로페이 — 체인비 상한 ${eok(bizv('DRP-CHAIN-TOTAL-UPPER'), 2)}, 공개 체인 +${eok(bizv('DRP-NET-0_1-PUBLIC'), 2)} / 대구체인(수수료 0) +${eok(bizv('DRP-NET-0_1-DAEGUCHAIN'))} — 시 예산 의존.`;
 const BIZ_NOT_COUNTED = '운영 서버·정산 송금 미산정 · 인건비는 가정치'; // 운영 서버 = 실서비스 지갑·검증 서버(규모·이중화·보안 운영) — 공개 시연 서버 1대 비용은 B20 에 따로(demo_server.json). 인건비 = 3인 가정치(business_extra.json)
 const BIZ_CAVEAT = `${BIZ_NOT_COUNTED} · 은행·대구시와 합의 전 · 선불·가상자산·개인정보 규제는 법률 검토 전 · 가게 0원은 원화 정산 설계 전 목표`;
 const BIZ_ASSUMED = (ed) => `출처 수치에 가정을 얹어 계산한 시나리오(${PRICE_DATE} 단가 스냅샷) · 1회 ${fmt(PER_PAY)}원·월 ${fmt(MONTHLY)}원은 시연 설정(지급 횟수 추정에만 사용, 2026 대구 단가 ${fmt(bizv('D-F14'))}원) · 식과 출처는 보조 B20·B21(${ed.N + 20}·${ed.N + 21}번), 규제는 B22(${ed.N + 22}번)`;
@@ -673,7 +675,7 @@ const RT = (() => {
   must(a.balance === b.balance && b.balance === v.balance && c.now.is_revoked[String(v.prev_status_index)] === false && revV && revV.block === VIDEO_RUN.revoke,
     'rebind_trace: 같은 잔액이 세 번 옮겨졌고, 영상 ③ 앞의 증명은 지금도 폐기되지 않았으며, 영상 ⑤가 새 증명을 폐기했다');
   const nA = no(a.hash), nB = no(b.hash), nG = no(c.grant.hash), nR = no(rev0.hash);
-  const memo = () => `체인 기록(docs/deck/rebind_trace.json — scripts/trace_rebind_chain.py 로 직접 읽음): 영상 ③(블록 ${v.block})은 가명 번호 ${c.nullifier.slice(0, 10)}…의 잔액 ${fmt(v.balance)}원을 증명 #${v.prev_status_index} → #${v.new_status_index} 로 옮긴 재연결이다. 그 앞에서 #${v.prev_status_index} 은 폐기되지 않았고 지금도 유효하다(시나리오 C — C2 가 막을 경우). 녹화 때 코드(커밋 e80e1a7 의 app/world.py issue)는 이전 증명을 서버 메모리로만 기억해, 서버를 다시 켠 뒤의 재발급에서는 이전 증명을 폐기하지 못했다. 그 ${fmt(v.balance)}원은 증명 #${c.grant.status_index}의 지급분(${nG}번 ${fmt(c.grant.amount)}원 − 결제 ${fmt(c.grant.amount - a.balance)}원)이고, 구청이 ${nR}번에서 폐기한 그 증명의 잔액을 ${nA}번에서 은행 혼자 새 증명 #${a.new_status_index} 에 다시 이었다 — 시나리오 A(구청이 끝낸 자격 되살리기)가 시험망에 실제로 남은 것(C1 이 막을 경우 · 장부에는 폐기 사유가 없어 '자격 상실'이었는지는 체인으로 알 수 없다). ${nB}번도 #${b.prev_status_index} 를 폐기하지 않은 채 옮겼다(C). 지금 코드(${REF_GRANT_FOR})는 이전 증명이 폐기됐을 때만 잇는다 — C 는 이제 앱이 막지만 A 는 폐기 사유를 몰라 앱도 통과시킨다.`;
+  const memo = () => `체인 기록(docs/deck/rebind_trace.json — scripts/trace_rebind_chain.py 로 직접 읽음): 영상 ③(블록 ${v.block})은 가명 번호 ${c.nullifier.slice(0, 10)}…의 잔액 ${fmt(v.balance)}원을 증명 #${v.prev_status_index} → #${v.new_status_index} 로 옮긴 재연결이다. 그 앞에서 이전 증명(#${v.prev_status_index})은 폐기되지 않았고 지금도 유효하다(시나리오 C — C2 가 막을 경우). 녹화 때 코드(커밋 e80e1a7 의 app/world.py issue)는 이전 증명을 서버 메모리로만 기억해, 서버를 다시 켠 뒤의 재발급에서는 이전 증명을 폐기하지 못했다. 그 ${fmt(v.balance)}원은 증명 #${c.grant.status_index}의 지급분(${nG}번 ${fmt(c.grant.amount)}원 − 결제 ${fmt(c.grant.amount - a.balance)}원)이고, 구청이 ${nR}번에서 폐기한 그 증명의 잔액을 ${nA}번에서 은행 혼자 새 증명 #${a.new_status_index} 에 다시 이었다 — 시나리오 A(구청이 끝낸 자격 되살리기)가 시험망에 실제로 남은 것(C1 이 막을 경우 · 장부에는 폐기 사유가 없어 '자격 상실'이었는지는 체인으로 알 수 없다). ${nB}번도 이전 증명(#${b.prev_status_index})을 폐기하지 않은 채 옮겼다(C). 지금 코드(${REF_GRANT_FOR})는 이전 증명이 폐기됐을 때만 잇는다 — C 는 이제 앱이 막지만 A 는 폐기 사유를 몰라 앱도 통과시킨다.`;
   return { j, c, a, b, v, nA, nB, nG, nR, memo };
 })();
 const OPERATOR_POL = '약 0.66 POL(2026-10-05)'; // 운영 지갑 잔액 — report ch5
@@ -1111,7 +1113,7 @@ const QA = [
     b: ['B21', '§why', 'B22'], memo: `근거(WebFetch 로 원문 확인 ${BX.checked} — docs/presentation/data/business_extra.json): ${BX.alternatives.map((x) => `${x.name} — ${x.what}(${x.sources.map((y) => `${y.org} ${y.published}`).join(' · ')})`).join(' / ')}. '착'의 지자체 수는 2023년 기사 기준(2026 수치 미확인), '함께 쓰는 결제 층'은 협의 없는 가설. "착도 블록체인 아니냐"고 되물으면: ${BX.alternatives.find((x) => x.id === 'chak').blockchain_note} 정부 개선안은 기존 카드사 시스템 안에서 발급 등록·변동 알림·품목 결제제한을 고치는 대체재이고, 저희가 더하는 것은 자격과 돈의 분리(계산대 낙인)와 구청 폐기의 장부 확인 — 팀 해석.` },
   { rank: 2, rubric: 'A2 · B2', q: '영상 ③에서 은행이 새 증명에 지원금을 이었는데, 9번에서 말한 그 구멍과 같은 것입니까?', a: `네, 같은 재연결 함수입니다. 시험망 기록을 따라가 보면 그 잔액도 구청이 폐기한 증명에서 은행 혼자 이어 온 돈이었고, 장부는 이를 몰랐습니다. 실패해야 하는 시험 ${BH_XFAIL}개로 고정했고, 구청 승인을 더하면 재연결 가스가 ${BH_REBIND_SPOKEN} 늘어납니다. [화면 ${N10('limits')}번 ② · B5]`,
     b: ['B5', '§limits', '§video'], memo: `영상 ③(0:39.5–1:03.2) — ${RT.memo()} 그래서 '정상 재발급'이라고 말하지 않는다. 문제의 뿌리는 장부가 상태 번호가 진짜 구청 발급분인지, 폐기가 왜 됐는지 모른다는 것: 은행 혼자 발급된 적 없는 번호로 같은 호출을 보내도 통과한다. 시험: ${BH.meta.tests.map((t) => t.id.split('::')[1]).join(' · ')}(strict xfail — 지금은 공격이 통과). 고칠 설계 C1~C3 는 팀 확정(기관 합의 전 · 계약은 그대로): 결제 가스 그대로 · 지급 +${BH_GRANT_PCT} · 재연결 +${BH_REBIND_PCT}(로컬 시험 사본 기준 추정). 두 기관 담합은 고친 뒤에도 남는다(B5).` },
-  { rank: 3, rubric: 'C1 · A2', q: '3번의 정부 지적 — 가상 이름 발급, 부적정 업종 결제, 심야 결제 — 은 각각 무엇으로 줄입니까?', a: `셋 다 줄이지만 다 막지는 못합니다. 가상 이름 발급은 은행 서버가 구청 서명을 확인해야 지급하지만 장부는 아직 이를 강제하지 못해 고친 뒤에야 막습니다. 부적정 업종 ${GOV.improperEok}억 원은 허용 목록 밖 가게를 장부가 거절하고, 심야 결제는 AI가 이유를 붙여 알립니다. 편의점 안 품목은 남습니다. [화면 ${N10('scenes34')}번 · ${N10('ai')}번 · B10 · B5]`,
+  { rank: 3, rubric: 'C1 · A2', q: '3번의 정부 지적 — 가상 이름 발급, 부적정 업종 결제, 심야 결제 — 은 각각 무엇으로 줄입니까?', a: `셋 다 줄이지만 다 막지는 못합니다. 가상 이름 발급은 은행 서버가 구청 서명을 확인해야 지급하지만 장부는 아직 강제하지 못해 고쳐야 막습니다. 부적정 업종 ${GOV.improperEok}억 원은 허용 목록 밖 가게를 장부가 거절하고, 심야 결제는 AI가 이유를 붙여 알립니다. 편의점 안 품목은 남습니다. [화면 ${N10('scenes34')}번 · ${N10('ai')}번 · B10 · B5]`,
     b: ['B10', 'B25', 'B5', 'B8'], memo: `① 가상 이름(허위 결제 ${GOV.fakeN}명 약 ${GOV.fakeEok}억 원): 은행 서버의 검증 6단계가 구청 서명을 확인한다(B8) — 장부만으로는 은행이 지어낸 번호로 발행할 수 있어(B5 시나리오 B) 고친 뒤에야 장부가 막는다. ② 부적정 업종 ${GOV.improperEok}억 원(${GOV.improperPct}%): 허용 목록 = 급식카드 가맹점 공공데이터(서구 ${SEOGU_SHOPS}곳) — 목록 밖·정지 가게는 MerchantNotAllowed${RF.ok ? `(시험망 거절 기록 ${shortHash(RF.sus.hash)})` : ''}. 허용된 편의점 안의 술·담배 품목은 장부가 모른다(정부 개선안의 결제제한 몫). ③ 심야 ${GOV.night}억 원(${GOV.nightPct}%): 심야 결제 비율이 같은 업종보다 튀면 이유로 붙는다 — 블라인드 레드팀의 '심야 보호자 대리 사용'은 30번 모두 검토 목록(B25 — 부록에 드러난 축이라 쉬운 경우). 24시 편의점 같은 정상 가게와의 구분은 담당자가. 미집행 소멸 ${GOV.unspentEok}억 원은 아이가 못 쓴 혜택이라 셋에 넣지 않는다.` },
   { rubric: 'A1 · B2', q: '부정은 결제 뒤 얼마 만에 잡힙니까? 실시간입니까?', a: `담당자가 '지난 30일 결제 분석'을 누를 때마다 어제 밤까지 결제로 판정하고, 결제 ${FRAUD_MIN_TX}건이 쌓인 가게부터 봅니다. 월말 몰아 쓰기는 월말이 지나야 보입니다. 정지를 누르면 다음 결제부터 장부가 막고, 분석 주기는 기관과 정할 일입니다.`,
     b: ['B15', '§screens', 'B17'], memo: `app/fraud.py:${FRAUD_WINDOW_LINE}(분석 창 = 30일 전 자정 ~ 어제 밤) · MIN_TX = ${FRAUD_MIN_TX}(이보다 적으면 판정 안 함) · iM뱅크 콘솔의 '지난 30일 결제 분석'(app/services/oversight.py operator.scan). 실시간 차단(장부 규칙)은 정상 가구가 너무 많이 거절돼 기각했다(B17). 정지 반영은 정지 거래가 블록에 담긴 다음 결제부터. 자동 실행 주기·야간 배치는 미구현 — 정하지 않았다고 말한다.` },
@@ -1764,7 +1766,7 @@ function drawVideo(s, ed, t) {
   if (PDF_VARIANT) {
     // PDF 인쇄본: 영상 대신 포스터 한 장 + 파일 안내 (영상을 PDF 에 넣으면 17MB 가 넘고 재생도 안 된다)
     s.addImage({ path: coverFile, x: vx, y: vy, w: vw, h: vh });
-    chip(s, vx + 0.15, vy + vh - 0.5, 6.4, 0.36, `시연 영상 ${Math.floor(VIDEO_DURATION / 60)}분 ${Math.round(VIDEO_DURATION % 60)}초${VIDEO_IS_FIXED ? ` · 자막·화면 ${VFIX_PLACES}곳 정정판` : ''} — 발표 파일(PPTX)에서 재생`, C.ink, C.white, { fontSize: 13, bold: false });
+    chip(s, vx + 0.15, vy + vh - 0.54, 7.0, 0.38, `시연 영상 ${Math.floor(VIDEO_DURATION / 60)}분 ${Math.round(VIDEO_DURATION % 60)}초${VIDEO_IS_FIXED ? ` · 자막·화면 ${VFIX_PLACES}곳 정정판` : ''} — 발표 파일(PPTX)에서 재생`, C.ink, C.white, { fontSize: 14, bold: false }); // 본편 14pt
     videoStatus = `pdf-variant (poster only; cover:${path.relative(ROOT, coverFile)})`;
   } else if (hasVideo) {
     const cover = 'image/png;base64,' + fs.readFileSync(coverFile).toString('base64');
@@ -1956,7 +1958,8 @@ DRAW.ai10 = (s) => {
   text(s, [
     { text: `PR AUC = AP(무작위 ${f2(PR_BASE_LO)}~${f2(PR_BASE_HI)}) · 검토 목록 = 확인 필요 이상`, options: { color: C.muted, breakLine: true } },
     { text: 'AI 점수의 몫  ', options: { bold: true, color: C.blue } },
-    { text: `PR AUC 규칙 점수만 · AI 점수만 — 숨기고 10분의 1 ${f2(AM_C10.auc.rule.ap)} · ${f2(AM_C10.auc.anomaly_pct.ap)}, 새 수법 ${f2(RT_HA.rule.ap)} · ${f2(RT_HA.anomaly_pct.ap)}`, options: { color: C.ink, breakLine: true } },
+    { text: 'PR AUC 규칙 점수만 · AI 점수만', options: { color: C.ink, breakLine: true } },
+    { text: `숨기고 10분의 1 ${f2(AM_C10.auc.rule.ap)} · ${f2(AM_C10.auc.anomaly_pct.ap)}, 새 수법 ${f2(RT_HA.rule.ap)} · ${f2(RT_HA.anomaly_pct.ap)}`, options: { color: C.ink, breakLine: true } },
     { text: '오른쪽 열  ', options: { bold: true, color: C.accent } },
     { text: `블라인드 레드팀(패턴 설계자가 특징을 보지 않음 · 별도 AI 세션) — 잡힌 둘은 부록에 드러난 축(B25)`, options: { color: C.ink } },
   ], { x: rx + 0.2, y: 5.34, w: rw - 0.4, h: 1.5, fontSize: 14, valign: 'top', lineSpacingMultiple: 1.0 });
@@ -2126,7 +2129,7 @@ DRAW.biz10 = (s, ed) => {
   const cols = [
     { h: '누가 내나', color: C.ink, b: ['지원금 본체 지방비', '운영료 지자체→은행(가설)', '저희는 기술 공급(합의 전)', '체인 수수료 은행 부담', '시민 0원 · 가게 0원 목표'] },
     { h: '얼마 드나', color: C.blue, b: [`결제 1건 ${BD.pay_krw_spoken}`, `지원금 10만 원당 ${BD.per_100k}`, `서구 1년 ${BD.seogu_year_chain}`, `(가스 따라 ${BD.seogu_chain_range})`, `3인 인건비 ${BX_L.display.replace('연 약 ', '연 ')}(가정)`] }, // 범위 없이 한 값만 보이지 않게 · 인건비는 business_extra.json(2025 SW기술자 평균임금)
-    { h: '얼마 되나(인건비 전)', color: C.ok, b: [`급식만 ${BD.seogu_fee_0_1}(사업 아님)`, `대구로페이 한 지갑 ${BD.drp_fee_0_1}`, `전국 지역화폐 ${FEE_PCT} ${BD.tam_local_0_1}`, '→ 컨소시엄과 배분'] },
+    { h: '얼마 되나(인건비 전)', color: C.ok, b: [`급식만 ${BD.seogu_fee_0_1}(사업 아님)`, `대구로페이 한 지갑 ${BD.drp_fee_0_1}`, `전국 지역화폐 ${FEE_PCT} ${BD.tam_local_0_1}`, '→ 컨소시엄과 배분(가설)'] },
     { h: '아직', color: C.accent, b: ['대구 한 지갑만으론', '인건비 대기 어려움', `(운영료 ${BE_PCT} 이상 필요)`, '→ 복제(②③)가 전제', '서버·규제 검토 전'] },
   ];
   must(/^\d+만~\d+만 원$/.test(BD.seogu_chain_range), '10번 서구 1년 가스 범위 표기');
@@ -2237,7 +2240,7 @@ function drawScreens10Clip(s, ed) {
   s.addShape('rect', { x: cx - 0.012, y: ty - 0.012, w: cw + 0.024, h: ch + 0.024, fill: { color: C.line }, line: { color: C.line, width: 0 } }); // 테두리는 클립 뒤에(클릭이 클립에 가게)
   if (PDF_VARIANT) {
     s.addImage({ path: CLIP_POSTER, x: cx, y: ty, w: cw, h: ch });
-    chip(s, cx + 0.12, ty + ch - 0.46, 5.0, 0.34, `실제 화면 녹화 ${CLIP_LEN} — 발표 파일(PPTX)에서 재생`, C.ink, C.white, { fontSize: 13, bold: false });
+    chip(s, cx + 0.12, ty + ch - 0.84, 5.4, 0.38, `실제 화면 녹화 ${CLIP_LEN} — 발표 파일(PPTX)에서 재생`, C.ink, C.white, { fontSize: 14, bold: false }); // 포스터 아래 띠(로컬 장부 · 합성 데이터 · 본인확인 모의)를 가리지 않게 그 위로
     clipStatus = `pdf-variant (poster: ${path.relative(ROOT, CLIP_POSTER)})`;
   } else {
     s.addMedia({ type: 'video', path: CLIP_MP4, cover: 'image/png;base64,' + fs.readFileSync(CLIP_POSTER).toString('base64'), x: cx, y: ty, w: cw, h: ch });
@@ -2335,7 +2338,7 @@ const HIDDEN = [
     draw(s) {
       const shots = [
         { f: '03_enroll_credential.png', pw: 752, ph: 1094, crop: { x: 0, y: 0, w: 752, h: 1094 }, cap: `① 지갑: ${N_CLAIMS}가지 중 ${N_SHOWN}가지만 체크해 제시`, box: { x: 0.55, y: 1.7, w: 3.25, h: 4.6 } },
-        { f: '03_enroll_operator.png', pw: 1244, ph: 1220, crop: { x: 0, y: 0, w: 1244, h: 900 }, cap: '② 은행: 6단계 확인 — 받은 것은 대구광역시 · 예 · 가명 번호 · 아동 수 1', box: { x: 4.05, y: 1.7, w: 4.2, h: 2.05 } },
+        { f: '03_enroll_operator.png', pw: 1244, ph: 1220, crop: { x: 0, y: 0, w: 1244, h: 900 }, cap: `② 은행: 6단계 확인 — 이 캡처는 시험망 ${RT.nG}번 첫 지급(영상 ③은 새 지급 없는 재연결)`, box: { x: 4.05, y: 1.7, w: 4.2, h: 2.05 } },
         { f: '06b_pay_after_revoke_pos.png', pw: 1244, ph: 664, crop: { x: 0, y: 0, w: 1244, h: 664 }, cap: `③ 가게 단말: 결제 승인 8,000원 · 오후 ${PAY_TIME.slice(0, 5)} (시험망 ${PAY_NO}번 결제)`, box: { x: 8.55, y: 1.7, w: 4.2, h: 2.05 } },
         { f: '06_reverify_operator.png', pw: 1244, ph: 1220, crop: { x: 0, y: 0, w: 1244, h: 900 }, cap: '④ 자격 종료 뒤 같은 증명 → "발급기관이 폐기하지 않았는가"에서 검증 실패', box: { x: 4.05, y: 4.4, w: 4.2, h: 2.05 } },
         { f: '07c_pay_suspended_pos.png', pw: 1244, ph: 664, crop: { x: 0, y: 0, w: 1244, h: 664 }, cap: '⑤ 정지된 [모의] 편의점 C009 → 결제 거절', box: { x: 8.55, y: 4.4, w: 4.2, h: 2.05 } },
@@ -2432,7 +2435,7 @@ const HIDDEN = [
     },
   },
   {
-    id: 'B5', answer: `은행 혼자 재연결로 폐기를 우회 — '실패해야 할' 시험 ${BH_XFAIL}개로 고정, 구청 승인 설계(팀 확정 · 기관 합의 전)`, title: '지금 버전의 구멍 — 은행 혼자 되돌리기와 고칠 설계(팀 확정)', when: 'Q2 "은행이 되돌릴 수 있으면 의미가 있나" · Q43 "영상 ③이 그 구멍인가" · "탈중앙인가" · "폐기는 비가역이라 했는데" · 교수 피드백 (1)(2)',
+    id: 'B5', answer: `은행 혼자 재연결로 폐기 우회 — '실패해야 할' 시험 ${BH_XFAIL}개로 고정, 구청 승인 설계(합의 전)`, title: '지금 버전의 구멍 — 은행 혼자 되돌리기와 고칠 설계(팀 확정)', when: 'Q2 "은행이 되돌릴 수 있으면 의미가 있나" · Q43 "영상 ③이 그 구멍인가" · "탈중앙인가" · "폐기는 비가역이라 했는데" · 교수 피드백 (1)(2)',
     note: () => `고친 뒤의 문장('${BH.claim.after_fix}')은 지금 쓰지 않는다 — ${BH.claim.after_fix_condition} 설계와 가스 측정은 docs/presentation/design_bank_hole.json(${BH.meta.decided} 팀 내부 확정 — 구청·은행·대구시와 합의 전, 계약 코드는 아직 그대로). 시험: ${BH.meta.tests.map((t) => t.id).join(' · ')} — strict xfail 이라 지금은 '예상된 실패'로 기록되고, 계약을 고쳐 공격이 거절되면 통과(XPASS)가 실패로 잡혀 표시를 지우게 된다. 영상 ③(0:39.5–1:03.2)은 이 재연결 함수를 썼다 — ${RT.memo()} 말할 때는 Q43 답. 남는 위험: ${BH.changes[0].remaining_risks.slice(0, 2).join(' / ')}. 가스는 로컬 시험 사본(저장소 밖) 기준 추정이라 계약을 고칠 때 다시 잰다.`,
     draw(s) {
       const sc = BH.scenarios.find((x) => x.id === 'A');
@@ -2573,9 +2576,9 @@ const HIDDEN = [
         smallTable(s, rrows, { fs: 10.5, table: { x: 0.55, y: ry + 0.34, w: 7.3, colW: [0.4, 2.45, 2.25, 2.2], rowH: 0.3 } });
       }
       text(s, `CredentialRegistry ${SUM.registry} · PurposeVoucher ${SUM.voucher} · 체인에서 직접 읽음(docs/deck/testnet_evidence.js${RF.ok ? ' · testnet_reinforce.json' : ''})`, { x: 0.55, y: 6.42, w: 7.3, h: 0.45, fontSize: 9.5, color: C.muted, lineSpacingMultiple: 1.1 });
-      box(s, 8.05, 1.65, 4.73, 1.5, '구성', `배포·초기 설정 ${SETUP_ROWS.length}건(배포 2, 서구청 등록 1, 서구 가맹점 ${SEOGU_SHOPS}곳 등록 ${SEOGU_REG_TX}) + 시연 중 ${SUM.tx_count - SETUP_ROWS.length}건. '정지' 1건(14번)은 은행이 AI 권고를 보고 누른 가맹점 정지. 재연결 2건(11·15번)은 서버 재시작 때문`, { fs: 10.5, ls: 1.1 });
+      box(s, 8.05, 1.65, 4.73, 1.5, '구성', `배포·초기 설정 ${SETUP_ROWS.length}건(배포 2, 서구청 등록 1, 서구 가맹점 ${SEOGU_SHOPS}곳 등록 ${SEOGU_REG_TX}) + 시연 중 ${SUM.tx_count - SETUP_ROWS.length}건. '정지' 1건(14번)은 은행이 AI 권고를 보고 누른 가맹점 정지. 재연결 2건(11·15번)은 서버 재시작 뒤 — ${RT.nA}번은 구청이 폐기한 증명의 잔액을 은행 혼자 이음(B5)`, { fs: 10.5, ls: 1.1 });
       if (RF.ok) box(s, 8.05, 3.22, 4.73, 1.36, '보강에서 나뉜 것 · 아직 아닌 것', `대구시 역할이 서구청 관리 계정을 바꾼 뒤, 운영 계정의 폐기 시도는 ${RF.chk.result}(eth_call). 서구청 키는 운영 키에서 유도 — 장부 권한만 분리. ${RF_STILL}(governor · operator)`, { fs: 10.5, ls: 1.1, fill: C.blueSoft });
-      const vy = RF.ok ? 4.65 : 3.5, vh = RF.ok ? 1.16 : 1.45;
+      const vy = RF.ok ? 4.65 : 3.5, vh = RF.ok ? 1.0 : 1.45; // 아래 가스 상자가 세 줄이라 영상 상자를 줄임
       box(s, 8.05, vy, 4.73, vh, '영상은 별도 회차', `${VIDEO_RUN.time}, 블록 ${VIDEO_RUN.blocks}(영상 프레임 기준) — 잔액 재연결 · 결제(가스 ${fmt(VIDEO_RUN.payGas)}) · 자격 종료 · 모의 가맹점 등록 2 · 가맹점 정지. 위 표에 없음`, { fs: 10.5, ls: 1.08, fill: C.soft, tcolor: C.accent });
       const gy = vy + vh + 0.07;
       box(s, 8.05, gy, 4.73, 6.87 - gy, '가스 실측(종류마다 1건)', `결제 ${fmt(PAY_GAS)} · 지급 ${fmt(GRANT_GAS)} · 폐기 ${fmt(REVOKE_GAS)} · 재연결 ${fmt(REBIND_GAS)} · 가맹점 정지 ${fmt(SUSPEND_GAS)}${RF.ok ? ` · 정산 ${fmt(RF.stl.gas_used)} · 거절 ${fmt(RF.sus.gas_used)}~${fmt(RF.rev.gas_used)}` : ''} · 서구 ${SEOGU_SHOPS}곳 등록 ${fmt(SEOGU_REG_GAS)}(전체의 ${(SEOGU_REG_GAS / SUM.total_gas * 100).toFixed(1)}%, 사업당 한 번)`, { fs: 10.5, ls: 1.08 });
@@ -2684,7 +2687,7 @@ const HIDDEN = [
         [B('④ 등급'), `정지 권고 = 이상 점수(Isolation Forest) 그 달 상위 ${IF_PCT} 그리고 (이유 2개 이상 또는 결정적 이유 1개, z ≥ 8)\n확인 필요 = 이유 1개 이상 · 참고 = 이상 점수 상위 ${IF_PCT}만`],
       ];
       smallTable(s, rows, { fs: 12, hfs: 12, table: { x: 0.55, y: 1.7, w: 7.4, colW: [2.05, 5.35], rowH: [0.34, 0.6, 0.6, 0.52, 0.84] } });
-      box(s, 0.55, 4.72, 7.4, 2.2, 'Isolation Forest(이상 점수)가 하는 일', `IF 조건을 빼 봐도 ${ABL_N}개 조건의 정지 권고가 한 건도 안 바뀜(합성 ${fmt(ABL_S.suspend_tp.current)}/${fmt(ABL_S.positives)} · 오권고 0) — IF 의 몫은 순위: 숨김 10% 운영 순서의 PR AUC ${f2(ABL_AP10[0])} → IF 를 빼면 ${f2(ABL_AP10[1])}(등급 + 규칙 점수 — 위 '규칙 점수만 ${f2(AM_C10.auc.rule.ap)}'과 다른 셈, ablation_if.json). 단 '참고' 등급은 검토 목록 밖이라 숨김 10%의 부정 ${ABL_NOTE_FRAUD}곳이 거기 머문다. 문턱(8건, z 4·8, ${IF_PCT})은 팀의 정책 값.`, { fs: 14, tfs: 14, ls: 1.05 });
+      box(s, 0.55, 4.72, 7.4, 2.2, 'Isolation Forest(이상 점수)가 하는 일', `IF 조건을 빼 봐도 ${ABL_N}개 조건의 정지 권고가 한 건도 안 바뀜(합성 ${fmt(ABL_S.suspend_tp.current)}/${fmt(ABL_S.positives)} · 오권고 0) — IF 의 몫은 순위: 숨김 10% 운영 순서의 PR AUC ${f2(ABL_AP10[0])} → IF 를 빼면 ${f2(ABL_AP10[1])}(등급 + 규칙 점수 — 오른쪽 '규칙 점수만 ${f2(AM_C10.auc.rule.ap)}'과 다른 셈, ablation_if.json). 단 '참고' 등급은 검토 목록 밖이라 숨김 10%의 부정 ${ABL_NOTE_FRAUD}곳이 거기 머문다. 문턱(8건, z 4·8, ${IF_PCT})은 팀의 정책 값.`, { fs: 14, tfs: 14, ls: 1.05 });
       box(s, 8.15, 1.7, 4.63, 2.98, '기본 결과 (합성 데이터 기준)', lines([
         `부정 ${FS.fraud_recommended} (카드깡 ${FS.by_pattern.card_cashing}, 쪼개기 ${FS.by_pattern.split_payment}, 월말 ${FS.by_pattern.month_end_drain})`,
         `정상 정지 권고 ${FALSE_RECS}/${fmt(NON_FRAUD_EVALS)} · 확인 필요 월 ${REVIEWS_PER_MONTH}곳(1곳은 심은 24시 편의점) · 참고 월 ${STRESS_ALL[0].normal_notes_per_month}곳`,
@@ -2837,20 +2840,21 @@ const HIDDEN = [
     },
   },
   {
-    id: 'B21', answer: `급식만으론 수백만 원 — 대구로페이 한 지갑도 ${BD.drp_fee_0_1}이라 인건비에 ${BE_PCT} · 복제가 전제(컨소시엄은 가설)`, title: '시장 · 경쟁·대체재 · 수익 구조 — 그리고 곱셈 구조', when: 'Q4 "사업성은?" · Q42 "착·카드사·정부 개선안이 있는데" · Q48 "1인 팀 운영은" · "시장이 얼마나 큰가" · "다른 곳에도 쓸 수 있나"',
-    note: `운영료율 ${FEE_PCT}는 부산 동백전 2022 재선정 조건(3년 3조6,400억의 0.1%) — 부산은행이 '수익을 내지 않겠다'며 받은 조건이라 운영비(서버·콜센터·인건비) 포함 총수입 기준율이지 이익률이 아니다. 운영대행 범위 ${FEE_RANGE_PCT}·상한 ${FEE_HI_PCT}는 국회예산정책처 2025-11(0%는 가맹점 수수료로 회수 — 택하지 않음). 수익 구조는 ${BX_REV}(예전 '운영사(팀 법인)가 받는' 그림을 바꿈 — business_extra.json). 3인 인건비 ${BX_L.display}(가정)는 대구로페이 한 지갑 운영료의 ${(BE_SHARE * 100).toFixed(1)}% — 0.1%가 운영사 총수입(서버·콜센터·인건비 포함)이라 대구 한 지갑만으론 손익이 안 맞고, 복제(②③)가 전제다. 컨소시엄은 아직 없다(참여·배분 모두 합의 전). 경쟁·대체재 표의 수치는 WebFetch 로 확인한 원문(${BX.checked}) — '착' 지자체 수는 2023년 기사. 2,207.4억은 보도자료 본문 기준 ’24년(참고2 표 제목은 ’25.1~8 취합). 844.9억의 분모는 자치단체 제출 발행액 18.2조라 17.6조(행안부 자료)와 자료 기준이 다르다. 광주 ${GJ.budget}·${GJ.kids}명·${GJ.shops}곳은 광역시 1곳의 참조 규모이지 대구 수치가 아니다(대구 전체 아동급식 예산·아동 수는 공개 자료에 없음). 대구로페이 체인비는 건당 ${fmt(bizv('ASSUME-DRP-AVG-PAY'))}원·충전 ${fmt(bizv('C-F24-USERS'))}명 × 12회 가정의 상한이고 운영대행 수수료율은 미확인. 매출 = (지자체 수 × 사업 수) × 지급액 × 운영료율 — 운영료율은 내려가는 추세라 앞항(지자체 × 사업)을 늘리는 것이 본질.`,
+    id: 'B21', answer: `급식만으론 수백만 원 · 대구로페이 한 지갑도 인건비가 ${BE_PCT} — 복제가 전제`, title: '시장 · 경쟁·대체재 · 수익 구조 — 그리고 곱셈 구조', when: 'Q4 "사업성은?" · Q42 "착·카드사·정부 개선안이 있는데" · Q48 "1인 팀 운영은" · "시장이 얼마나 큰가" · "다른 곳에도 쓸 수 있나"',
+    note: `운영료율 ${FEE_PCT}는 부산 동백전 2022 재선정 조건(3년 3조6,400억의 0.1%) — 부산은행이 '수익을 내지 않겠다'며 받은 조건이라 운영비(서버·콜센터·인건비) 포함 총수입 기준율이지 이익률이 아니다. 운영대행 범위 ${FEE_RANGE_PCT}·상한 ${FEE_HI_PCT}는 국회예산정책처 2025-11(0%는 가맹점 수수료로 회수 — 택하지 않음). 수익 구조는 ${BX_REV}(예전 '운영사(팀 법인)가 받는' 그림을 바꿈 — business_extra.json). 3인 인건비 ${BX_L.display}(가정)는 대구로페이 한 지갑 운영료의 ${(BE_SHARE * 100).toFixed(1)}% — 0.1%가 운영사 총수입(서버·콜센터·인건비 포함)이라 대구 한 지갑만으론 손익이 안 맞고, 복제(②③)가 전제다. 컨소시엄은 아직 없다(참여·배분 모두 합의 전). 경쟁·대체재 표의 수치는 WebFetch 로 확인한 원문(${BX.checked}) — '착' 지자체 수는 2023년 기사. 표 문구는 줄임(business_extra.json 의 slide 칸) — 원문 칸: ${BX.alternatives.map((a) => `${a.name}: ${a.what} / ${a.vs} → ${a.relation}`).join(' · ')}. 2,207.4억은 보도자료 본문 기준 ’24년(참고2 표 제목은 ’25.1~8 취합). 844.9억의 분모는 자치단체 제출 발행액 18.2조라 17.6조(행안부 자료)와 자료 기준이 다르다. 광주 ${GJ.budget}·${GJ.kids}명·${GJ.shops}곳은 광역시 1곳의 참조 규모이지 대구 수치가 아니다(대구 전체 아동급식 예산·아동 수는 공개 자료에 없음). ${B21_DROPPED()} 대구로페이 체인비는 건당 ${fmt(bizv('ASSUME-DRP-AVG-PAY'))}원·충전 ${fmt(bizv('C-F24-USERS'))}명 × 12회 가정의 상한이고 운영대행 수수료율은 미확인. 매출 = (지자체 수 × 사업 수) × 지급액 × 운영료율 — 운영료율은 내려가는 추세라 앞항(지자체 × 사업)을 늘리는 것이 본질.`,
     draw(s) {
-      const rows = [['시장', '분모 (출처)', `운영료 ${FEE_PCT} (계산)`, '비고'],
-        [{ t: '전국 급식카드', o: { bold: true } }, `충전액 ${eok(bizv('D-F06-CHARGE'))} (’24 본문·’25.1~8 표, 국무조정실·복지부)`, `${eok(bizv('TAM-MEAL-0_1'))} (${FEE_HI_PCT}면 ${eok(bizv('TAM-MEAL-1_1'))})`, `예산 전체 ${eok(bizv('D-F04'), 0)}은 단체급식 포함 — 상한만 · 전부 온체인 시 체인비 ${eok(bizv('NAT-CHAIN-TOTAL'), 2)}`],
-        [{ t: '지역사랑상품권', o: { bold: true } }, `2024 발행 ${jo(bizv('C-F12'))} (국회예산정책처)`, eok(bizv('TAM-LOCAL-0_1'), 0), `2024 지자체 운영비 ${eok(bizv('C-F14-OPEX'))}이 대체 대상(분모 18.2조 — 자료 기준 다름)`],
-        [{ t: '광역시 1곳 급식', o: { bold: true } }, `광주 2026 ${GJ.budget} · ${GJ.kids}명 · ${GJ.shops}곳 — 대구 수치 아님`, `${manw(bizv('GJ-FEE-0_1'))} (체인비 ${manw(bizv('GJ-CHAIN-TOTAL'))})`, `지자체당 평균 충전액 ${eok(bizv('TAM-MEAL-PER-GOV'))} → ${FEE_PCT}면 ${manw(bizv('TAM-MEAL-PER-GOV') * FEE_BASE)} 원`],
-        [{ t: '대구로페이 한 지갑', o: { bold: true, color: C.blue } }, `2026 계획 ${BD.drp_base} (2025 실적 ${eok(bizv('C-F24-2025'), 0)})`, { t: `${eok(bizv('DRP-FEE-0_1'))} (체인비 상한 ${eok(bizv('DRP-CHAIN-TOTAL-UPPER'), 2)})`, o: { bold: true, color: C.blue } }, `공개 체인 +${eok(bizv('DRP-NET-0_1-PUBLIC'), 2)} / 대구체인(수수료 0) +${eok(bizv('DRP-NET-0_1-DAEGUCHAIN'))} — 시 예산 의존`]];
-      // '서구 급식만' 행(${manw(bizv('SEOGU-FEE-0_1'))} — 사업 아님)은 B20·본편 10번·오른쪽 단계 상자에 있어 표에서 뺐다(경쟁·대체재 표 자리)
-      smallTable(s, rows, { fs: 9.5, hfs: 9.5, table: { x: 0.55, y: 1.68, w: 7.75, colW: [1.3, 2.25, 1.6, 2.6], rowH: [0.28, 0.44, 0.44, 0.44, 0.44] } });
-      // 경쟁·대체재 세 줄 — docs/presentation/data/business_extra.json(WebFetch 로 확인한 원문 · 확인 날짜). 단계 화살표는 본편 10번 '넓히는 길'과 같아 오른쪽 상자로 옮겼다
-      const alt = [['경쟁·대체재', '지금 하는 일(출처 확인 ' + BX.checked + ')', '증명지갑과 다른 점 → 관계']];
-      BX.alternatives.forEach((a) => alt.push([{ t: a.name, o: { bold: true } }, a.what, `${a.vs} → ${a.relation}`]));
-      smallTable(s, alt, { fs: 9.5, hfs: 9.5, table: { x: 0.55, y: 4.12, w: 7.75, colW: [1.5, 3.0, 3.25], rowH: [0.28, 0.48, 0.48, 0.48] } });
+      // 표는 12pt(숨김 보조 기준) — 경쟁·대체재(Q42 근거)를 위에, 시장을 아래에. 줄인 문구는 business_extra.json 의 slide 칸(뜻은 원문 칸과 같음),
+      // 시장 표에서 뺀 '비고' 열은 노트(B21_DROPPED)로 옮겼다
+      const alt = [['경쟁·대체재', '지금 하는 일', '증명지갑과 다른 점 → 관계']]; // 출처 확인 날짜(BX.checked)는 노트
+      BX.alternatives.forEach((a) => alt.push([{ t: a.slide.name, o: { bold: true } }, a.slide.what, a.slide.vs]));
+      smallTable(s, alt, { fs: 12, hfs: 12, table: { x: 0.55, y: 1.68, w: 7.75, colW: [1.85, 2.5, 3.4], rowH: [0.3, 0.5, 0.5, 0.5] } });
+      const rows = [['시장', '분모 (출처)', `운영료 ${FEE_PCT} (계산)`],
+        [{ t: '전국 급식카드', o: { bold: true } }, `충전액 ${eok(bizv('D-F06-CHARGE'))} (’24, 국무조정실·복지부)`, `${eok(bizv('TAM-MEAL-0_1'))} (${FEE_HI_PCT}면 ${eok(bizv('TAM-MEAL-1_1'))})`],
+        [{ t: '지역사랑상품권', o: { bold: true } }, `2024 발행 ${jo(bizv('C-F12'))} (국회예산정책처)`, eok(bizv('TAM-LOCAL-0_1'), 0)],
+        [{ t: '광역시 1곳 급식', o: { bold: true } }, `광주 2026 ${GJ.budget} · ${GJ.shops}곳 — 대구 수치 아님`, `${manw(bizv('GJ-FEE-0_1'))} 원`],
+        [{ t: '대구로페이 한 지갑', o: { bold: true, color: C.blue } }, `2026 계획 ${BD.drp_base} (2025 실적 ${eok(bizv('C-F24-2025'), 0)})`, { t: `${eok(bizv('DRP-FEE-0_1'))} — 3인 인건비가 ${BE_PCT}`, o: { bold: true, color: C.blue } }]];
+      // '서구 급식만' 행(${manw(bizv('SEOGU-FEE-0_1'))} — 사업 아님)은 B20·본편 10번·오른쪽 단계 상자에 있어 표에서 뺐다
+      smallTable(s, rows, { fs: 12, hfs: 12, table: { x: 0.55, y: 3.78, w: 7.75, colW: [1.75, 3.75, 2.25], rowH: [0.3, 0.5, 0.36, 0.5, 0.5] } });
       box(s, 8.5, 1.68, 4.28, 2.5, '운영료 앵커 — 지자체가 실제 낸 가격', lines([
         `부산 동백전 ${bizs('C-F18')} (2020 KT → 2021 → 2022 재선정, 3년) — 0.1% = 부산은행 '수익 안 내겠다' 조건(운영비 포함 총수입 기준율)`,
         `서울 협약업체 ${bizs('C-F13-SEOUL')}% · 국회예산정책처 범위 ${FEE_RANGE_PCT}(0%면 가맹점 수수료로 회수 — 택하지 않음)`,
@@ -2858,13 +2862,13 @@ const HIDDEN = [
         `인천e음 ${bizv('C-F19')}원 (가맹점 카드수수료로 수익 — 저희는 택하지 않음) · 하락 추세`,
       ]), { fs: 10.5, ls: 1.15 });
       box(s, 8.5, 4.3, 4.28, 1.75, '단계와 복제 고정비 (체인, 1회)', lines([
-        `단계(운영료 ${FEE_PCT}): ① 2027 서구 급식 ${manw(bizv('SEOGU-FEE-0_1'))} → ② 2028 대구 전체·대구로페이 약 ${SOM2}(광주 규모 참조) → ③ 2029~ 광역시 1곳 +${manw(bizv('GJ-FEE-0_1'))} 원 — 컨소시엄 배분 전`,
+        `단계(운영료 ${FEE_PCT}): ① 2027 서구 급식 ${manw(bizv('SEOGU-FEE-0_1'))} → ② 2028 대구 전체·대구로페이 약 ${SOM2}(광주 규모 참조) → ③ 2029~ 광역시 1곳 +${manw(bizv('GJ-FEE-0_1'))} 원 — 컨소시엄(가설) 배분 전`,
         `사업 1개 ${BD.setup_one_program} · 가맹점 1곳 ${BD.per_shop} · 발급기관 1곳 ${bizv('CHAIN-ISSUER-KRW')}원 · 광역시 1곳(${GJ.shops}곳) 약 ${(bizv('CHAIN-GWANGJU-REG-KRW') / 1e4).toFixed(1)}만 원 — 개발·연동 미산정`,
       ]), { fs: 10, ls: 1.08, fill: C.blueSoft });
       card(s, 0.55, 6.12, 12.23, 0.76, { fill: { color: C.soft }, line: { color: C.soft, width: 0 } });
       text(s, [
         { text: '수익 구조  ', options: { bold: true, color: C.accent } },
-        { text: `${BX_REV} · 3인 인건비 ${BX_L.display}(2025 SW기술자 평균임금 × 3 × 12, 가정) = 한 지갑 운영료의 ${BE_PCT} → 복제가 전제`, options: { color: C.ink, breakLine: true } },
+        { text: `${BX_REV} · 3인 인건비 ${BX_L.display}(가정) = 한 지갑 운영료의 ${BE_PCT} → 복제가 전제`, options: { color: C.ink, breakLine: true } },
         { text: `매출 = (지자체 수 × 사업 수) × 지급액 × 운영료율 — 앞항을 늘리는 것이 본질 · ${PRICE_DATE} 단가 스냅샷 · 합의된 제휴 없음 · 광주는 참조 규모`, options: { color: C.ink } },
       ], { x: 0.75, y: 6.12, w: 11.85, h: 0.76, fontSize: 10.5, valign: 'middle', lineSpacingMultiple: 1.1 });
     },
@@ -3232,6 +3236,7 @@ function buildScript(ed) {
   L.push('## 발표 전 체크리스트');
   L.push('');
   L.push(`- [ ] 영상 재생 테스트: 발표용 PC에서 ${ed.no('video')}번 슬라이드의 영상이 재생되는지(H.264, 무음). 안 되면 보조 B1(${ed.N + 1}번) 또는 로컬 서버로 대체.`);
+  L.push(`- [ ] 리모컨 말고 마우스: ${ed.no('video')}번 영상${CLIP ? `과 ${ed.no('screens')}번 클립` : ''}은 자동 재생 타이밍이 없어 화면의 영상을 마우스로 눌러야 재생된다 — 리모컨 '다음'을 누르면 장이 넘어간다. 발표 PC 의 PowerPoint 에서 이 파일을 열 때 복구 메시지가 없는지도 본다(겹치던 도형 번호는 빌드가 고침).`);
   { const sp = videoSplit(ed, vt), v = VIDEO_TALK[ed.minutes];
     L.push(`- [ ] 클릭→재생 지연 측정: ${vt.n}번 시연 슬라이드의 클릭 여유는 약 ${sp.spare.toFixed(1)}초(배정 ${vt.sec}초 − 영상 ${VIDEO_DURATION}초 − 재생 전 약 ${sp.pre}초 − 재생 후 약 ${sp.post}초). 지연이 이보다 길면 재생 후 말("${v.post}")은 생략한다 — 같은 내용이 ${vt.n}번 띠와 Q11에 있다. 다음 슬라이드로 옮기지 않는다(${ed.no('screens') ? `${ed.no('screens')}번이 4글자/초를 넘김` : '뒤 슬라이드 시간이 깎임'}).`); }
   if (CLIP) L.push(`- [ ] ${ed.no('screens')}번 클립 재생 테스트: 발표용 PC에서 클립(\`media/live_clip.mp4\`, ${CLIP_LEN}, 무음 H.264)이 눌러서 재생되는지 — 말은 28초 그대로 클립과 함께 시작한다. 안 되면 오른쪽 콘솔 캡처로 말하고 넘어간다.`);
