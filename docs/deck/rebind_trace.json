@@ -1,0 +1,109 @@
+{
+ "schema": "daegu-rebind-trace/1",
+ "network": "amoy",
+ "chain_id": 80002,
+ "registry": "0xC2a1c1Cb0875Bd75F7A9118CDe7e63B393A66344",
+ "voucher": "0x9dc9568c72F8295cD8D09710FF4d7470ad4aD1d2",
+ "rpc_host": "https://polygon-amoy-bor-rpc.publicnode.com",
+ "read_at": "2026-10-09T07:56:30+00:00",
+ "from_block": 49004087,
+ "to_block": 49007000,
+ "source": "체인에서 직접 읽음 — Granted·Rebound·CredentialRevoked 이벤트와 grant·rebind 거래 입력, 지금 상태는 isRevoked·balanceOf",
+ "honesty": "Polygon Amoy 테스트넷 · 합성 데이터 · 세 기관 역할을 한 운영 계정이 보냄 · 읽기만 함(거래 없음)",
+ "grants": 1,
+ "rebinds": 3,
+ "revocations": 2,
+ "chains": [
+  {
+   "nullifier": "0x8d68c1b8891d9e5dbc674a522dc4d5027361e559af2def3fdd28d2458e945e6a",
+   "grant": {
+    "hash": "0x01234a15ed116afce9e6cb95c3521208da51b83a6a49bfc69f69daa9fa8487f8",
+    "block": 49004245,
+    "time_utc": "2026-10-01T03:51:10+00:00",
+    "beneficiary": "0xBa62065D35A57F81975279c38B117Bd0E8853A2B",
+    "amount": 150000,
+    "status_index": 4069359673,
+    "nullifier": "0x8d68c1b8891d9e5dbc674a522dc4d5027361e559af2def3fdd28d2458e945e6a",
+    "issuer_id": "0xbf5f18a4554356791d6c11412d258b40b5ff1c7e0f268bd4ca46274890e2ec2c"
+   },
+   "rebinds": [
+    {
+     "hash": "0x46d72b880bdef1aff8b9073dd27e47a0bc7dff4d381525fe7b36c1b3ece35efb",
+     "block": 49006254,
+     "time_utc": "2026-10-01T04:24:39+00:00",
+     "from": "0xBa62065D35A57F81975279c38B117Bd0E8853A2B",
+     "to": "0x2812AE4E57BABBE2f6758143b44D71F0dD2F6531",
+     "balance": 142000,
+     "nullifier": "0x8d68c1b8891d9e5dbc674a522dc4d5027361e559af2def3fdd28d2458e945e6a",
+     "new_status_index": 2716384762,
+     "prev_status_index": 4069359673,
+     "prev_revoked_before": true,
+     "prev_revoked_by": "0x0892d4b4ad28b821609464dc1bfbdf2e3b2e46d556376b3208e7898b5ea5e068",
+     "prev_revoked_block": 49004256
+    },
+    {
+     "hash": "0xe4178ec0bb00ae821eec6099f6252ae033cf24db3971cfb447e01872d4127a45",
+     "block": 49006486,
+     "time_utc": "2026-10-01T04:28:31+00:00",
+     "from": "0x2812AE4E57BABBE2f6758143b44D71F0dD2F6531",
+     "to": "0x21d78D9cCC55C4634EE58Ef11373067E508a5392",
+     "balance": 142000,
+     "nullifier": "0x8d68c1b8891d9e5dbc674a522dc4d5027361e559af2def3fdd28d2458e945e6a",
+     "new_status_index": 1748878602,
+     "prev_status_index": 2716384762,
+     "prev_revoked_before": false,
+     "prev_revoked_by": null,
+     "prev_revoked_block": null
+    },
+    {
+     "hash": "0xdaa587783ac63638d972a11b95b94eaeaca38ced46a7ea9c932d92b5085d722b",
+     "block": 49006853,
+     "time_utc": "2026-10-01T04:34:38+00:00",
+     "from": "0x21d78D9cCC55C4634EE58Ef11373067E508a5392",
+     "to": "0xc145510A442301AB1Ea1100749f4201c35CfB25C",
+     "balance": 142000,
+     "nullifier": "0x8d68c1b8891d9e5dbc674a522dc4d5027361e559af2def3fdd28d2458e945e6a",
+     "new_status_index": 2615549928,
+     "prev_status_index": 1748878602,
+     "prev_revoked_before": false,
+     "prev_revoked_by": null,
+     "prev_revoked_block": null
+    }
+   ],
+   "revocations": [
+    {
+     "hash": "0x0892d4b4ad28b821609464dc1bfbdf2e3b2e46d556376b3208e7898b5ea5e068",
+     "block": 49004256,
+     "time_utc": "2026-10-01T03:51:21+00:00",
+     "status_index": 4069359673,
+     "issuer_id": "0xbf5f18a4554356791d6c11412d258b40b5ff1c7e0f268bd4ca46274890e2ec2c"
+    },
+    {
+     "hash": "0xe87eaa6adafcdcd8a87a5bc215249da75acf79a817e61d3eef1e61953543f714",
+     "block": 49006905,
+     "time_utc": "2026-10-01T04:35:30+00:00",
+     "status_index": 2615549928,
+     "issuer_id": "0xbf5f18a4554356791d6c11412d258b40b5ff1c7e0f268bd4ca46274890e2ec2c"
+    }
+   ],
+   "now": {
+    "block": 49710114,
+    "is_revoked": {
+     "4069359673": true,
+     "2716384762": false,
+     "1748878602": false,
+     "2615549928": true
+    },
+    "holder": "0xc145510A442301AB1Ea1100749f4201c35CfB25C",
+    "holder_balance": 134000
+   },
+   "scenario_A_revoked_then_rebound": [
+    "0x46d72b880bdef1aff8b9073dd27e47a0bc7dff4d381525fe7b36c1b3ece35efb"
+   ],
+   "scenario_C_rebound_without_prior_revoke": [
+    "0xe4178ec0bb00ae821eec6099f6252ae033cf24db3971cfb447e01872d4127a45",
+    "0xdaa587783ac63638d972a11b95b94eaeaca38ced46a7ea9c932d92b5085d722b"
+   ]
+  }
+ ]
+}

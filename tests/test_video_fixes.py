@@ -1,8 +1,8 @@
 """시연 영상 정정판(scripts/fix_demo_video.py → docs/presentation/시연영상_정정.mp4 · video_fixes.json · 시연영상_포스터_정정.png).
 
 다시 만들려면 ffmpeg 로 3분 넘게 인코딩해야 해서 시험에서 다시 하지 않는다. 대신 커밋된 결과가 서로 맞는지 본다:
-해시, 원본과 같은 길이·크기(타임라인 동일), 고친 곳 여섯 자리와 대본 표의 구간, 정정 문구가 발표 내용(지갑 번호 기록은 남는다 ·
-녹화는 규칙 기반 · 추가 지급 없음)과 맞고 반대 주장을 되풀이하지 않는지, 원본은 그대로인지. 외부 도구·네트워크 없이 돈다.
+해시, 원본과 같은 길이·크기(타임라인 동일), 고친 곳 여덟 자리와 대본 표의 구간, 정정 문구가 발표 내용(지갑 번호 기록은 남는다 ·
+녹화는 규칙 기반 · 추가 지급 없음 · 잔액 회수는 이 녹화에 없음)과 맞고 반대 주장을 되풀이하지 않는지, 원본은 그대로인지. 외부 도구·네트워크 없이 돈다.
 """
 from __future__ import annotations
 
@@ -82,9 +82,9 @@ def test_poster_comes_from_corrected_video():
     assert meta["poster"]["t"] == timeline["poster_t"]
 
 
-def test_six_places_from_the_script_table():
+def test_places_from_the_script_table():
     meta = _meta()
-    assert meta["places"] == [1, 2, 3, 4, 5, 6]
+    assert meta["places"] == [1, 2, 3, 4, 5, 6, 7, 8]
     assert [f["id"] for f in meta["fixes"]] == [f["id"] for f in fix.FIXES]
     talk = (PRES / "발표대본_10분.md").read_text(encoding="utf-8")
     table = talk[talk.index("## 시연 영상 구간"):]
@@ -93,7 +93,7 @@ def test_six_places_from_the_script_table():
             assert row.split(" ")[0] in table, row          # 대본 표에 있는 구간
         assert f["frames_covered"] > 0 and f["frames_text"] > 0
         assert f["text_px_wide"] <= f["room_px"]            # 글자가 덮개 안에 들어간다
-        assert f["font_px"] >= 12 if f["kind"] == "track" else f["font_px"] >= 17
+        assert f["font_px"] >= 17 if f["kind"] == "caption" else f["font_px"] >= 12
         for sp in f["spans"]:
             assert 0 <= sp["from_frame"] <= sp["to_frame"] < meta["output"]["frames"]
     for n in meta["not_changed"]:
@@ -104,9 +104,9 @@ def test_corrections_say_what_the_talk_says():
     by_id = {f["id"]: f for f in _meta()["fixes"]}
     for f in by_id.values():
         text = f["corrected"]
-        for claim in ("개인정보는 기록되지", "누가 지원받았는지", "발행했습니다", "비트", "개인정보 기록"):
+        for claim in ("개인정보는 기록되지", "누가 지원받았는지", "발행했습니다", "비트", "개인정보 기록", "자동 반납", "AI가 지원을"):
             assert claim not in text, (f["id"], claim)
-        if f["kind"] == "track":
+        if f["kind"] in ("track", "fixed"):
             assert f["shown_text"].startswith("정정 · ")      # 편집에서 고친 문구임을 드러낸다
     assert "규칙" in by_id["caption_rule_based"]["corrected"] and "AI 대신" in by_id["caption_rule_based"]["corrected"]
     assert "새 지급 없이" in by_id["bank_rebound"]["corrected"]
@@ -114,8 +114,11 @@ def test_corrections_say_what_the_talk_says():
     for fid in ("caption_revoke", "issuer_revoke_alert", "caption_closing"):
         assert "지갑 번호" in by_id[fid]["corrected"] and "이름·소득" in by_id[fid]["corrected"]
     assert by_id["privacy_counter"]["corrected"] == "이름·소득 기록"
-    # 카운터·단말 줄은 영상 대부분에 보인다 — 첫 단계(0:09.6) 전에 이미 덮여 있어야 한다
-    for fid in ("privacy_counter", "pos_not_received"):
+    # 위쪽 단계 막대(영상 내내 보임): 1단계 부제는 규칙 기반 녹화, 8단계 부제는 이 녹화에 없는 단계
+    assert "규칙" in by_id["stepbar_find"]["corrected"] and "없음" in by_id["stepbar_expire"]["corrected"]
+    assert by_id["stepbar_find"]["original"] == "AI가 지원을 찾아줌" and by_id["stepbar_expire"]["original"] == "미사용 잔액 자동 반납"
+    # 카운터·단말 줄·단계 막대는 영상 대부분에 보인다 — 첫 단계(0:09.6) 전에 이미 덮여 있어야 한다
+    for fid in ("privacy_counter", "pos_not_received", "stepbar_find", "stepbar_expire"):
         assert by_id[fid]["spans"][0]["from_frame"] < 9.6 * 30
 
 

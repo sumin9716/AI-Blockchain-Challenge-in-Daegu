@@ -15,7 +15,7 @@
   },
   "output": {
     "path": "docs/presentation/시연영상_정정.mp4",
-    "sha256": "9c607715f090f2f622f20e0ec9e09d3f565660226dcc60441831fd9cf9e82197",
+    "sha256": "fca42502d4a00145a0797f22265b689d4570a99051db723b72235d50f8a0b779",
     "width": 1920,
     "height": 1080,
     "fps": 30.0,
@@ -23,14 +23,14 @@
     "pix_fmt": "yuv420p",
     "frames": 6022,
     "duration": 200.733,
-    "size_bytes": 12233327,
+    "size_bytes": 12217228,
     "crf": 22,
     "preset": "slow"
   },
   "poster": {
     "path": "docs/presentation/시연영상_포스터_정정.png",
     "t": 46.5,
-    "sha256": "80102743653acb86454f76499d60410575d9d0a74112b2cd5d12a6dc43994976"
+    "sha256": "22e23be5769e26f647793ba94563592a136bd5cbbf201c70194cd42c54d22d6d"
   },
   "timeline": {
     "path": "docs/presentation/timeline.json",
@@ -338,6 +338,80 @@
         }
       ],
       "leak_frames": []
+    },
+    {
+      "id": "stepbar_find",
+      "place": 7,
+      "script_rows": [
+        "0:09.6–0:25.4 ① 지원 찾기"
+      ],
+      "target": "위쪽 단계 막대 1단계 '지원 찾기'의 부제",
+      "original": "AI가 지원을 찾아줌",
+      "corrected": "녹화는 규칙으로 찾음",
+      "shown_text": "정정 · 녹화는 규칙으로 찾음",
+      "why": "녹화는 규칙 기반 매칭(MATCHING_ENGINE=rule)으로 돌렸다 — 2번(자막)과 같은 이유. 단계 막대는 영상 내내 보여 보이는 프레임 전부를 고쳤다.",
+      "kind": "fixed",
+      "font": "NotoSansCJK-Regular.ttc",
+      "font_px": 12,
+      "text_px_wide": 139,
+      "room_px": 184,
+      "box_at_ref": {
+        "frame": 150,
+        "x0": 38,
+        "y0": 110,
+        "x1": 234,
+        "y1": 133
+      },
+      "frames_covered": 5980,
+      "frames_text": 5980,
+      "frames_edge_only": 0,
+      "positions": 1,
+      "spans": [
+        {
+          "from_frame": 42,
+          "to_frame": 6021,
+          "from": "0:01.4",
+          "to": "3:20.7"
+        }
+      ],
+      "leak_frames": []
+    },
+    {
+      "id": "stepbar_expire",
+      "place": 8,
+      "script_rows": [
+        "0:00.0–0:09.6 시작 화면"
+      ],
+      "target": "위쪽 단계 막대 8단계 '사업 종료·소각'의 부제",
+      "original": "미사용 잔액 자동 반납",
+      "corrected": "잔액 소각(이 녹화엔 없음)",
+      "shown_text": "정정 · 잔액 소각(이 녹화엔 없음)",
+      "why": "이 녹화(시험망 11단계)에는 사업 종료 단계가 없고, 시험망에서 잔액 회수는 실행하지 않았다(9번 ④ '잔액 회수는 미실행'). 원화 반납은 체인 밖 절차(B6) — '자동 반납'은 발표와 어긋난다. 단계 막대는 영상 내내 보여 보이는 프레임 전부를 고쳤다.",
+      "kind": "fixed",
+      "font": "NotoSansCJK-Regular.ttc",
+      "font_px": 12,
+      "text_px_wide": 161,
+      "room_px": 185,
+      "box_at_ref": {
+        "frame": 150,
+        "x0": 1717,
+        "y0": 110,
+        "x1": 1914,
+        "y1": 133
+      },
+      "frames_covered": 5980,
+      "frames_text": 5980,
+      "frames_edge_only": 0,
+      "positions": 1,
+      "spans": [
+        {
+          "from_frame": 42,
+          "to_frame": 6021,
+          "from": "0:01.4",
+          "to": "3:20.7"
+        }
+      ],
+      "leak_frames": []
     }
   ],
   "places": [
@@ -346,7 +420,9 @@
     3,
     4,
     5,
-    6
+    6,
+    7,
+    8
   ],
   "not_changed": [
     {

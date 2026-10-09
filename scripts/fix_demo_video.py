@@ -10,6 +10,8 @@
   4 가게 단말 '받지 않은 정보: 급식 지원 대상 여부'  → 증명 내용 — 단, 지원금 결제인 것은 보임
   5 자막·서구청 알림 '이름이나 개인정보는 기록되지 않습니다'(1:32–1:48) → 이름·소득은 없지만 지갑 번호의 기록은 남는다
   6 마무리 자막 '누가 지원받았는지는 체인에 남지 않았습니다'(3:12–3:21) → 지갑 번호의 지원·결제 기록은 남았다
+  7 위쪽 단계 막대 1단계 부제 'AI가 지원을 찾아줌'(영상 내내 보임)   → 녹화는 규칙으로 찾음
+  8 위쪽 단계 막대 8단계 부제 '미사용 잔액 자동 반납'(영상 내내 보임) → 잔액 소각(이 녹화엔 없음) — 시험망 잔액 회수는 미실행
 
 정직 표기: 덮은 자리는 모두 '정정' 표시(호박색 — 녹화 화면의 경고 알림과 같은 계열)를 달아, 원래 제품 화면이 띄운 문구가 아니라 편집에서
 고친 문구임을 드러낸다. 제품 화면(app/web/demo/app.js)의 문구는 이 스크립트가 바꾸지 않는다.
@@ -17,7 +19,7 @@
 자리 찾기: 녹화 모드는 세 단(지갑·기관·체인)이 따로 부드럽게 스크롤되므로, 고칠 문구의 위치를 프레임마다 찾는다 — 원본의 기준 프레임에서
 잘라 낸 문구 그림(템플릿)을 같은 x 에서 세로로 훑어 정규화 상관(NCC)이 가장 큰 자리를 고른다. 화면 가장자리에 걸려 일부만 보이는
 프레임은 보이는 줄만으로 맞추고, 그때는 글자 없이 덮개만 그린다(잘린 글자가 머리말 위로 넘치지 않게). 자막은 위치가 고정이라
-기준 자막과 같은 프레임에만 얹는다. 같은 자리가 이어지는 프레임끼리 묶어 drawbox/drawtext 의 enable='between(n,a,b)' 로 켠다.
+기준 자막과 같은 프레임에만 얹는다. 위쪽 단계 막대(fixed)도 고정 위치라 자막처럼 기준 문구와 닮은 프레임에만 덮는다. 같은 자리가 이어지는 프레임끼리 묶어 drawbox/drawtext 의 enable='between(n,a,b)' 로 켠다.
 
 실행:  .venv/bin/python scripts/fix_demo_video.py [--check-dir DIR] [--crf 22]
 결과:  docs/presentation/시연영상_정정.mp4 · docs/presentation/시연영상_포스터_정정.png(timeline.json 의 poster_t 프레임)
@@ -75,7 +77,8 @@ LEAK_CAPTION = 0.50
 # ── 고칠 곳 ────────────────────────────────────────────────────────────────────────────────────────────
 # ref_frame/tmpl: 원본에서 템플릿을 잘라 낼 기준 프레임과 사각형(x0, y0, x1, y1 — x1·y1 미포함).
 # box: 기준 프레임에서 덮을 사각형(같은 좌표계). 찾은 위치만큼 함께 옮긴다. text_x: 글자 시작 x(같은 좌표계).
-# kind: track(스크롤 따라 찾음) · caption(아래 자막 띠 — 고정 위치, 기준 자막과 같은 프레임에만).
+# kind: track(스크롤 따라 찾음) · caption(아래 자막 띠 — 고정 위치, 기준 자막과 같은 프레임에만)
+#       · fixed(위쪽 단계 막대 — 스크롤 창 밖 고정 위치, 기준 문구와 닮은 프레임에만. 그리기는 track 과 같은 '정정' 덮개).
 FIXES: List[dict] = [
     {
         "id": "privacy_counter",
@@ -164,6 +167,32 @@ FIXES: List[dict] = [
         "kind": "caption",
         "ref_frame": 5900, "tmpl": [60, 1028, 1690, 1064],
         "box": [62, 1022, 1662, 1070], "text_x": 120, "font": "serif_bold", "size": 17,
+    },
+    {
+        "id": "stepbar_find",
+        "place": 7,
+        "script_rows": ["0:09.6–0:25.4 ① 지원 찾기"],
+        "target": "위쪽 단계 막대 1단계 '지원 찾기'의 부제",
+        "original": "AI가 지원을 찾아줌",
+        "corrected": "녹화는 규칙으로 찾음",
+        "why": "녹화는 규칙 기반 매칭(MATCHING_ENGINE=rule)으로 돌렸다 — 2번(자막)과 같은 이유. 단계 막대는 영상 내내 보여 보이는 프레임 전부를 고쳤다.",
+        "kind": "fixed",
+        "ref_frame": 150, "tmpl": [40, 113, 150, 129],
+        "box": [38, 110, 234, 133], "text_x": 44, "font": "sans", "size": 12, "edge": 0,
+        "prefix": "정정 · ",
+    },
+    {
+        "id": "stepbar_expire",
+        "place": 8,
+        "script_rows": ["0:00.0–0:09.6 시작 화면"],
+        "target": "위쪽 단계 막대 8단계 '사업 종료·소각'의 부제",
+        "original": "미사용 잔액 자동 반납",
+        "corrected": "잔액 소각(이 녹화엔 없음)",
+        "why": "이 녹화(시험망 11단계)에는 사업 종료 단계가 없고, 시험망에서 잔액 회수는 실행하지 않았다(9번 ④ '잔액 회수는 미실행'). 원화 반납은 체인 밖 절차(B6) — '자동 반납'은 발표와 어긋난다. 단계 막대는 영상 내내 보여 보이는 프레임 전부를 고쳤다.",
+        "kind": "fixed",
+        "ref_frame": 150, "tmpl": [1719, 113, 1830, 129],
+        "box": [1717, 110, 1914, 133], "text_x": 1723, "font": "sans", "size": 12, "edge": 0,
+        "prefix": "정정 · ",
     },
 ]
 
@@ -301,7 +330,7 @@ def track(src: Path, n_frames: int, templates: Dict[str, Template]) -> Dict[str,
     for n, f in enumerate(iter_gray(src)):
         for fid, t in templates.items():
             fx = fixes[fid]
-            if fx["kind"] == "caption":
+            if fx["kind"] in ("caption", "fixed"):
                 S = f[t.y0:t.y0 + t.h, t.x0:t.x0 + t.w].astype(np.float32)
                 Sz = S - S.mean()
                 den = float(np.sqrt((Sz * Sz).sum())) * t.norm
@@ -452,7 +481,7 @@ def leak_check(out: Path, templates: Dict[str, Template]) -> Dict[str, List[int]
     for n, f in enumerate(iter_gray(out)):
         for fid, t in templates.items():
             fx = fixes[fid]
-            if fx["kind"] == "caption":
+            if fx["kind"] in ("caption", "fixed"):
                 S = f[t.y0:t.y0 + t.h, t.x0:t.x0 + t.w].astype(np.float32)
                 Sz = S - S.mean()
                 den = float(np.sqrt((Sz * Sz).sum())) * t.norm
