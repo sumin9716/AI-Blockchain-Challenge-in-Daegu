@@ -162,6 +162,13 @@ def write_js(evidence: dict, path: Path) -> None:
     path.write_text(JS_PREFIX + json.dumps(evidence, ensure_ascii=False, indent=1) + ";\n", encoding="utf-8")
 
 
+def read_js(path: Path) -> dict:
+    """write_js 가 쓴 파일을 다시 읽는다(덱 빌더 build_deck.js 의 loadEvidence 와 같은 규칙)."""
+    src = Path(path).read_text(encoding="utf-8")
+    start = src.index(JS_PREFIX) + len(JS_PREFIX)
+    return json.loads(src[start:src.rindex(";")])
+
+
 def write_md(evidence: dict, path: Path) -> None:
     s = evidence["summary"]
     lines = [

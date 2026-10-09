@@ -1,0 +1,7831 @@
+{
+ "note": "합성 데이터 기준 — 실제 부정사용 탐지 성능이 아님. IF 조건(outlier)을 정지 권고 규칙에서 뺀 판과 지금 판을 같은 조건·같은 시드로 비교한 것 — 탐지기(app/fraud.py)는 바꾸지 않았고, '규칙만' 판은 이 스크립트 안에서 detect 결과의 이유(reasons)로 등급만 다시 매긴 비교용이다",
+ "generated": "2026-10-09",
+ "source": {
+  "git": "c2a3e8e",
+  "git_dirty": true,
+  "dirty_sources": [
+   "scripts/eval_if_ablation.py"
+  ],
+  "sha256": {
+   "app/fraud.py": "c31d81eb08f050c0172fe65b468f3955a8ad61fcd79f2f0010db6ad189cdecd0",
+   "scripts/eval_if_ablation.py": "1f34334deddfbeb7f45cb6806206ed743bbe04e13d9ece1a2b34936e887054a3",
+   "scripts/eval_metrics.py": "f7c51179a60684a007ff5a77ded80416a29d368239545f707f352d7ce27ab338",
+   "scripts/eval_redteam.py": "e11966d34887154099149f7a7f3ce5777ec98076c1dbb467bcd14820d6738f91",
+   "scripts/ai_metrics_common.py": "55c92600ed5bf31a626ecda73b50a1384ffb258ae74d32d37dc758654f9696da",
+   "scripts/redteam_sim.py": "82808ee6095541a3a4be0cf2929c0e3771ad91055a797a031e74777eda19aa58"
+  },
+  "note": "sha256 은 실행된 소스 파일 내용 — tests/test_if_ablation.py 가 지금 파일과 대조한다(커밋 해시는 결과를 담은 커밋보다 앞설 수밖에 없음)"
+ },
+ "detector_changed": false,
+ "args": {
+  "seeds": 30,
+  "bootstrap": 1000,
+  "conditions": [
+   "base",
+   "camo_100",
+   "camo_50",
+   "camo_30",
+   "camo_20",
+   "camo_10",
+   "evasive_base",
+   "evasive_camo_100",
+   "evasive_camo_50",
+   "base_nochild",
+   "camo_100_nochild",
+   "camo_50_nochild",
+   "evasive_base_nochild",
+   "evasive_camo_100_nochild",
+   "profile_official",
+   "profile_official_camo_50"
+  ],
+  "redteam_conditions": [
+   "redteam_base",
+   "redteam_camo_100",
+   "redteam_camo_50"
+  ],
+  "rng": "numpy.random.default_rng(0)"
+ },
+ "seeds": 30,
+ "versions": {
+  "current": {
+   "label": "지금 판 (IF 조건 포함)",
+   "rule": "정지 권고 = outlier ∧ (evidence ≥ 2 ∨ decisive) — app/fraud.py detect 그대로",
+   "score_def": "(c) 등급 L(3·2·1·0) + 0.999 × IF 백분위 — docs/ai/metrics.json 의 level 점수와 같다"
+  },
+  "rule_only": {
+   "label": "규칙만 (IF 조건 뺌)",
+   "rule": "정지 권고 = evidence ≥ 2 ∨ decisive — IF 조건 없음, '참고' 등급 없음(정상)",
+   "score_def": "(c_rule) 등급 L′(3·2·0) + 규칙 점수/100 — IF 를 전혀 쓰지 않는다(이유 없는 가맹점은 모두 동률)"
+  }
+ },
+ "diagnostic_scores": {
+  "s_rule_if": "(진단) 규칙만 등급 L′ + 0.999 × IF 백분위 — IF 를 조건에서만 빼고 순서에는 남긴 판(조건 효과와 순서 효과를 가르려고)",
+  "rule": "(b) 규칙 점수 = 이유 수 + 최대 z/20 — IF 무관, 두 판 공통",
+  "anomaly_pct": "(a) IF 백분위 — 두 판 공통"
+ },
+ "definitions": {
+  "evidence": "이유(reasons) 수 — 업종 안 z ≥ 4 이고 절대 하한 이상인 특징 (IF 와 무관)",
+  "decisive": "강한 증거(건수 특징) 하나의 z ≥ 8.0",
+  "outlier": "그 달 IF 이상 점수가 90% 분위수 이상(상위 10%)",
+  "suspend": "정지 권고 — 맞힌 수 = 부정 가맹점-월 중 정지 권고, 오권고 = 정상(주의 사례 포함) 가맹점-월 중 정지 권고",
+  "review_only": "확인 필요(정지 권고 아님) 등급만",
+  "review_queue": "확인 필요 이상(정지 권고 + 확인 필요) = 이유 1개 이상 — IF 와 무관해 두 판이 같아야 한다",
+  "population": "합성 = scored(판정 대상, metrics.json 과 같음) · 레드팀 = all(전체 120곳, 판정 보류 = 정상 · redteam.json 과 같음)",
+  "unit": "가맹점-월 (시드 하나 = 독립인 한 달, 가맹점 120곳 · 한 달 양성 4곳)"
+ },
+ "conditions": [
+  {
+   "id": "base",
+   "kind": "synthetic",
+   "label": "기본",
+   "params": {
+    "camouflage": false,
+    "intensity": 1.0,
+    "split_style": "limit",
+    "children": true,
+    "profile": null
+   },
+   "population": "scored",
+   "n": 3313,
+   "pos": 120,
+   "neg": 3193,
+   "prevalence": 0.0362,
+   "unscored": {
+    "n": 0,
+    "pos": 0
+   },
+   "versions": {
+    "current": {
+     "suspend": {
+      "tp": 120,
+      "fp": 0,
+      "fn": 0,
+      "tn": 3193,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 1.0,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.9697,
+       1.0
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 0,
+      "fp": 50,
+      "fn": 120,
+      "tn": 3143,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 20,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.667,
+      "recall": 0.0,
+      "precision": 0.0,
+      "fpr": 0.0157
+     },
+     "review_queue": {
+      "tp": 120,
+      "fp": 50,
+      "fn": 0,
+      "tn": 3143,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 20,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.667,
+      "recall": 1.0,
+      "precision": 0.7059,
+      "fpr": 0.0157
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 120
+      },
+      "benign_edge": {
+       "정상": 23,
+       "확인 필요": 30,
+       "참고": 7
+      },
+      "normal": {
+       "정상": 2943,
+       "참고": 170,
+       "확인 필요": 20
+      }
+     },
+     "auc": {
+      "roc": 1.0,
+      "ap": 1.0,
+      "roc_ci": [
+       1.0,
+       1.0
+      ],
+      "ap_ci": [
+       1.0,
+       1.0
+      ]
+     }
+    },
+    "rule_only": {
+     "suspend": {
+      "tp": 120,
+      "fp": 0,
+      "fn": 0,
+      "tn": 3193,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 1.0,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.9697,
+       1.0
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 0,
+      "fp": 50,
+      "fn": 120,
+      "tn": 3143,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 20,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.667,
+      "recall": 0.0,
+      "precision": 0.0,
+      "fpr": 0.0157
+     },
+     "review_queue": {
+      "tp": 120,
+      "fp": 50,
+      "fn": 0,
+      "tn": 3143,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 20,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.667,
+      "recall": 1.0,
+      "precision": 0.7059,
+      "fpr": 0.0157
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 120
+      },
+      "benign_edge": {
+       "정상": 30,
+       "확인 필요": 30
+      },
+      "normal": {
+       "정상": 3113,
+       "확인 필요": 20
+      }
+     },
+     "auc": {
+      "roc": 1.0,
+      "ap": 1.0,
+      "roc_ci": [
+       1.0,
+       1.0
+      ],
+      "ap_ci": [
+       1.0,
+       1.0
+      ]
+     }
+    }
+   },
+   "diagnostic_auc": {
+    "s_rule_if": {
+     "roc": 1.0,
+     "ap": 1.0,
+     "roc_ci": [
+      1.0,
+      1.0
+     ],
+     "ap_ci": [
+      1.0,
+      1.0
+     ]
+    },
+    "rule": {
+     "roc": 1.0,
+     "ap": 1.0,
+     "roc_ci": [
+      1.0,
+      1.0
+     ],
+     "ap_ci": [
+      1.0,
+      1.0
+     ]
+    },
+    "anomaly_pct": {
+     "roc": 1.0,
+     "ap": 1.0,
+     "roc_ci": [
+      1.0,
+      1.0
+     ],
+     "ap_ci": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "delta_rule_only_minus_current": {
+    "suspend_tp": 0,
+    "suspend_fp": 0,
+    "suspend_fp_normal": 0,
+    "suspend_fp_benign_edge": 0,
+    "suspend_per_pattern": {
+     "card_cashing": 0,
+     "split_payment": 0,
+     "month_end_drain": 0
+    },
+    "ap": 0.0,
+    "ap_ci_paired": [
+     0.0,
+     0.0
+    ],
+    "roc": 0.0,
+    "roc_ci_paired": [
+     0.0,
+     0.0
+    ]
+   },
+   "if_condition_effect": {
+    "note": "규칙 조건(evidence ≥ 2 ∨ decisive)을 채운 가맹점 중 IF 상위 10%(outlier) 밖이라 지금 판에서 정지 권고가 아닌(확인 필요로 내려간) 곳",
+    "rule_eligible": {
+     "fraud": 120,
+     "benign_edge": 0,
+     "normal": 0
+    },
+    "rule_eligible_outlier": [
+     120,
+     120
+    ],
+    "rule_eligible_min_anomaly_pct": {
+     "fraud": 0.9709,
+     "benign_edge": null,
+     "normal": null
+    },
+    "rule_eligible_min_anomaly_pct_note": "규칙 조건을 채운 가맹점의 그 달 IF 백분위 최솟값 — 0.9 근처면 IF 조건이 곧 걸리기 시작한다는 뜻(여유)",
+    "blocked_by_if": {
+     "fraud_by_pattern": {
+      "card_cashing": 0,
+      "split_payment": 0,
+      "month_end_drain": 0
+     },
+     "benign_edge_by_case": {},
+     "normal": 0,
+     "normal_reasons": {},
+     "levels_in_current": {}
+    },
+    "current_suspend_not_in_rule_only": 0,
+    "note_level_becomes_normal": {
+     "fraud": 0,
+     "benign_edge": 7,
+     "normal": 170
+    },
+    "note_level_becomes_normal_note": "'참고'(outlier 인데 이유 없음)는 검토 대기열에 오르지 않아 운영점 수치에는 영향이 없다 — 순위(PR AUC)에만 영향"
+   },
+   "fraud_tx_share_median_by_pattern": {
+    "card_cashing": 1.0,
+    "split_payment": 1.0,
+    "month_end_drain": 1.0
+   }
+  },
+  {
+   "id": "camo_100",
+   "kind": "synthetic",
+   "label": "위장 100%",
+   "params": {
+    "camouflage": true,
+    "intensity": 1.0,
+    "split_style": "limit",
+    "children": true,
+    "profile": null
+   },
+   "population": "scored",
+   "n": 3194,
+   "pos": 120,
+   "neg": 3074,
+   "prevalence": 0.0376,
+   "unscored": {
+    "n": 0,
+    "pos": 0
+   },
+   "versions": {
+    "current": {
+     "suspend": {
+      "tp": 120,
+      "fp": 0,
+      "fn": 0,
+      "tn": 3074,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 1.0,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.9697,
+       1.0
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 0,
+      "fp": 35,
+      "fn": 120,
+      "tn": 3039,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 5,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.167,
+      "recall": 0.0,
+      "precision": 0.0,
+      "fpr": 0.0114
+     },
+     "review_queue": {
+      "tp": 120,
+      "fp": 35,
+      "fn": 0,
+      "tn": 3039,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 5,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.167,
+      "recall": 1.0,
+      "precision": 0.7742,
+      "fpr": 0.0114
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 120
+      },
+      "benign_edge": {
+       "정상": 27,
+       "확인 필요": 30,
+       "참고": 3
+      },
+      "normal": {
+       "정상": 2835,
+       "참고": 174,
+       "확인 필요": 5
+      }
+     },
+     "auc": {
+      "roc": 1.0,
+      "ap": 1.0,
+      "roc_ci": [
+       1.0,
+       1.0
+      ],
+      "ap_ci": [
+       1.0,
+       1.0
+      ]
+     }
+    },
+    "rule_only": {
+     "suspend": {
+      "tp": 120,
+      "fp": 0,
+      "fn": 0,
+      "tn": 3074,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 1.0,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.9697,
+       1.0
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 0,
+      "fp": 35,
+      "fn": 120,
+      "tn": 3039,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 5,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.167,
+      "recall": 0.0,
+      "precision": 0.0,
+      "fpr": 0.0114
+     },
+     "review_queue": {
+      "tp": 120,
+      "fp": 35,
+      "fn": 0,
+      "tn": 3039,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 5,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.167,
+      "recall": 1.0,
+      "precision": 0.7742,
+      "fpr": 0.0114
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 120
+      },
+      "benign_edge": {
+       "정상": 30,
+       "확인 필요": 30
+      },
+      "normal": {
+       "정상": 3009,
+       "확인 필요": 5
+      }
+     },
+     "auc": {
+      "roc": 1.0,
+      "ap": 1.0,
+      "roc_ci": [
+       1.0,
+       1.0
+      ],
+      "ap_ci": [
+       1.0,
+       1.0
+      ]
+     }
+    }
+   },
+   "diagnostic_auc": {
+    "s_rule_if": {
+     "roc": 1.0,
+     "ap": 1.0,
+     "roc_ci": [
+      1.0,
+      1.0
+     ],
+     "ap_ci": [
+      1.0,
+      1.0
+     ]
+    },
+    "rule": {
+     "roc": 0.9999,
+     "ap": 0.9983,
+     "roc_ci": [
+      0.9997,
+      1.0
+     ],
+     "ap_ci": [
+      0.9947,
+      1.0
+     ]
+    },
+    "anomaly_pct": {
+     "roc": 1.0,
+     "ap": 1.0,
+     "roc_ci": [
+      1.0,
+      1.0
+     ],
+     "ap_ci": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "delta_rule_only_minus_current": {
+    "suspend_tp": 0,
+    "suspend_fp": 0,
+    "suspend_fp_normal": 0,
+    "suspend_fp_benign_edge": 0,
+    "suspend_per_pattern": {
+     "card_cashing": 0,
+     "split_payment": 0,
+     "month_end_drain": 0
+    },
+    "ap": 0.0,
+    "ap_ci_paired": [
+     -0.0,
+     0.0
+    ],
+    "roc": 0.0,
+    "roc_ci_paired": [
+     0.0,
+     0.0
+    ]
+   },
+   "if_condition_effect": {
+    "note": "규칙 조건(evidence ≥ 2 ∨ decisive)을 채운 가맹점 중 IF 상위 10%(outlier) 밖이라 지금 판에서 정지 권고가 아닌(확인 필요로 내려간) 곳",
+    "rule_eligible": {
+     "fraud": 120,
+     "benign_edge": 0,
+     "normal": 0
+    },
+    "rule_eligible_outlier": [
+     120,
+     120
+    ],
+    "rule_eligible_min_anomaly_pct": {
+     "fraud": 0.9706,
+     "benign_edge": null,
+     "normal": null
+    },
+    "rule_eligible_min_anomaly_pct_note": "규칙 조건을 채운 가맹점의 그 달 IF 백분위 최솟값 — 0.9 근처면 IF 조건이 곧 걸리기 시작한다는 뜻(여유)",
+    "blocked_by_if": {
+     "fraud_by_pattern": {
+      "card_cashing": 0,
+      "split_payment": 0,
+      "month_end_drain": 0
+     },
+     "benign_edge_by_case": {},
+     "normal": 0,
+     "normal_reasons": {},
+     "levels_in_current": {}
+    },
+    "current_suspend_not_in_rule_only": 0,
+    "note_level_becomes_normal": {
+     "fraud": 0,
+     "benign_edge": 3,
+     "normal": 174
+    },
+    "note_level_becomes_normal_note": "'참고'(outlier 인데 이유 없음)는 검토 대기열에 오르지 않아 운영점 수치에는 영향이 없다 — 순위(PR AUC)에만 영향"
+   },
+   "fraud_tx_share_median_by_pattern": {
+    "card_cashing": 0.2436,
+    "split_payment": 0.1901,
+    "month_end_drain": 0.8163
+   }
+  },
+  {
+   "id": "camo_50",
+   "kind": "synthetic",
+   "label": "위장 50%",
+   "params": {
+    "camouflage": true,
+    "intensity": 0.5,
+    "split_style": "limit",
+    "children": true,
+    "profile": null
+   },
+   "population": "scored",
+   "n": 3194,
+   "pos": 120,
+   "neg": 3074,
+   "prevalence": 0.0376,
+   "unscored": {
+    "n": 0,
+    "pos": 0
+   },
+   "versions": {
+    "current": {
+     "suspend": {
+      "tp": 103,
+      "fp": 0,
+      "fn": 17,
+      "tn": 3074,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        13,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.8583,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.7829,
+       0.9153
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 12,
+      "fp": 37,
+      "fn": 108,
+      "tn": 3037,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        12,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 7,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.233,
+      "recall": 0.1,
+      "precision": 0.2449,
+      "fpr": 0.012
+     },
+     "review_queue": {
+      "tp": 115,
+      "fp": 37,
+      "fn": 5,
+      "tn": 3037,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        25,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 7,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.233,
+      "recall": 0.9583,
+      "precision": 0.7566,
+      "fpr": 0.012
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 103,
+       "확인 필요": 12,
+       "참고": 5
+      },
+      "benign_edge": {
+       "정상": 27,
+       "확인 필요": 30,
+       "참고": 3
+      },
+      "normal": {
+       "정상": 2835,
+       "참고": 172,
+       "확인 필요": 7
+      }
+     },
+     "auc": {
+      "roc": 0.9995,
+      "ap": 0.9901,
+      "roc_ci": [
+       0.9991,
+       0.9998
+      ],
+      "ap_ci": [
+       0.9819,
+       0.9963
+      ]
+     }
+    },
+    "rule_only": {
+     "suspend": {
+      "tp": 103,
+      "fp": 0,
+      "fn": 17,
+      "tn": 3074,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        13,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.8583,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.7829,
+       0.9153
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 12,
+      "fp": 37,
+      "fn": 108,
+      "tn": 3037,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        12,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 7,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.233,
+      "recall": 0.1,
+      "precision": 0.2449,
+      "fpr": 0.012
+     },
+     "review_queue": {
+      "tp": 115,
+      "fp": 37,
+      "fn": 5,
+      "tn": 3037,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        25,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 7,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.233,
+      "recall": 0.9583,
+      "precision": 0.7566,
+      "fpr": 0.012
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 103,
+       "확인 필요": 12,
+       "정상": 5
+      },
+      "benign_edge": {
+       "정상": 30,
+       "확인 필요": 30
+      },
+      "normal": {
+       "정상": 3007,
+       "확인 필요": 7
+      }
+     },
+     "auc": {
+      "roc": 0.9778,
+      "ap": 0.936,
+      "roc_ci": [
+       0.9609,
+       0.9907
+      ],
+      "ap_ci": [
+       0.9037,
+       0.963
+      ]
+     }
+    }
+   },
+   "diagnostic_auc": {
+    "s_rule_if": {
+     "roc": 0.9995,
+     "ap": 0.9901,
+     "roc_ci": [
+      0.9991,
+      0.9998
+     ],
+     "ap_ci": [
+      0.9819,
+      0.9963
+     ]
+    },
+    "rule": {
+     "roc": 0.9744,
+     "ap": 0.8151,
+     "roc_ci": [
+      0.9574,
+      0.9876
+     ],
+     "ap_ci": [
+      0.7724,
+      0.8532
+     ]
+    },
+    "anomaly_pct": {
+     "roc": 1.0,
+     "ap": 1.0,
+     "roc_ci": [
+      1.0,
+      1.0
+     ],
+     "ap_ci": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "delta_rule_only_minus_current": {
+    "suspend_tp": 0,
+    "suspend_fp": 0,
+    "suspend_fp_normal": 0,
+    "suspend_fp_benign_edge": 0,
+    "suspend_per_pattern": {
+     "card_cashing": 0,
+     "split_payment": 0,
+     "month_end_drain": 0
+    },
+    "ap": -0.0541,
+    "ap_ci_paired": [
+     -0.0788,
+     -0.0333
+    ],
+    "roc": -0.0217,
+    "roc_ci_paired": [
+     -0.0382,
+     -0.0091
+    ]
+   },
+   "if_condition_effect": {
+    "note": "규칙 조건(evidence ≥ 2 ∨ decisive)을 채운 가맹점 중 IF 상위 10%(outlier) 밖이라 지금 판에서 정지 권고가 아닌(확인 필요로 내려간) 곳",
+    "rule_eligible": {
+     "fraud": 103,
+     "benign_edge": 0,
+     "normal": 0
+    },
+    "rule_eligible_outlier": [
+     103,
+     103
+    ],
+    "rule_eligible_min_anomaly_pct": {
+     "fraud": 0.9709,
+     "benign_edge": null,
+     "normal": null
+    },
+    "rule_eligible_min_anomaly_pct_note": "규칙 조건을 채운 가맹점의 그 달 IF 백분위 최솟값 — 0.9 근처면 IF 조건이 곧 걸리기 시작한다는 뜻(여유)",
+    "blocked_by_if": {
+     "fraud_by_pattern": {
+      "card_cashing": 0,
+      "split_payment": 0,
+      "month_end_drain": 0
+     },
+     "benign_edge_by_case": {},
+     "normal": 0,
+     "normal_reasons": {},
+     "levels_in_current": {}
+    },
+    "current_suspend_not_in_rule_only": 0,
+    "note_level_becomes_normal": {
+     "fraud": 5,
+     "benign_edge": 3,
+     "normal": 172
+    },
+    "note_level_becomes_normal_note": "'참고'(outlier 인데 이유 없음)는 검토 대기열에 오르지 않아 운영점 수치에는 영향이 없다 — 순위(PR AUC)에만 영향"
+   },
+   "fraud_tx_share_median_by_pattern": {
+    "card_cashing": 0.1421,
+    "split_payment": 0.1132,
+    "month_end_drain": 0.7003
+   }
+  },
+  {
+   "id": "camo_30",
+   "kind": "synthetic",
+   "label": "위장 30%",
+   "params": {
+    "camouflage": true,
+    "intensity": 0.3,
+    "split_style": "limit",
+    "children": true,
+    "profile": null
+   },
+   "population": "scored",
+   "n": 3194,
+   "pos": 120,
+   "neg": 3074,
+   "prevalence": 0.0376,
+   "unscored": {
+    "n": 0,
+    "pos": 0
+   },
+   "versions": {
+    "current": {
+     "suspend": {
+      "tp": 89,
+      "fp": 0,
+      "fn": 31,
+      "tn": 3074,
+      "per_pattern": {
+       "card_cashing": [
+        59,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.7417,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.6538,
+       0.8172
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 4,
+      "fp": 39,
+      "fn": 116,
+      "tn": 3035,
+      "per_pattern": {
+       "card_cashing": [
+        1,
+        60
+       ],
+       "split_payment": [
+        3,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 9,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.3,
+      "recall": 0.0333,
+      "precision": 0.093,
+      "fpr": 0.0127
+     },
+     "review_queue": {
+      "tp": 93,
+      "fp": 39,
+      "fn": 27,
+      "tn": 3035,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        3,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 9,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.3,
+      "recall": 0.775,
+      "precision": 0.7045,
+      "fpr": 0.0127
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 89,
+       "참고": 24,
+       "확인 필요": 4,
+       "정상": 3
+      },
+      "benign_edge": {
+       "정상": 28,
+       "확인 필요": 30,
+       "참고": 2
+      },
+      "normal": {
+       "정상": 2830,
+       "참고": 175,
+       "확인 필요": 9
+      }
+     },
+     "auc": {
+      "roc": 0.9925,
+      "ap": 0.9222,
+      "roc_ci": [
+       0.9868,
+       0.9966
+      ],
+      "ap_ci": [
+       0.9024,
+       0.9397
+      ]
+     }
+    },
+    "rule_only": {
+     "suspend": {
+      "tp": 89,
+      "fp": 0,
+      "fn": 31,
+      "tn": 3074,
+      "per_pattern": {
+       "card_cashing": [
+        59,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.7417,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.6538,
+       0.8172
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 4,
+      "fp": 39,
+      "fn": 116,
+      "tn": 3035,
+      "per_pattern": {
+       "card_cashing": [
+        1,
+        60
+       ],
+       "split_payment": [
+        3,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 9,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.3,
+      "recall": 0.0333,
+      "precision": 0.093,
+      "fpr": 0.0127
+     },
+     "review_queue": {
+      "tp": 93,
+      "fp": 39,
+      "fn": 27,
+      "tn": 3035,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        3,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 9,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.3,
+      "recall": 0.775,
+      "precision": 0.7045,
+      "fpr": 0.0127
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 89,
+       "정상": 27,
+       "확인 필요": 4
+      },
+      "benign_edge": {
+       "정상": 30,
+       "확인 필요": 30
+      },
+      "normal": {
+       "정상": 3005,
+       "확인 필요": 9
+      }
+     },
+     "auc": {
+      "roc": 0.8857,
+      "ap": 0.7741,
+      "roc_ci": [
+       0.8733,
+       0.9021
+      ],
+      "ap_ci": [
+       0.7571,
+       0.7945
+      ]
+     }
+    }
+   },
+   "diagnostic_auc": {
+    "s_rule_if": {
+     "roc": 0.9925,
+     "ap": 0.9222,
+     "roc_ci": [
+      0.9868,
+      0.9966
+     ],
+     "ap_ci": [
+      0.9024,
+      0.9397
+     ]
+    },
+    "rule": {
+     "roc": 0.8804,
+     "ap": 0.5961,
+     "roc_ci": [
+      0.8681,
+      0.8967
+     ],
+     "ap_ci": [
+      0.5795,
+      0.6189
+     ]
+    },
+    "anomaly_pct": {
+     "roc": 0.9946,
+     "ap": 0.9643,
+     "roc_ci": [
+      0.9886,
+      0.9989
+     ],
+     "ap_ci": [
+      0.9345,
+      0.9885
+     ]
+    }
+   },
+   "delta_rule_only_minus_current": {
+    "suspend_tp": 0,
+    "suspend_fp": 0,
+    "suspend_fp_normal": 0,
+    "suspend_fp_benign_edge": 0,
+    "suspend_per_pattern": {
+     "card_cashing": 0,
+     "split_payment": 0,
+     "month_end_drain": 0
+    },
+    "ap": -0.1481,
+    "ap_ci_paired": [
+     -0.1623,
+     -0.1307
+    ],
+    "roc": -0.1068,
+    "roc_ci_paired": [
+     -0.1186,
+     -0.092
+    ]
+   },
+   "if_condition_effect": {
+    "note": "규칙 조건(evidence ≥ 2 ∨ decisive)을 채운 가맹점 중 IF 상위 10%(outlier) 밖이라 지금 판에서 정지 권고가 아닌(확인 필요로 내려간) 곳",
+    "rule_eligible": {
+     "fraud": 89,
+     "benign_edge": 0,
+     "normal": 0
+    },
+    "rule_eligible_outlier": [
+     89,
+     89
+    ],
+    "rule_eligible_min_anomaly_pct": {
+     "fraud": 0.9709,
+     "benign_edge": null,
+     "normal": null
+    },
+    "rule_eligible_min_anomaly_pct_note": "규칙 조건을 채운 가맹점의 그 달 IF 백분위 최솟값 — 0.9 근처면 IF 조건이 곧 걸리기 시작한다는 뜻(여유)",
+    "blocked_by_if": {
+     "fraud_by_pattern": {
+      "card_cashing": 0,
+      "split_payment": 0,
+      "month_end_drain": 0
+     },
+     "benign_edge_by_case": {},
+     "normal": 0,
+     "normal_reasons": {},
+     "levels_in_current": {}
+    },
+    "current_suspend_not_in_rule_only": 0,
+    "note_level_becomes_normal": {
+     "fraud": 24,
+     "benign_edge": 2,
+     "normal": 175
+    },
+    "note_level_becomes_normal_note": "'참고'(outlier 인데 이유 없음)는 검토 대기열에 오르지 않아 운영점 수치에는 영향이 없다 — 순위(PR AUC)에만 영향"
+   },
+   "fraud_tx_share_median_by_pattern": {
+    "card_cashing": 0.0867,
+    "split_payment": 0.0687,
+    "month_end_drain": 0.5462
+   }
+  },
+  {
+   "id": "camo_20",
+   "kind": "synthetic",
+   "label": "위장 20%",
+   "params": {
+    "camouflage": true,
+    "intensity": 0.2,
+    "split_style": "limit",
+    "children": true,
+    "profile": null
+   },
+   "population": "scored",
+   "n": 3194,
+   "pos": 120,
+   "neg": 3074,
+   "prevalence": 0.0376,
+   "unscored": {
+    "n": 0,
+    "pos": 0
+   },
+   "versions": {
+    "current": {
+     "suspend": {
+      "tp": 60,
+      "fp": 0,
+      "fn": 60,
+      "tn": 3074,
+      "per_pattern": {
+       "card_cashing": [
+        30,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.5,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.4074,
+       0.5926
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 16,
+      "fp": 39,
+      "fn": 104,
+      "tn": 3035,
+      "per_pattern": {
+       "card_cashing": [
+        13,
+        60
+       ],
+       "split_payment": [
+        3,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 9,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.3,
+      "recall": 0.1333,
+      "precision": 0.2909,
+      "fpr": 0.0127
+     },
+     "review_queue": {
+      "tp": 76,
+      "fp": 39,
+      "fn": 44,
+      "tn": 3035,
+      "per_pattern": {
+       "card_cashing": [
+        43,
+        60
+       ],
+       "split_payment": [
+        3,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 9,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.3,
+      "recall": 0.6333,
+      "precision": 0.6609,
+      "fpr": 0.0127
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 60,
+       "확인 필요": 16,
+       "참고": 40,
+       "정상": 4
+      },
+      "benign_edge": {
+       "정상": 27,
+       "확인 필요": 30,
+       "참고": 3
+      },
+      "normal": {
+       "정상": 2831,
+       "참고": 174,
+       "확인 필요": 9
+      }
+     },
+     "auc": {
+      "roc": 0.9897,
+      "ap": 0.8738,
+      "roc_ci": [
+       0.9833,
+       0.9947
+      ],
+      "ap_ci": [
+       0.8423,
+       0.906
+      ]
+     }
+    },
+    "rule_only": {
+     "suspend": {
+      "tp": 60,
+      "fp": 0,
+      "fn": 60,
+      "tn": 3074,
+      "per_pattern": {
+       "card_cashing": [
+        30,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.5,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.4074,
+       0.5926
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 16,
+      "fp": 39,
+      "fn": 104,
+      "tn": 3035,
+      "per_pattern": {
+       "card_cashing": [
+        13,
+        60
+       ],
+       "split_payment": [
+        3,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 9,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.3,
+      "recall": 0.1333,
+      "precision": 0.2909,
+      "fpr": 0.0127
+     },
+     "review_queue": {
+      "tp": 76,
+      "fp": 39,
+      "fn": 44,
+      "tn": 3035,
+      "per_pattern": {
+       "card_cashing": [
+        43,
+        60
+       ],
+       "split_payment": [
+        3,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 9,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.3,
+      "recall": 0.6333,
+      "precision": 0.6609,
+      "fpr": 0.0127
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 60,
+       "확인 필요": 16,
+       "정상": 44
+      },
+      "benign_edge": {
+       "정상": 30,
+       "확인 필요": 30
+      },
+      "normal": {
+       "정상": 3005,
+       "확인 필요": 9
+      }
+     },
+     "auc": {
+      "roc": 0.8129,
+      "ap": 0.6051,
+      "roc_ci": [
+       0.7836,
+       0.843
+      ],
+      "ap_ci": [
+       0.5583,
+       0.6598
+      ]
+     }
+    }
+   },
+   "diagnostic_auc": {
+    "s_rule_if": {
+     "roc": 0.9897,
+     "ap": 0.8738,
+     "roc_ci": [
+      0.9833,
+      0.9947
+     ],
+     "ap_ci": [
+      0.8423,
+      0.906
+     ]
+    },
+    "rule": {
+     "roc": 0.8099,
+     "ap": 0.4718,
+     "roc_ci": [
+      0.781,
+      0.8394
+     ],
+     "ap_ci": [
+      0.4357,
+      0.5191
+     ]
+    },
+    "anomaly_pct": {
+     "roc": 0.9933,
+     "ap": 0.9527,
+     "roc_ci": [
+      0.9864,
+      0.9985
+     ],
+     "ap_ci": [
+      0.9203,
+      0.9808
+     ]
+    }
+   },
+   "delta_rule_only_minus_current": {
+    "suspend_tp": 0,
+    "suspend_fp": 0,
+    "suspend_fp_normal": 0,
+    "suspend_fp_benign_edge": 0,
+    "suspend_per_pattern": {
+     "card_cashing": 0,
+     "split_payment": 0,
+     "month_end_drain": 0
+    },
+    "ap": -0.2686,
+    "ap_ci_paired": [
+     -0.3039,
+     -0.2275
+    ],
+    "roc": -0.1768,
+    "roc_ci_paired": [
+     -0.2052,
+     -0.145
+    ]
+   },
+   "if_condition_effect": {
+    "note": "규칙 조건(evidence ≥ 2 ∨ decisive)을 채운 가맹점 중 IF 상위 10%(outlier) 밖이라 지금 판에서 정지 권고가 아닌(확인 필요로 내려간) 곳",
+    "rule_eligible": {
+     "fraud": 60,
+     "benign_edge": 0,
+     "normal": 0
+    },
+    "rule_eligible_outlier": [
+     60,
+     60
+    ],
+    "rule_eligible_min_anomaly_pct": {
+     "fraud": 0.9714,
+     "benign_edge": null,
+     "normal": null
+    },
+    "rule_eligible_min_anomaly_pct_note": "규칙 조건을 채운 가맹점의 그 달 IF 백분위 최솟값 — 0.9 근처면 IF 조건이 곧 걸리기 시작한다는 뜻(여유)",
+    "blocked_by_if": {
+     "fraud_by_pattern": {
+      "card_cashing": 0,
+      "split_payment": 0,
+      "month_end_drain": 0
+     },
+     "benign_edge_by_case": {},
+     "normal": 0,
+     "normal_reasons": {},
+     "levels_in_current": {}
+    },
+    "current_suspend_not_in_rule_only": 0,
+    "note_level_becomes_normal": {
+     "fraud": 40,
+     "benign_edge": 3,
+     "normal": 174
+    },
+    "note_level_becomes_normal_note": "'참고'(outlier 인데 이유 없음)는 검토 대기열에 오르지 않아 운영점 수치에는 영향이 없다 — 순위(PR AUC)에만 영향"
+   },
+   "fraud_tx_share_median_by_pattern": {
+    "card_cashing": 0.0624,
+    "split_payment": 0.0475,
+    "month_end_drain": 0.4306
+   }
+  },
+  {
+   "id": "camo_10",
+   "kind": "synthetic",
+   "label": "위장 10%",
+   "params": {
+    "camouflage": true,
+    "intensity": 0.1,
+    "split_style": "limit",
+    "children": true,
+    "profile": null
+   },
+   "population": "scored",
+   "n": 3194,
+   "pos": 120,
+   "neg": 3074,
+   "prevalence": 0.0376,
+   "unscored": {
+    "n": 0,
+    "pos": 0
+   },
+   "versions": {
+    "current": {
+     "suspend": {
+      "tp": 28,
+      "fp": 0,
+      "fn": 92,
+      "tn": 3074,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        28,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.2333,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.161,
+       0.3193
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 26,
+      "fp": 39,
+      "fn": 94,
+      "tn": 3035,
+      "per_pattern": {
+       "card_cashing": [
+        24,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        2,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 9,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.3,
+      "recall": 0.2167,
+      "precision": 0.4,
+      "fpr": 0.0127
+     },
+     "review_queue": {
+      "tp": 54,
+      "fp": 39,
+      "fn": 66,
+      "tn": 3035,
+      "per_pattern": {
+       "card_cashing": [
+        24,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 9,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.3,
+      "recall": 0.45,
+      "precision": 0.5806,
+      "fpr": 0.0127
+     },
+     "levels": {
+      "fraud": {
+       "참고": 57,
+       "확인 필요": 26,
+       "정지 권고": 28,
+       "정상": 9
+      },
+      "benign_edge": {
+       "정상": 28,
+       "확인 필요": 30,
+       "참고": 2
+      },
+      "normal": {
+       "정상": 2825,
+       "참고": 180,
+       "확인 필요": 9
+      }
+     },
+     "auc": {
+      "roc": 0.9686,
+      "ap": 0.7735,
+      "roc_ci": [
+       0.9498,
+       0.9836
+      ],
+      "ap_ci": [
+       0.7378,
+       0.8106
+      ]
+     }
+    },
+    "rule_only": {
+     "suspend": {
+      "tp": 28,
+      "fp": 0,
+      "fn": 92,
+      "tn": 3074,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        28,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.2333,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.161,
+       0.3193
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 26,
+      "fp": 39,
+      "fn": 94,
+      "tn": 3035,
+      "per_pattern": {
+       "card_cashing": [
+        24,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        2,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 9,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.3,
+      "recall": 0.2167,
+      "precision": 0.4,
+      "fpr": 0.0127
+     },
+     "review_queue": {
+      "tp": 54,
+      "fp": 39,
+      "fn": 66,
+      "tn": 3035,
+      "per_pattern": {
+       "card_cashing": [
+        24,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 9,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.3,
+      "recall": 0.45,
+      "precision": 0.5806,
+      "fpr": 0.0127
+     },
+     "levels": {
+      "fraud": {
+       "정상": 66,
+       "확인 필요": 26,
+       "정지 권고": 28
+      },
+      "benign_edge": {
+       "정상": 30,
+       "확인 필요": 30
+      },
+      "normal": {
+       "정상": 3005,
+       "확인 필요": 9
+      }
+     },
+     "auc": {
+      "roc": 0.7192,
+      "ap": 0.3872,
+      "roc_ci": [
+       0.6901,
+       0.7522
+      ],
+      "ap_ci": [
+       0.3461,
+       0.4334
+      ]
+     }
+    }
+   },
+   "diagnostic_auc": {
+    "s_rule_if": {
+     "roc": 0.9686,
+     "ap": 0.7735,
+     "roc_ci": [
+      0.9498,
+      0.9836
+     ],
+     "ap_ci": [
+      0.7378,
+      0.8106
+     ]
+    },
+    "rule": {
+     "roc": 0.7178,
+     "ap": 0.2854,
+     "roc_ci": [
+      0.6887,
+      0.7506
+     ],
+     "ap_ci": [
+      0.2388,
+      0.338
+     ]
+    },
+    "anomaly_pct": {
+     "roc": 0.9735,
+     "ap": 0.8984,
+     "roc_ci": [
+      0.9544,
+      0.9888
+     ],
+     "ap_ci": [
+      0.8683,
+      0.9333
+     ]
+    }
+   },
+   "delta_rule_only_minus_current": {
+    "suspend_tp": 0,
+    "suspend_fp": 0,
+    "suspend_fp_normal": 0,
+    "suspend_fp_benign_edge": 0,
+    "suspend_per_pattern": {
+     "card_cashing": 0,
+     "split_payment": 0,
+     "month_end_drain": 0
+    },
+    "ap": -0.3863,
+    "ap_ci_paired": [
+     -0.4188,
+     -0.3559
+    ],
+    "roc": -0.2494,
+    "roc_ci_paired": [
+     -0.2852,
+     -0.2123
+    ]
+   },
+   "if_condition_effect": {
+    "note": "규칙 조건(evidence ≥ 2 ∨ decisive)을 채운 가맹점 중 IF 상위 10%(outlier) 밖이라 지금 판에서 정지 권고가 아닌(확인 필요로 내려간) 곳",
+    "rule_eligible": {
+     "fraud": 28,
+     "benign_edge": 0,
+     "normal": 0
+    },
+    "rule_eligible_outlier": [
+     28,
+     28
+    ],
+    "rule_eligible_min_anomaly_pct": {
+     "fraud": 0.9817,
+     "benign_edge": null,
+     "normal": null
+    },
+    "rule_eligible_min_anomaly_pct_note": "규칙 조건을 채운 가맹점의 그 달 IF 백분위 최솟값 — 0.9 근처면 IF 조건이 곧 걸리기 시작한다는 뜻(여유)",
+    "blocked_by_if": {
+     "fraud_by_pattern": {
+      "card_cashing": 0,
+      "split_payment": 0,
+      "month_end_drain": 0
+     },
+     "benign_edge_by_case": {},
+     "normal": 0,
+     "normal_reasons": {},
+     "levels_in_current": {}
+    },
+    "current_suspend_not_in_rule_only": 0,
+    "note_level_becomes_normal": {
+     "fraud": 57,
+     "benign_edge": 2,
+     "normal": 180
+    },
+    "note_level_becomes_normal_note": "'참고'(outlier 인데 이유 없음)는 검토 대기열에 오르지 않아 운영점 수치에는 영향이 없다 — 순위(PR AUC)에만 영향"
+   },
+   "fraud_tx_share_median_by_pattern": {
+    "card_cashing": 0.0418,
+    "split_payment": 0.0221,
+    "month_end_drain": 0.2759
+   }
+  },
+  {
+   "id": "evasive_base",
+   "kind": "synthetic",
+   "label": "회피형 쪼개기",
+   "params": {
+    "camouflage": false,
+    "intensity": 1.0,
+    "split_style": "evasive",
+    "children": true,
+    "profile": null
+   },
+   "population": "scored",
+   "n": 3313,
+   "pos": 120,
+   "neg": 3193,
+   "prevalence": 0.0362,
+   "unscored": {
+    "n": 0,
+    "pos": 0
+   },
+   "versions": {
+    "current": {
+     "suspend": {
+      "tp": 101,
+      "fp": 0,
+      "fn": 19,
+      "tn": 3193,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        11,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.8417,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.7638,
+       0.9019
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 19,
+      "fp": 49,
+      "fn": 101,
+      "tn": 3144,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        19,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 19,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.633,
+      "recall": 0.1583,
+      "precision": 0.2794,
+      "fpr": 0.0153
+     },
+     "review_queue": {
+      "tp": 120,
+      "fp": 49,
+      "fn": 0,
+      "tn": 3144,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 19,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.633,
+      "recall": 1.0,
+      "precision": 0.7101,
+      "fpr": 0.0153
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 101,
+       "확인 필요": 19
+      },
+      "benign_edge": {
+       "정상": 22,
+       "확인 필요": 30,
+       "참고": 8
+      },
+      "normal": {
+       "정상": 2945,
+       "참고": 169,
+       "확인 필요": 19
+      }
+     },
+     "auc": {
+      "roc": 0.9996,
+      "ap": 0.9896,
+      "roc_ci": [
+       0.9992,
+       0.9999
+      ],
+      "ap_ci": [
+       0.9811,
+       0.9963
+      ]
+     }
+    },
+    "rule_only": {
+     "suspend": {
+      "tp": 101,
+      "fp": 0,
+      "fn": 19,
+      "tn": 3193,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        11,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.8417,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.7638,
+       0.9019
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 19,
+      "fp": 49,
+      "fn": 101,
+      "tn": 3144,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        19,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 19,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.633,
+      "recall": 0.1583,
+      "precision": 0.2794,
+      "fpr": 0.0153
+     },
+     "review_queue": {
+      "tp": 120,
+      "fp": 49,
+      "fn": 0,
+      "tn": 3144,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 19,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.633,
+      "recall": 1.0,
+      "precision": 0.7101,
+      "fpr": 0.0153
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 101,
+       "확인 필요": 19
+      },
+      "benign_edge": {
+       "정상": 30,
+       "확인 필요": 30
+      },
+      "normal": {
+       "정상": 3114,
+       "확인 필요": 19
+      }
+     },
+     "auc": {
+      "roc": 0.998,
+      "ap": 0.9571,
+      "roc_ci": [
+       0.9974,
+       0.9985
+      ],
+      "ap_ci": [
+       0.945,
+       0.9691
+      ]
+     }
+    }
+   },
+   "diagnostic_auc": {
+    "s_rule_if": {
+     "roc": 0.9996,
+     "ap": 0.9896,
+     "roc_ci": [
+      0.9992,
+      0.9999
+     ],
+     "ap_ci": [
+      0.9811,
+      0.9963
+     ]
+    },
+    "rule": {
+     "roc": 0.9968,
+     "ap": 0.9301,
+     "roc_ci": [
+      0.9964,
+      0.9972
+     ],
+     "ap_ci": [
+      0.9241,
+      0.9365
+     ]
+    },
+    "anomaly_pct": {
+     "roc": 0.9991,
+     "ap": 0.9772,
+     "roc_ci": [
+      0.9984,
+      0.9996
+     ],
+     "ap_ci": [
+      0.9628,
+      0.9903
+     ]
+    }
+   },
+   "delta_rule_only_minus_current": {
+    "suspend_tp": 0,
+    "suspend_fp": 0,
+    "suspend_fp_normal": 0,
+    "suspend_fp_benign_edge": 0,
+    "suspend_per_pattern": {
+     "card_cashing": 0,
+     "split_payment": 0,
+     "month_end_drain": 0
+    },
+    "ap": -0.0326,
+    "ap_ci_paired": [
+     -0.0444,
+     -0.0205
+    ],
+    "roc": -0.0016,
+    "roc_ci_paired": [
+     -0.0022,
+     -0.0011
+    ]
+   },
+   "if_condition_effect": {
+    "note": "규칙 조건(evidence ≥ 2 ∨ decisive)을 채운 가맹점 중 IF 상위 10%(outlier) 밖이라 지금 판에서 정지 권고가 아닌(확인 필요로 내려간) 곳",
+    "rule_eligible": {
+     "fraud": 101,
+     "benign_edge": 0,
+     "normal": 0
+    },
+    "rule_eligible_outlier": [
+     101,
+     101
+    ],
+    "rule_eligible_min_anomaly_pct": {
+     "fraud": 0.9554,
+     "benign_edge": null,
+     "normal": null
+    },
+    "rule_eligible_min_anomaly_pct_note": "규칙 조건을 채운 가맹점의 그 달 IF 백분위 최솟값 — 0.9 근처면 IF 조건이 곧 걸리기 시작한다는 뜻(여유)",
+    "blocked_by_if": {
+     "fraud_by_pattern": {
+      "card_cashing": 0,
+      "split_payment": 0,
+      "month_end_drain": 0
+     },
+     "benign_edge_by_case": {},
+     "normal": 0,
+     "normal_reasons": {},
+     "levels_in_current": {}
+    },
+    "current_suspend_not_in_rule_only": 0,
+    "note_level_becomes_normal": {
+     "fraud": 0,
+     "benign_edge": 8,
+     "normal": 169
+    },
+    "note_level_becomes_normal_note": "'참고'(outlier 인데 이유 없음)는 검토 대기열에 오르지 않아 운영점 수치에는 영향이 없다 — 순위(PR AUC)에만 영향"
+   },
+   "fraud_tx_share_median_by_pattern": {
+    "card_cashing": 1.0,
+    "split_payment": 1.0,
+    "month_end_drain": 1.0
+   }
+  },
+  {
+   "id": "evasive_camo_100",
+   "kind": "synthetic",
+   "label": "회피형·위장 100%",
+   "params": {
+    "camouflage": true,
+    "intensity": 1.0,
+    "split_style": "evasive",
+    "children": true,
+    "profile": null
+   },
+   "population": "scored",
+   "n": 3194,
+   "pos": 120,
+   "neg": 3074,
+   "prevalence": 0.0376,
+   "unscored": {
+    "n": 0,
+    "pos": 0
+   },
+   "versions": {
+    "current": {
+     "suspend": {
+      "tp": 94,
+      "fp": 0,
+      "fn": 26,
+      "tn": 3074,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        4,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.7833,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.6989,
+       0.8533
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 21,
+      "fp": 37,
+      "fn": 99,
+      "tn": 3037,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        21,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 7,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.233,
+      "recall": 0.175,
+      "precision": 0.3621,
+      "fpr": 0.012
+     },
+     "review_queue": {
+      "tp": 115,
+      "fp": 37,
+      "fn": 5,
+      "tn": 3037,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        25,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 7,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.233,
+      "recall": 0.9583,
+      "precision": 0.7566,
+      "fpr": 0.012
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 94,
+       "확인 필요": 21,
+       "정상": 1,
+       "참고": 4
+      },
+      "benign_edge": {
+       "정상": 27,
+       "확인 필요": 30,
+       "참고": 3
+      },
+      "normal": {
+       "정상": 2833,
+       "참고": 174,
+       "확인 필요": 7
+      }
+     },
+     "auc": {
+      "roc": 0.997,
+      "ap": 0.9462,
+      "roc_ci": [
+       0.9957,
+       0.9982
+      ],
+      "ap_ci": [
+       0.9326,
+       0.9611
+      ]
+     }
+    },
+    "rule_only": {
+     "suspend": {
+      "tp": 94,
+      "fp": 0,
+      "fn": 26,
+      "tn": 3074,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        4,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.7833,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.6989,
+       0.8533
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 21,
+      "fp": 37,
+      "fn": 99,
+      "tn": 3037,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        21,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 7,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.233,
+      "recall": 0.175,
+      "precision": 0.3621,
+      "fpr": 0.012
+     },
+     "review_queue": {
+      "tp": 115,
+      "fp": 37,
+      "fn": 5,
+      "tn": 3037,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        25,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 7,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.233,
+      "recall": 0.9583,
+      "precision": 0.7566,
+      "fpr": 0.012
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 94,
+       "확인 필요": 21,
+       "정상": 5
+      },
+      "benign_edge": {
+       "정상": 30,
+       "확인 필요": 30
+      },
+      "normal": {
+       "정상": 3007,
+       "확인 필요": 7
+      }
+     },
+     "auc": {
+      "roc": 0.9771,
+      "ap": 0.9187,
+      "roc_ci": [
+       0.9604,
+       0.9936
+      ],
+      "ap_ci": [
+       0.8914,
+       0.945
+      ]
+     }
+    }
+   },
+   "diagnostic_auc": {
+    "s_rule_if": {
+     "roc": 0.997,
+     "ap": 0.9462,
+     "roc_ci": [
+      0.9957,
+      0.9982
+     ],
+     "ap_ci": [
+      0.9326,
+      0.9611
+     ]
+    },
+    "rule": {
+     "roc": 0.9767,
+     "ap": 0.9101,
+     "roc_ci": [
+      0.9602,
+      0.9932
+     ],
+     "ap_ci": [
+      0.8856,
+      0.9339
+     ]
+    },
+    "anomaly_pct": {
+     "roc": 0.9954,
+     "ap": 0.9197,
+     "roc_ci": [
+      0.9939,
+      0.9967
+     ],
+     "ap_ci": [
+      0.9055,
+      0.9356
+     ]
+    }
+   },
+   "delta_rule_only_minus_current": {
+    "suspend_tp": 0,
+    "suspend_fp": 0,
+    "suspend_fp_normal": 0,
+    "suspend_fp_benign_edge": 0,
+    "suspend_per_pattern": {
+     "card_cashing": 0,
+     "split_payment": 0,
+     "month_end_drain": 0
+    },
+    "ap": -0.0275,
+    "ap_ci_paired": [
+     -0.0462,
+     -0.011
+    ],
+    "roc": -0.02,
+    "roc_ci_paired": [
+     -0.036,
+     -0.0044
+    ]
+   },
+   "if_condition_effect": {
+    "note": "규칙 조건(evidence ≥ 2 ∨ decisive)을 채운 가맹점 중 IF 상위 10%(outlier) 밖이라 지금 판에서 정지 권고가 아닌(확인 필요로 내려간) 곳",
+    "rule_eligible": {
+     "fraud": 94,
+     "benign_edge": 0,
+     "normal": 0
+    },
+    "rule_eligible_outlier": [
+     94,
+     94
+    ],
+    "rule_eligible_min_anomaly_pct": {
+     "fraud": 0.9524,
+     "benign_edge": null,
+     "normal": null
+    },
+    "rule_eligible_min_anomaly_pct_note": "규칙 조건을 채운 가맹점의 그 달 IF 백분위 최솟값 — 0.9 근처면 IF 조건이 곧 걸리기 시작한다는 뜻(여유)",
+    "blocked_by_if": {
+     "fraud_by_pattern": {
+      "card_cashing": 0,
+      "split_payment": 0,
+      "month_end_drain": 0
+     },
+     "benign_edge_by_case": {},
+     "normal": 0,
+     "normal_reasons": {},
+     "levels_in_current": {}
+    },
+    "current_suspend_not_in_rule_only": 0,
+    "note_level_becomes_normal": {
+     "fraud": 4,
+     "benign_edge": 3,
+     "normal": 174
+    },
+    "note_level_becomes_normal_note": "'참고'(outlier 인데 이유 없음)는 검토 대기열에 오르지 않아 운영점 수치에는 영향이 없다 — 순위(PR AUC)에만 영향"
+   },
+   "fraud_tx_share_median_by_pattern": {
+    "card_cashing": 0.2436,
+    "split_payment": 0.19,
+    "month_end_drain": 0.8218
+   }
+  },
+  {
+   "id": "evasive_camo_50",
+   "kind": "synthetic",
+   "label": "회피형·위장 50%",
+   "params": {
+    "camouflage": true,
+    "intensity": 0.5,
+    "split_style": "evasive",
+    "children": true,
+    "profile": null
+   },
+   "population": "scored",
+   "n": 3194,
+   "pos": 120,
+   "neg": 3074,
+   "prevalence": 0.0376,
+   "unscored": {
+    "n": 0,
+    "pos": 0
+   },
+   "versions": {
+    "current": {
+     "suspend": {
+      "tp": 90,
+      "fp": 0,
+      "fn": 30,
+      "tn": 3074,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.75,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.6627,
+       0.8245
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 5,
+      "fp": 38,
+      "fn": 115,
+      "tn": 3036,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        5,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 8,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.267,
+      "recall": 0.0417,
+      "precision": 0.1163,
+      "fpr": 0.0124
+     },
+     "review_queue": {
+      "tp": 95,
+      "fp": 38,
+      "fn": 25,
+      "tn": 3036,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        5,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 8,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.267,
+      "recall": 0.7917,
+      "precision": 0.7143,
+      "fpr": 0.0124
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 90,
+       "정상": 4,
+       "참고": 21,
+       "확인 필요": 5
+      },
+      "benign_edge": {
+       "정상": 27,
+       "확인 필요": 30,
+       "참고": 3
+      },
+      "normal": {
+       "정상": 2830,
+       "참고": 176,
+       "확인 필요": 8
+      }
+     },
+     "auc": {
+      "roc": 0.9863,
+      "ap": 0.8849,
+      "roc_ci": [
+       0.9745,
+       0.9931
+      ],
+      "ap_ci": [
+       0.8662,
+       0.9024
+      ]
+     }
+    },
+    "rule_only": {
+     "suspend": {
+      "tp": 90,
+      "fp": 0,
+      "fn": 30,
+      "tn": 3074,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.75,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.6627,
+       0.8245
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 5,
+      "fp": 38,
+      "fn": 115,
+      "tn": 3036,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        5,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 8,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.267,
+      "recall": 0.0417,
+      "precision": 0.1163,
+      "fpr": 0.0124
+     },
+     "review_queue": {
+      "tp": 95,
+      "fp": 38,
+      "fn": 25,
+      "tn": 3036,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        5,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 8,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.267,
+      "recall": 0.7917,
+      "precision": 0.7143,
+      "fpr": 0.0124
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 90,
+       "정상": 25,
+       "확인 필요": 5
+      },
+      "benign_edge": {
+       "정상": 30,
+       "확인 필요": 30
+      },
+      "normal": {
+       "정상": 3006,
+       "확인 필요": 8
+      }
+     },
+     "auc": {
+      "roc": 0.8941,
+      "ap": 0.7884,
+      "roc_ci": [
+       0.8777,
+       0.9107
+      ],
+      "ap_ci": [
+       0.7652,
+       0.8129
+      ]
+     }
+    }
+   },
+   "diagnostic_auc": {
+    "s_rule_if": {
+     "roc": 0.9863,
+     "ap": 0.8849,
+     "roc_ci": [
+      0.9745,
+      0.9931
+     ],
+     "ap_ci": [
+      0.8662,
+      0.9024
+     ]
+    },
+    "rule": {
+     "roc": 0.8907,
+     "ap": 0.6516,
+     "roc_ci": [
+      0.8744,
+      0.9073
+     ],
+     "ap_ci": [
+      0.6254,
+      0.6821
+     ]
+    },
+    "anomaly_pct": {
+     "roc": 0.9863,
+     "ap": 0.8853,
+     "roc_ci": [
+      0.9746,
+      0.9932
+     ],
+     "ap_ci": [
+      0.866,
+      0.9042
+     ]
+    }
+   },
+   "delta_rule_only_minus_current": {
+    "suspend_tp": 0,
+    "suspend_fp": 0,
+    "suspend_fp_normal": 0,
+    "suspend_fp_benign_edge": 0,
+    "suspend_per_pattern": {
+     "card_cashing": 0,
+     "split_payment": 0,
+     "month_end_drain": 0
+    },
+    "ap": -0.0965,
+    "ap_ci_paired": [
+     -0.118,
+     -0.0749
+    ],
+    "roc": -0.0922,
+    "roc_ci_paired": [
+     -0.1093,
+     -0.0727
+    ]
+   },
+   "if_condition_effect": {
+    "note": "규칙 조건(evidence ≥ 2 ∨ decisive)을 채운 가맹점 중 IF 상위 10%(outlier) 밖이라 지금 판에서 정지 권고가 아닌(확인 필요로 내려간) 곳",
+    "rule_eligible": {
+     "fraud": 90,
+     "benign_edge": 0,
+     "normal": 0
+    },
+    "rule_eligible_outlier": [
+     90,
+     90
+    ],
+    "rule_eligible_min_anomaly_pct": {
+     "fraud": 0.9804,
+     "benign_edge": null,
+     "normal": null
+    },
+    "rule_eligible_min_anomaly_pct_note": "규칙 조건을 채운 가맹점의 그 달 IF 백분위 최솟값 — 0.9 근처면 IF 조건이 곧 걸리기 시작한다는 뜻(여유)",
+    "blocked_by_if": {
+     "fraud_by_pattern": {
+      "card_cashing": 0,
+      "split_payment": 0,
+      "month_end_drain": 0
+     },
+     "benign_edge_by_case": {},
+     "normal": 0,
+     "normal_reasons": {},
+     "levels_in_current": {}
+    },
+    "current_suspend_not_in_rule_only": 0,
+    "note_level_becomes_normal": {
+     "fraud": 21,
+     "benign_edge": 3,
+     "normal": 176
+    },
+    "note_level_becomes_normal_note": "'참고'(outlier 인데 이유 없음)는 검토 대기열에 오르지 않아 운영점 수치에는 영향이 없다 — 순위(PR AUC)에만 영향"
+   },
+   "fraud_tx_share_median_by_pattern": {
+    "card_cashing": 0.1421,
+    "split_payment": 0.1151,
+    "month_end_drain": 0.6943
+   }
+  },
+  {
+   "id": "base_nochild",
+   "kind": "synthetic",
+   "label": "기본·아동 수 미사용",
+   "params": {
+    "camouflage": false,
+    "intensity": 1.0,
+    "split_style": "limit",
+    "children": false,
+    "profile": null
+   },
+   "population": "scored",
+   "n": 3313,
+   "pos": 120,
+   "neg": 3193,
+   "prevalence": 0.0362,
+   "unscored": {
+    "n": 0,
+    "pos": 0
+   },
+   "versions": {
+    "current": {
+     "suspend": {
+      "tp": 120,
+      "fp": 0,
+      "fn": 0,
+      "tn": 3193,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 1.0,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.9697,
+       1.0
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 0,
+      "fp": 50,
+      "fn": 120,
+      "tn": 3143,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 20,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.667,
+      "recall": 0.0,
+      "precision": 0.0,
+      "fpr": 0.0157
+     },
+     "review_queue": {
+      "tp": 120,
+      "fp": 50,
+      "fn": 0,
+      "tn": 3143,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 20,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.667,
+      "recall": 1.0,
+      "precision": 0.7059,
+      "fpr": 0.0157
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 120
+      },
+      "benign_edge": {
+       "정상": 25,
+       "확인 필요": 30,
+       "참고": 5
+      },
+      "normal": {
+       "정상": 2942,
+       "참고": 171,
+       "확인 필요": 20
+      }
+     },
+     "auc": {
+      "roc": 1.0,
+      "ap": 1.0,
+      "roc_ci": [
+       1.0,
+       1.0
+      ],
+      "ap_ci": [
+       1.0,
+       1.0
+      ]
+     }
+    },
+    "rule_only": {
+     "suspend": {
+      "tp": 120,
+      "fp": 0,
+      "fn": 0,
+      "tn": 3193,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 1.0,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.9697,
+       1.0
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 0,
+      "fp": 50,
+      "fn": 120,
+      "tn": 3143,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 20,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.667,
+      "recall": 0.0,
+      "precision": 0.0,
+      "fpr": 0.0157
+     },
+     "review_queue": {
+      "tp": 120,
+      "fp": 50,
+      "fn": 0,
+      "tn": 3143,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 20,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.667,
+      "recall": 1.0,
+      "precision": 0.7059,
+      "fpr": 0.0157
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 120
+      },
+      "benign_edge": {
+       "정상": 30,
+       "확인 필요": 30
+      },
+      "normal": {
+       "정상": 3113,
+       "확인 필요": 20
+      }
+     },
+     "auc": {
+      "roc": 1.0,
+      "ap": 1.0,
+      "roc_ci": [
+       1.0,
+       1.0
+      ],
+      "ap_ci": [
+       1.0,
+       1.0
+      ]
+     }
+    }
+   },
+   "diagnostic_auc": {
+    "s_rule_if": {
+     "roc": 1.0,
+     "ap": 1.0,
+     "roc_ci": [
+      1.0,
+      1.0
+     ],
+     "ap_ci": [
+      1.0,
+      1.0
+     ]
+    },
+    "rule": {
+     "roc": 1.0,
+     "ap": 1.0,
+     "roc_ci": [
+      1.0,
+      1.0
+     ],
+     "ap_ci": [
+      1.0,
+      1.0
+     ]
+    },
+    "anomaly_pct": {
+     "roc": 1.0,
+     "ap": 1.0,
+     "roc_ci": [
+      1.0,
+      1.0
+     ],
+     "ap_ci": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "delta_rule_only_minus_current": {
+    "suspend_tp": 0,
+    "suspend_fp": 0,
+    "suspend_fp_normal": 0,
+    "suspend_fp_benign_edge": 0,
+    "suspend_per_pattern": {
+     "card_cashing": 0,
+     "split_payment": 0,
+     "month_end_drain": 0
+    },
+    "ap": 0.0,
+    "ap_ci_paired": [
+     -0.0,
+     0.0
+    ],
+    "roc": 0.0,
+    "roc_ci_paired": [
+     0.0,
+     0.0
+    ]
+   },
+   "if_condition_effect": {
+    "note": "규칙 조건(evidence ≥ 2 ∨ decisive)을 채운 가맹점 중 IF 상위 10%(outlier) 밖이라 지금 판에서 정지 권고가 아닌(확인 필요로 내려간) 곳",
+    "rule_eligible": {
+     "fraud": 120,
+     "benign_edge": 0,
+     "normal": 0
+    },
+    "rule_eligible_outlier": [
+     120,
+     120
+    ],
+    "rule_eligible_min_anomaly_pct": {
+     "fraud": 0.9709,
+     "benign_edge": null,
+     "normal": null
+    },
+    "rule_eligible_min_anomaly_pct_note": "규칙 조건을 채운 가맹점의 그 달 IF 백분위 최솟값 — 0.9 근처면 IF 조건이 곧 걸리기 시작한다는 뜻(여유)",
+    "blocked_by_if": {
+     "fraud_by_pattern": {
+      "card_cashing": 0,
+      "split_payment": 0,
+      "month_end_drain": 0
+     },
+     "benign_edge_by_case": {},
+     "normal": 0,
+     "normal_reasons": {},
+     "levels_in_current": {}
+    },
+    "current_suspend_not_in_rule_only": 0,
+    "note_level_becomes_normal": {
+     "fraud": 0,
+     "benign_edge": 5,
+     "normal": 171
+    },
+    "note_level_becomes_normal_note": "'참고'(outlier 인데 이유 없음)는 검토 대기열에 오르지 않아 운영점 수치에는 영향이 없다 — 순위(PR AUC)에만 영향"
+   },
+   "fraud_tx_share_median_by_pattern": {
+    "card_cashing": 1.0,
+    "split_payment": 1.0,
+    "month_end_drain": 1.0
+   }
+  },
+  {
+   "id": "camo_100_nochild",
+   "kind": "synthetic",
+   "label": "위장 100%·아동 수 미사용",
+   "params": {
+    "camouflage": true,
+    "intensity": 1.0,
+    "split_style": "limit",
+    "children": false,
+    "profile": null
+   },
+   "population": "scored",
+   "n": 3194,
+   "pos": 120,
+   "neg": 3074,
+   "prevalence": 0.0376,
+   "unscored": {
+    "n": 0,
+    "pos": 0
+   },
+   "versions": {
+    "current": {
+     "suspend": {
+      "tp": 107,
+      "fp": 0,
+      "fn": 13,
+      "tn": 3074,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        17,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.8917,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.8219,
+       0.941
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 13,
+      "fp": 35,
+      "fn": 107,
+      "tn": 3039,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        13,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 5,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.167,
+      "recall": 0.1083,
+      "precision": 0.2708,
+      "fpr": 0.0114
+     },
+     "review_queue": {
+      "tp": 120,
+      "fp": 35,
+      "fn": 0,
+      "tn": 3039,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 5,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.167,
+      "recall": 1.0,
+      "precision": 0.7742,
+      "fpr": 0.0114
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 107,
+       "확인 필요": 13
+      },
+      "benign_edge": {
+       "정상": 28,
+       "확인 필요": 30,
+       "참고": 2
+      },
+      "normal": {
+       "정상": 2834,
+       "참고": 175,
+       "확인 필요": 5
+      }
+     },
+     "auc": {
+      "roc": 0.9992,
+      "ap": 0.9812,
+      "roc_ci": [
+       0.9987,
+       0.9996
+      ],
+      "ap_ci": [
+       0.9719,
+       0.9903
+      ]
+     }
+    },
+    "rule_only": {
+     "suspend": {
+      "tp": 107,
+      "fp": 0,
+      "fn": 13,
+      "tn": 3074,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        17,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.8917,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.8219,
+       0.941
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 13,
+      "fp": 35,
+      "fn": 107,
+      "tn": 3039,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        13,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 5,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.167,
+      "recall": 0.1083,
+      "precision": 0.2708,
+      "fpr": 0.0114
+     },
+     "review_queue": {
+      "tp": 120,
+      "fp": 35,
+      "fn": 0,
+      "tn": 3039,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 5,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.167,
+      "recall": 1.0,
+      "precision": 0.7742,
+      "fpr": 0.0114
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 107,
+       "확인 필요": 13
+      },
+      "benign_edge": {
+       "정상": 30,
+       "확인 필요": 30
+      },
+      "normal": {
+       "정상": 3009,
+       "확인 필요": 5
+      }
+     },
+     "auc": {
+      "roc": 0.9989,
+      "ap": 0.9769,
+      "roc_ci": [
+       0.9985,
+       0.9993
+      ],
+      "ap_ci": [
+       0.9676,
+       0.9864
+      ]
+     }
+    }
+   },
+   "diagnostic_auc": {
+    "s_rule_if": {
+     "roc": 0.9992,
+     "ap": 0.9812,
+     "roc_ci": [
+      0.9987,
+      0.9996
+     ],
+     "ap_ci": [
+      0.9719,
+      0.9903
+     ]
+    },
+    "rule": {
+     "roc": 0.9975,
+     "ap": 0.9431,
+     "roc_ci": [
+      0.9973,
+      0.9976
+     ],
+     "ap_ci": [
+      0.9405,
+      0.9449
+     ]
+    },
+    "anomaly_pct": {
+     "roc": 0.9976,
+     "ap": 0.9462,
+     "roc_ci": [
+      0.9969,
+      0.9982
+     ],
+     "ap_ci": [
+      0.9352,
+      0.9588
+     ]
+    }
+   },
+   "delta_rule_only_minus_current": {
+    "suspend_tp": 0,
+    "suspend_fp": 0,
+    "suspend_fp_normal": 0,
+    "suspend_fp_benign_edge": 0,
+    "suspend_per_pattern": {
+     "card_cashing": 0,
+     "split_payment": 0,
+     "month_end_drain": 0
+    },
+    "ap": -0.0043,
+    "ap_ci_paired": [
+     -0.0087,
+     -0.0011
+    ],
+    "roc": -0.0003,
+    "roc_ci_paired": [
+     -0.0005,
+     -0.0001
+    ]
+   },
+   "if_condition_effect": {
+    "note": "규칙 조건(evidence ≥ 2 ∨ decisive)을 채운 가맹점 중 IF 상위 10%(outlier) 밖이라 지금 판에서 정지 권고가 아닌(확인 필요로 내려간) 곳",
+    "rule_eligible": {
+     "fraud": 107,
+     "benign_edge": 0,
+     "normal": 0
+    },
+    "rule_eligible_outlier": [
+     107,
+     107
+    ],
+    "rule_eligible_min_anomaly_pct": {
+     "fraud": 0.9528,
+     "benign_edge": null,
+     "normal": null
+    },
+    "rule_eligible_min_anomaly_pct_note": "규칙 조건을 채운 가맹점의 그 달 IF 백분위 최솟값 — 0.9 근처면 IF 조건이 곧 걸리기 시작한다는 뜻(여유)",
+    "blocked_by_if": {
+     "fraud_by_pattern": {
+      "card_cashing": 0,
+      "split_payment": 0,
+      "month_end_drain": 0
+     },
+     "benign_edge_by_case": {},
+     "normal": 0,
+     "normal_reasons": {},
+     "levels_in_current": {}
+    },
+    "current_suspend_not_in_rule_only": 0,
+    "note_level_becomes_normal": {
+     "fraud": 0,
+     "benign_edge": 2,
+     "normal": 175
+    },
+    "note_level_becomes_normal_note": "'참고'(outlier 인데 이유 없음)는 검토 대기열에 오르지 않아 운영점 수치에는 영향이 없다 — 순위(PR AUC)에만 영향"
+   },
+   "fraud_tx_share_median_by_pattern": {
+    "card_cashing": 0.2436,
+    "split_payment": 0.1901,
+    "month_end_drain": 0.8163
+   }
+  },
+  {
+   "id": "camo_50_nochild",
+   "kind": "synthetic",
+   "label": "위장 50%·아동 수 미사용",
+   "params": {
+    "camouflage": true,
+    "intensity": 0.5,
+    "split_style": "limit",
+    "children": false,
+    "profile": null
+   },
+   "population": "scored",
+   "n": 3194,
+   "pos": 120,
+   "neg": 3074,
+   "prevalence": 0.0376,
+   "unscored": {
+    "n": 0,
+    "pos": 0
+   },
+   "versions": {
+    "current": {
+     "suspend": {
+      "tp": 90,
+      "fp": 0,
+      "fn": 30,
+      "tn": 3074,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.75,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.6627,
+       0.8245
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 20,
+      "fp": 37,
+      "fn": 100,
+      "tn": 3037,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        20,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 7,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.233,
+      "recall": 0.1667,
+      "precision": 0.3509,
+      "fpr": 0.012
+     },
+     "review_queue": {
+      "tp": 110,
+      "fp": 37,
+      "fn": 10,
+      "tn": 3037,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        20,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 7,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.233,
+      "recall": 0.9167,
+      "precision": 0.7483,
+      "fpr": 0.012
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 90,
+       "확인 필요": 20,
+       "참고": 9,
+       "정상": 1
+      },
+      "benign_edge": {
+       "정상": 28,
+       "확인 필요": 30,
+       "참고": 2
+      },
+      "normal": {
+       "정상": 2833,
+       "참고": 174,
+       "확인 필요": 7
+      }
+     },
+     "auc": {
+      "roc": 0.9955,
+      "ap": 0.9247,
+      "roc_ci": [
+       0.9939,
+       0.9967
+      ],
+      "ap_ci": [
+       0.9112,
+       0.9376
+      ]
+     }
+    },
+    "rule_only": {
+     "suspend": {
+      "tp": 90,
+      "fp": 0,
+      "fn": 30,
+      "tn": 3074,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.75,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.6627,
+       0.8245
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 20,
+      "fp": 37,
+      "fn": 100,
+      "tn": 3037,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        20,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 7,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.233,
+      "recall": 0.1667,
+      "precision": 0.3509,
+      "fpr": 0.012
+     },
+     "review_queue": {
+      "tp": 110,
+      "fp": 37,
+      "fn": 10,
+      "tn": 3037,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        20,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 7,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.233,
+      "recall": 0.9167,
+      "precision": 0.7483,
+      "fpr": 0.012
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 90,
+       "확인 필요": 20,
+       "정상": 10
+      },
+      "benign_edge": {
+       "정상": 30,
+       "확인 필요": 30
+      },
+      "normal": {
+       "정상": 3007,
+       "확인 필요": 7
+      }
+     },
+     "auc": {
+      "roc": 0.956,
+      "ap": 0.8777,
+      "roc_ci": [
+       0.9354,
+       0.9765
+      ],
+      "ap_ci": [
+       0.848,
+       0.9069
+      ]
+     }
+    }
+   },
+   "diagnostic_auc": {
+    "s_rule_if": {
+     "roc": 0.9955,
+     "ap": 0.9247,
+     "roc_ci": [
+      0.9939,
+      0.9967
+     ],
+     "ap_ci": [
+      0.9112,
+      0.9376
+     ]
+    },
+    "rule": {
+     "roc": 0.9526,
+     "ap": 0.7409,
+     "roc_ci": [
+      0.9319,
+      0.9729
+     ],
+     "ap_ci": [
+      0.7093,
+      0.7743
+     ]
+    },
+    "anomaly_pct": {
+     "roc": 0.9946,
+     "ap": 0.9117,
+     "roc_ci": [
+      0.993,
+      0.9959
+     ],
+     "ap_ci": [
+      0.899,
+      0.9256
+     ]
+    }
+   },
+   "delta_rule_only_minus_current": {
+    "suspend_tp": 0,
+    "suspend_fp": 0,
+    "suspend_fp_normal": 0,
+    "suspend_fp_benign_edge": 0,
+    "suspend_per_pattern": {
+     "card_cashing": 0,
+     "split_payment": 0,
+     "month_end_drain": 0
+    },
+    "ap": -0.047,
+    "ap_ci_paired": [
+     -0.0688,
+     -0.0282
+    ],
+    "roc": -0.0395,
+    "roc_ci_paired": [
+     -0.0596,
+     -0.0202
+    ]
+   },
+   "if_condition_effect": {
+    "note": "규칙 조건(evidence ≥ 2 ∨ decisive)을 채운 가맹점 중 IF 상위 10%(outlier) 밖이라 지금 판에서 정지 권고가 아닌(확인 필요로 내려간) 곳",
+    "rule_eligible": {
+     "fraud": 90,
+     "benign_edge": 0,
+     "normal": 0
+    },
+    "rule_eligible_outlier": [
+     90,
+     90
+    ],
+    "rule_eligible_min_anomaly_pct": {
+     "fraud": 0.9804,
+     "benign_edge": null,
+     "normal": null
+    },
+    "rule_eligible_min_anomaly_pct_note": "규칙 조건을 채운 가맹점의 그 달 IF 백분위 최솟값 — 0.9 근처면 IF 조건이 곧 걸리기 시작한다는 뜻(여유)",
+    "blocked_by_if": {
+     "fraud_by_pattern": {
+      "card_cashing": 0,
+      "split_payment": 0,
+      "month_end_drain": 0
+     },
+     "benign_edge_by_case": {},
+     "normal": 0,
+     "normal_reasons": {},
+     "levels_in_current": {}
+    },
+    "current_suspend_not_in_rule_only": 0,
+    "note_level_becomes_normal": {
+     "fraud": 9,
+     "benign_edge": 2,
+     "normal": 174
+    },
+    "note_level_becomes_normal_note": "'참고'(outlier 인데 이유 없음)는 검토 대기열에 오르지 않아 운영점 수치에는 영향이 없다 — 순위(PR AUC)에만 영향"
+   },
+   "fraud_tx_share_median_by_pattern": {
+    "card_cashing": 0.1421,
+    "split_payment": 0.1132,
+    "month_end_drain": 0.7003
+   }
+  },
+  {
+   "id": "evasive_base_nochild",
+   "kind": "synthetic",
+   "label": "회피형·아동 수 미사용",
+   "params": {
+    "camouflage": false,
+    "intensity": 1.0,
+    "split_style": "evasive",
+    "children": false,
+    "profile": null
+   },
+   "population": "scored",
+   "n": 3313,
+   "pos": 120,
+   "neg": 3193,
+   "prevalence": 0.0362,
+   "unscored": {
+    "n": 0,
+    "pos": 0
+   },
+   "versions": {
+    "current": {
+     "suspend": {
+      "tp": 90,
+      "fp": 0,
+      "fn": 30,
+      "tn": 3193,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.75,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.6627,
+       0.8245
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 0,
+      "fp": 49,
+      "fn": 120,
+      "tn": 3144,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 19,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.633,
+      "recall": 0.0,
+      "precision": 0.0,
+      "fpr": 0.0153
+     },
+     "review_queue": {
+      "tp": 90,
+      "fp": 49,
+      "fn": 30,
+      "tn": 3144,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 19,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.633,
+      "recall": 0.75,
+      "precision": 0.6475,
+      "fpr": 0.0153
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 90,
+       "참고": 24,
+       "정상": 6
+      },
+      "benign_edge": {
+       "정상": 25,
+       "확인 필요": 30,
+       "참고": 5
+      },
+      "normal": {
+       "정상": 2936,
+       "참고": 178,
+       "확인 필요": 19
+      }
+     },
+     "auc": {
+      "roc": 0.9847,
+      "ap": 0.8438,
+      "roc_ci": [
+       0.9815,
+       0.9876
+      ],
+      "ap_ci": [
+       0.8348,
+       0.8536
+      ]
+     }
+    },
+    "rule_only": {
+     "suspend": {
+      "tp": 90,
+      "fp": 0,
+      "fn": 30,
+      "tn": 3193,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.75,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.6627,
+       0.8245
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 0,
+      "fp": 49,
+      "fn": 120,
+      "tn": 3144,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 19,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.633,
+      "recall": 0.0,
+      "precision": 0.0,
+      "fpr": 0.0153
+     },
+     "review_queue": {
+      "tp": 90,
+      "fp": 49,
+      "fn": 30,
+      "tn": 3144,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 19,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.633,
+      "recall": 0.75,
+      "precision": 0.6475,
+      "fpr": 0.0153
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 90,
+       "정상": 30
+      },
+      "benign_edge": {
+       "정상": 30,
+       "확인 필요": 30
+      },
+      "normal": {
+       "정상": 3114,
+       "확인 필요": 19
+      }
+     },
+     "auc": {
+      "roc": 0.8731,
+      "ap": 0.7591,
+      "roc_ci": [
+       0.8728,
+       0.8733
+      ],
+      "ap_ci": [
+       0.759,
+       0.7591
+      ]
+     }
+    }
+   },
+   "diagnostic_auc": {
+    "s_rule_if": {
+     "roc": 0.9847,
+     "ap": 0.8438,
+     "roc_ci": [
+      0.9815,
+      0.9876
+     ],
+     "ap_ci": [
+      0.8348,
+      0.8536
+     ]
+    },
+    "rule": {
+     "roc": 0.8731,
+     "ap": 0.7591,
+     "roc_ci": [
+      0.8728,
+      0.8733
+     ],
+     "ap_ci": [
+      0.759,
+      0.7591
+     ]
+    },
+    "anomaly_pct": {
+     "roc": 0.9848,
+     "ap": 0.8445,
+     "roc_ci": [
+      0.9816,
+      0.9877
+     ],
+     "ap_ci": [
+      0.8352,
+      0.8551
+     ]
+    }
+   },
+   "delta_rule_only_minus_current": {
+    "suspend_tp": 0,
+    "suspend_fp": 0,
+    "suspend_fp_normal": 0,
+    "suspend_fp_benign_edge": 0,
+    "suspend_per_pattern": {
+     "card_cashing": 0,
+     "split_payment": 0,
+     "month_end_drain": 0
+    },
+    "ap": -0.0848,
+    "ap_ci_paired": [
+     -0.0945,
+     -0.0757
+    ],
+    "roc": -0.1116,
+    "roc_ci_paired": [
+     -0.1145,
+     -0.1085
+    ]
+   },
+   "if_condition_effect": {
+    "note": "규칙 조건(evidence ≥ 2 ∨ decisive)을 채운 가맹점 중 IF 상위 10%(outlier) 밖이라 지금 판에서 정지 권고가 아닌(확인 필요로 내려간) 곳",
+    "rule_eligible": {
+     "fraud": 90,
+     "benign_edge": 0,
+     "normal": 0
+    },
+    "rule_eligible_outlier": [
+     90,
+     90
+    ],
+    "rule_eligible_min_anomaly_pct": {
+     "fraud": 0.9806,
+     "benign_edge": null,
+     "normal": null
+    },
+    "rule_eligible_min_anomaly_pct_note": "규칙 조건을 채운 가맹점의 그 달 IF 백분위 최솟값 — 0.9 근처면 IF 조건이 곧 걸리기 시작한다는 뜻(여유)",
+    "blocked_by_if": {
+     "fraud_by_pattern": {
+      "card_cashing": 0,
+      "split_payment": 0,
+      "month_end_drain": 0
+     },
+     "benign_edge_by_case": {},
+     "normal": 0,
+     "normal_reasons": {},
+     "levels_in_current": {}
+    },
+    "current_suspend_not_in_rule_only": 0,
+    "note_level_becomes_normal": {
+     "fraud": 24,
+     "benign_edge": 5,
+     "normal": 178
+    },
+    "note_level_becomes_normal_note": "'참고'(outlier 인데 이유 없음)는 검토 대기열에 오르지 않아 운영점 수치에는 영향이 없다 — 순위(PR AUC)에만 영향"
+   },
+   "fraud_tx_share_median_by_pattern": {
+    "card_cashing": 1.0,
+    "split_payment": 1.0,
+    "month_end_drain": 1.0
+   }
+  },
+  {
+   "id": "evasive_camo_100_nochild",
+   "kind": "synthetic",
+   "label": "회피형·위장 100%·아동 수 미사용",
+   "params": {
+    "camouflage": true,
+    "intensity": 1.0,
+    "split_style": "evasive",
+    "children": false,
+    "profile": null
+   },
+   "population": "scored",
+   "n": 3194,
+   "pos": 120,
+   "neg": 3074,
+   "prevalence": 0.0376,
+   "unscored": {
+    "n": 0,
+    "pos": 0
+   },
+   "versions": {
+    "current": {
+     "suspend": {
+      "tp": 90,
+      "fp": 0,
+      "fn": 30,
+      "tn": 3074,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.75,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.6627,
+       0.8245
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 0,
+      "fp": 37,
+      "fn": 120,
+      "tn": 3037,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 7,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.233,
+      "recall": 0.0,
+      "precision": 0.0,
+      "fpr": 0.012
+     },
+     "review_queue": {
+      "tp": 90,
+      "fp": 37,
+      "fn": 30,
+      "tn": 3037,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 7,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.233,
+      "recall": 0.75,
+      "precision": 0.7087,
+      "fpr": 0.012
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 90,
+       "정상": 27,
+       "참고": 3
+      },
+      "benign_edge": {
+       "정상": 27,
+       "확인 필요": 30,
+       "참고": 3
+      },
+      "normal": {
+       "정상": 2808,
+       "참고": 199,
+       "확인 필요": 7
+      }
+     },
+     "auc": {
+      "roc": 0.8275,
+      "ap": 0.7738,
+      "roc_ci": [
+       0.8058,
+       0.8516
+      ],
+      "ap_ci": [
+       0.7615,
+       0.7903
+      ]
+     }
+    },
+    "rule_only": {
+     "suspend": {
+      "tp": 90,
+      "fp": 0,
+      "fn": 30,
+      "tn": 3074,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.75,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.6627,
+       0.8245
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 0,
+      "fp": 37,
+      "fn": 120,
+      "tn": 3037,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 7,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.233,
+      "recall": 0.0,
+      "precision": 0.0,
+      "fpr": 0.012
+     },
+     "review_queue": {
+      "tp": 90,
+      "fp": 37,
+      "fn": 30,
+      "tn": 3037,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 7,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.233,
+      "recall": 0.75,
+      "precision": 0.7087,
+      "fpr": 0.012
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 90,
+       "정상": 30
+      },
+      "benign_edge": {
+       "정상": 30,
+       "확인 필요": 30
+      },
+      "normal": {
+       "정상": 3007,
+       "확인 필요": 7
+      }
+     },
+     "auc": {
+      "roc": 0.8735,
+      "ap": 0.7594,
+      "roc_ci": [
+       0.8733,
+       0.8737
+      ],
+      "ap_ci": [
+       0.7593,
+       0.7595
+      ]
+     }
+    }
+   },
+   "diagnostic_auc": {
+    "s_rule_if": {
+     "roc": 0.8275,
+     "ap": 0.7738,
+     "roc_ci": [
+      0.8058,
+      0.8516
+     ],
+     "ap_ci": [
+      0.7615,
+      0.7903
+     ]
+    },
+    "rule": {
+     "roc": 0.8735,
+     "ap": 0.7594,
+     "roc_ci": [
+      0.8733,
+      0.8737
+     ],
+     "ap_ci": [
+      0.7593,
+      0.7595
+     ]
+    },
+    "anomaly_pct": {
+     "roc": 0.8275,
+     "ap": 0.7745,
+     "roc_ci": [
+      0.8058,
+      0.8517
+     ],
+     "ap_ci": [
+      0.7615,
+      0.7921
+     ]
+    }
+   },
+   "delta_rule_only_minus_current": {
+    "suspend_tp": 0,
+    "suspend_fp": 0,
+    "suspend_fp_normal": 0,
+    "suspend_fp_benign_edge": 0,
+    "suspend_per_pattern": {
+     "card_cashing": 0,
+     "split_payment": 0,
+     "month_end_drain": 0
+    },
+    "ap": -0.0144,
+    "ap_ci_paired": [
+     -0.031,
+     -0.0021
+    ],
+    "roc": 0.046,
+    "roc_ci_paired": [
+     0.022,
+     0.0677
+    ]
+   },
+   "if_condition_effect": {
+    "note": "규칙 조건(evidence ≥ 2 ∨ decisive)을 채운 가맹점 중 IF 상위 10%(outlier) 밖이라 지금 판에서 정지 권고가 아닌(확인 필요로 내려간) 곳",
+    "rule_eligible": {
+     "fraud": 90,
+     "benign_edge": 0,
+     "normal": 0
+    },
+    "rule_eligible_outlier": [
+     90,
+     90
+    ],
+    "rule_eligible_min_anomaly_pct": {
+     "fraud": 0.9804,
+     "benign_edge": null,
+     "normal": null
+    },
+    "rule_eligible_min_anomaly_pct_note": "규칙 조건을 채운 가맹점의 그 달 IF 백분위 최솟값 — 0.9 근처면 IF 조건이 곧 걸리기 시작한다는 뜻(여유)",
+    "blocked_by_if": {
+     "fraud_by_pattern": {
+      "card_cashing": 0,
+      "split_payment": 0,
+      "month_end_drain": 0
+     },
+     "benign_edge_by_case": {},
+     "normal": 0,
+     "normal_reasons": {},
+     "levels_in_current": {}
+    },
+    "current_suspend_not_in_rule_only": 0,
+    "note_level_becomes_normal": {
+     "fraud": 3,
+     "benign_edge": 3,
+     "normal": 199
+    },
+    "note_level_becomes_normal_note": "'참고'(outlier 인데 이유 없음)는 검토 대기열에 오르지 않아 운영점 수치에는 영향이 없다 — 순위(PR AUC)에만 영향"
+   },
+   "fraud_tx_share_median_by_pattern": {
+    "card_cashing": 0.2436,
+    "split_payment": 0.19,
+    "month_end_drain": 0.8218
+   }
+  },
+  {
+   "id": "profile_official",
+   "kind": "synthetic",
+   "label": "보정 프로필(건수·심야 쪽)",
+   "params": {
+    "camouflage": false,
+    "intensity": 1.0,
+    "split_style": "limit",
+    "children": true,
+    "profile": "official_2025"
+   },
+   "population": "scored",
+   "n": 3078,
+   "pos": 120,
+   "neg": 2958,
+   "prevalence": 0.039,
+   "unscored": {
+    "n": 0,
+    "pos": 0
+   },
+   "versions": {
+    "current": {
+     "suspend": {
+      "tp": 120,
+      "fp": 0,
+      "fn": 0,
+      "tn": 2958,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 1.0,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.9697,
+       1.0
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 0,
+      "fp": 51,
+      "fn": 120,
+      "tn": 2907,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 39,
+       "benign_edge": 12
+      },
+      "fp_per_month": 1.7,
+      "recall": 0.0,
+      "precision": 0.0,
+      "fpr": 0.0172
+     },
+     "review_queue": {
+      "tp": 120,
+      "fp": 51,
+      "fn": 0,
+      "tn": 2907,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 39,
+       "benign_edge": 12
+      },
+      "fp_per_month": 1.7,
+      "recall": 1.0,
+      "precision": 0.7018,
+      "fpr": 0.0172
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 120
+      },
+      "benign_edge": {
+       "참고": 26,
+       "확인 필요": 12,
+       "정상": 22
+      },
+      "normal": {
+       "정상": 2729,
+       "확인 필요": 39,
+       "참고": 130
+      }
+     },
+     "auc": {
+      "roc": 1.0,
+      "ap": 1.0,
+      "roc_ci": [
+       1.0,
+       1.0
+      ],
+      "ap_ci": [
+       1.0,
+       1.0
+      ]
+     }
+    },
+    "rule_only": {
+     "suspend": {
+      "tp": 120,
+      "fp": 0,
+      "fn": 0,
+      "tn": 2958,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 1.0,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.9697,
+       1.0
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ]
+     },
+     "review_only": {
+      "tp": 0,
+      "fp": 51,
+      "fn": 120,
+      "tn": 2907,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        0,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 39,
+       "benign_edge": 12
+      },
+      "fp_per_month": 1.7,
+      "recall": 0.0,
+      "precision": 0.0,
+      "fpr": 0.0172
+     },
+     "review_queue": {
+      "tp": 120,
+      "fp": 51,
+      "fn": 0,
+      "tn": 2907,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 39,
+       "benign_edge": 12
+      },
+      "fp_per_month": 1.7,
+      "recall": 1.0,
+      "precision": 0.7018,
+      "fpr": 0.0172
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 120
+      },
+      "benign_edge": {
+       "정상": 48,
+       "확인 필요": 12
+      },
+      "normal": {
+       "정상": 2859,
+       "확인 필요": 39
+      }
+     },
+     "auc": {
+      "roc": 1.0,
+      "ap": 1.0,
+      "roc_ci": [
+       1.0,
+       1.0
+      ],
+      "ap_ci": [
+       1.0,
+       1.0
+      ]
+     }
+    }
+   },
+   "diagnostic_auc": {
+    "s_rule_if": {
+     "roc": 1.0,
+     "ap": 1.0,
+     "roc_ci": [
+      1.0,
+      1.0
+     ],
+     "ap_ci": [
+      1.0,
+      1.0
+     ]
+    },
+    "rule": {
+     "roc": 1.0,
+     "ap": 1.0,
+     "roc_ci": [
+      1.0,
+      1.0
+     ],
+     "ap_ci": [
+      1.0,
+      1.0
+     ]
+    },
+    "anomaly_pct": {
+     "roc": 1.0,
+     "ap": 1.0,
+     "roc_ci": [
+      1.0,
+      1.0
+     ],
+     "ap_ci": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "delta_rule_only_minus_current": {
+    "suspend_tp": 0,
+    "suspend_fp": 0,
+    "suspend_fp_normal": 0,
+    "suspend_fp_benign_edge": 0,
+    "suspend_per_pattern": {
+     "card_cashing": 0,
+     "split_payment": 0,
+     "month_end_drain": 0
+    },
+    "ap": -0.0,
+    "ap_ci_paired": [
+     -0.0,
+     0.0
+    ],
+    "roc": 0.0,
+    "roc_ci_paired": [
+     0.0,
+     0.0
+    ]
+   },
+   "if_condition_effect": {
+    "note": "규칙 조건(evidence ≥ 2 ∨ decisive)을 채운 가맹점 중 IF 상위 10%(outlier) 밖이라 지금 판에서 정지 권고가 아닌(확인 필요로 내려간) 곳",
+    "rule_eligible": {
+     "fraud": 120,
+     "benign_edge": 0,
+     "normal": 0
+    },
+    "rule_eligible_outlier": [
+     120,
+     120
+    ],
+    "rule_eligible_min_anomaly_pct": {
+     "fraud": 0.9691,
+     "benign_edge": null,
+     "normal": null
+    },
+    "rule_eligible_min_anomaly_pct_note": "규칙 조건을 채운 가맹점의 그 달 IF 백분위 최솟값 — 0.9 근처면 IF 조건이 곧 걸리기 시작한다는 뜻(여유)",
+    "blocked_by_if": {
+     "fraud_by_pattern": {
+      "card_cashing": 0,
+      "split_payment": 0,
+      "month_end_drain": 0
+     },
+     "benign_edge_by_case": {},
+     "normal": 0,
+     "normal_reasons": {},
+     "levels_in_current": {}
+    },
+    "current_suspend_not_in_rule_only": 0,
+    "note_level_becomes_normal": {
+     "fraud": 0,
+     "benign_edge": 26,
+     "normal": 130
+    },
+    "note_level_becomes_normal_note": "'참고'(outlier 인데 이유 없음)는 검토 대기열에 오르지 않아 운영점 수치에는 영향이 없다 — 순위(PR AUC)에만 영향"
+   },
+   "fraud_tx_share_median_by_pattern": {
+    "card_cashing": 1.0,
+    "split_payment": 1.0,
+    "month_end_drain": 1.0
+   }
+  },
+  {
+   "id": "profile_official_camo_50",
+   "kind": "synthetic",
+   "label": "보정 프로필(건수·심야 쪽)·위장 50%",
+   "params": {
+    "camouflage": true,
+    "intensity": 0.5,
+    "split_style": "limit",
+    "children": true,
+    "profile": "official_2025"
+   },
+   "population": "scored",
+   "n": 2857,
+   "pos": 120,
+   "neg": 2737,
+   "prevalence": 0.042,
+   "unscored": {
+    "n": 0,
+    "pos": 0
+   },
+   "versions": {
+    "current": {
+     "suspend": {
+      "tp": 105,
+      "fp": 0,
+      "fn": 15,
+      "tn": 2737,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        15,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.875,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.8022,
+       0.9283
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0013
+      ]
+     },
+     "review_only": {
+      "tp": 7,
+      "fp": 61,
+      "fn": 113,
+      "tn": 2676,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        7,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 44,
+       "benign_edge": 17
+      },
+      "fp_per_month": 2.033,
+      "recall": 0.0583,
+      "precision": 0.1029,
+      "fpr": 0.0223
+     },
+     "review_queue": {
+      "tp": 112,
+      "fp": 61,
+      "fn": 8,
+      "tn": 2676,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        22,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 44,
+       "benign_edge": 17
+      },
+      "fp_per_month": 2.033,
+      "recall": 0.9333,
+      "precision": 0.6474,
+      "fpr": 0.0223
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 105,
+       "참고": 8,
+       "확인 필요": 7
+      },
+      "benign_edge": {
+       "정상": 26,
+       "확인 필요": 17,
+       "참고": 17
+      },
+      "normal": {
+       "정상": 2522,
+       "참고": 111,
+       "확인 필요": 44
+      }
+     },
+     "auc": {
+      "roc": 0.9985,
+      "ap": 0.9771,
+      "roc_ci": [
+       0.9975,
+       0.9994
+      ],
+      "ap_ci": [
+       0.9619,
+       0.9904
+      ]
+     }
+    },
+    "rule_only": {
+     "suspend": {
+      "tp": 105,
+      "fp": 0,
+      "fn": 15,
+      "tn": 2737,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        15,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.875,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.8022,
+       0.9283
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0013
+      ]
+     },
+     "review_only": {
+      "tp": 7,
+      "fp": 61,
+      "fn": 113,
+      "tn": 2676,
+      "per_pattern": {
+       "card_cashing": [
+        0,
+        60
+       ],
+       "split_payment": [
+        7,
+        30
+       ],
+       "month_end_drain": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 44,
+       "benign_edge": 17
+      },
+      "fp_per_month": 2.033,
+      "recall": 0.0583,
+      "precision": 0.1029,
+      "fpr": 0.0223
+     },
+     "review_queue": {
+      "tp": 112,
+      "fp": 61,
+      "fn": 8,
+      "tn": 2676,
+      "per_pattern": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        22,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 44,
+       "benign_edge": 17
+      },
+      "fp_per_month": 2.033,
+      "recall": 0.9333,
+      "precision": 0.6474,
+      "fpr": 0.0223
+     },
+     "levels": {
+      "fraud": {
+       "정지 권고": 105,
+       "정상": 8,
+       "확인 필요": 7
+      },
+      "benign_edge": {
+       "정상": 43,
+       "확인 필요": 17
+      },
+      "normal": {
+       "정상": 2633,
+       "확인 필요": 44
+      }
+     },
+     "auc": {
+      "roc": 0.9648,
+      "ap": 0.917,
+      "roc_ci": [
+       0.944,
+       0.9823
+      ],
+      "ap_ci": [
+       0.8804,
+       0.9516
+      ]
+     }
+    }
+   },
+   "diagnostic_auc": {
+    "s_rule_if": {
+     "roc": 0.9985,
+     "ap": 0.9771,
+     "roc_ci": [
+      0.9975,
+      0.9994
+     ],
+     "ap_ci": [
+      0.9619,
+      0.9904
+     ]
+    },
+    "rule": {
+     "roc": 0.9637,
+     "ap": 0.8877,
+     "roc_ci": [
+      0.9431,
+      0.9811
+     ],
+     "ap_ci": [
+      0.8554,
+      0.9216
+     ]
+    },
+    "anomaly_pct": {
+     "roc": 1.0,
+     "ap": 1.0,
+     "roc_ci": [
+      1.0,
+      1.0
+     ],
+     "ap_ci": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "delta_rule_only_minus_current": {
+    "suspend_tp": 0,
+    "suspend_fp": 0,
+    "suspend_fp_normal": 0,
+    "suspend_fp_benign_edge": 0,
+    "suspend_per_pattern": {
+     "card_cashing": 0,
+     "split_payment": 0,
+     "month_end_drain": 0
+    },
+    "ap": -0.0601,
+    "ap_ci_paired": [
+     -0.0832,
+     -0.037
+    ],
+    "roc": -0.0337,
+    "roc_ci_paired": [
+     -0.0537,
+     -0.0171
+    ]
+   },
+   "if_condition_effect": {
+    "note": "규칙 조건(evidence ≥ 2 ∨ decisive)을 채운 가맹점 중 IF 상위 10%(outlier) 밖이라 지금 판에서 정지 권고가 아닌(확인 필요로 내려간) 곳",
+    "rule_eligible": {
+     "fraud": 105,
+     "benign_edge": 0,
+     "normal": 0
+    },
+    "rule_eligible_outlier": [
+     105,
+     105
+    ],
+    "rule_eligible_min_anomaly_pct": {
+     "fraud": 0.9667,
+     "benign_edge": null,
+     "normal": null
+    },
+    "rule_eligible_min_anomaly_pct_note": "규칙 조건을 채운 가맹점의 그 달 IF 백분위 최솟값 — 0.9 근처면 IF 조건이 곧 걸리기 시작한다는 뜻(여유)",
+    "blocked_by_if": {
+     "fraud_by_pattern": {
+      "card_cashing": 0,
+      "split_payment": 0,
+      "month_end_drain": 0
+     },
+     "benign_edge_by_case": {},
+     "normal": 0,
+     "normal_reasons": {},
+     "levels_in_current": {}
+    },
+    "current_suspend_not_in_rule_only": 0,
+    "note_level_becomes_normal": {
+     "fraud": 8,
+     "benign_edge": 17,
+     "normal": 111
+    },
+    "note_level_becomes_normal_note": "'참고'(outlier 인데 이유 없음)는 검토 대기열에 오르지 않아 운영점 수치에는 영향이 없다 — 순위(PR AUC)에만 영향"
+   },
+   "fraud_tx_share_median_by_pattern": {
+    "card_cashing": 0.1902,
+    "split_payment": 0.1607,
+    "month_end_drain": 0.8095
+   }
+  },
+  {
+   "id": "redteam_base",
+   "kind": "redteam",
+   "label": "레드팀 기본",
+   "params": {
+    "camouflage": false,
+    "intensity": 1.0,
+    "children": true
+   },
+   "population": "all",
+   "n": 3600,
+   "pos": 120,
+   "neg": 3480,
+   "prevalence": 0.0333,
+   "unscored": {
+    "n": 394,
+    "pos": 0
+   },
+   "versions": {
+    "current": {
+     "suspend": {
+      "tp": 9,
+      "fp": 0,
+      "fn": 111,
+      "tn": 3480,
+      "per_pattern": {
+       "card_custody": [
+        0,
+        30
+       ],
+       "card_lending": [
+        0,
+        30
+       ],
+       "night_adult_proxy": [
+        9,
+        30
+       ],
+       "overbilling": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.075,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.0349,
+       0.1376
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0011
+      ]
+     },
+     "review_only": {
+      "tp": 51,
+      "fp": 50,
+      "fn": 69,
+      "tn": 3430,
+      "per_pattern": {
+       "card_custody": [
+        0,
+        30
+       ],
+       "card_lending": [
+        0,
+        30
+       ],
+       "night_adult_proxy": [
+        21,
+        30
+       ],
+       "overbilling": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 20,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.667,
+      "recall": 0.425,
+      "precision": 0.505,
+      "fpr": 0.0144
+     },
+     "review_queue": {
+      "tp": 60,
+      "fp": 50,
+      "fn": 60,
+      "tn": 3430,
+      "per_pattern": {
+       "card_custody": [
+        0,
+        30
+       ],
+       "card_lending": [
+        0,
+        30
+       ],
+       "night_adult_proxy": [
+        30,
+        30
+       ],
+       "overbilling": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 20,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.667,
+      "recall": 0.5,
+      "precision": 0.5455,
+      "fpr": 0.0144
+     },
+     "levels": {
+      "fraud": {
+       "정상": 45,
+       "확인 필요": 51,
+       "참고": 15,
+       "정지 권고": 9
+      },
+      "benign_edge": {
+       "정상": 19,
+       "확인 필요": 30,
+       "참고": 11
+      },
+      "normal": {
+       "정상": 2811,
+       "판정 보류": 394,
+       "참고": 195,
+       "확인 필요": 20
+      }
+     },
+     "auc": {
+      "roc": 0.9156,
+      "ap": 0.5234,
+      "roc_ci": [
+       0.8991,
+       0.9314
+      ],
+      "ap_ci": [
+       0.4869,
+       0.5565
+      ]
+     }
+    },
+    "rule_only": {
+     "suspend": {
+      "tp": 9,
+      "fp": 0,
+      "fn": 111,
+      "tn": 3480,
+      "per_pattern": {
+       "card_custody": [
+        0,
+        30
+       ],
+       "card_lending": [
+        0,
+        30
+       ],
+       "night_adult_proxy": [
+        9,
+        30
+       ],
+       "overbilling": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.075,
+      "precision": 1.0,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.0349,
+       0.1376
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0011
+      ]
+     },
+     "review_only": {
+      "tp": 51,
+      "fp": 50,
+      "fn": 69,
+      "tn": 3430,
+      "per_pattern": {
+       "card_custody": [
+        0,
+        30
+       ],
+       "card_lending": [
+        0,
+        30
+       ],
+       "night_adult_proxy": [
+        21,
+        30
+       ],
+       "overbilling": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 20,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.667,
+      "recall": 0.425,
+      "precision": 0.505,
+      "fpr": 0.0144
+     },
+     "review_queue": {
+      "tp": 60,
+      "fp": 50,
+      "fn": 60,
+      "tn": 3430,
+      "per_pattern": {
+       "card_custody": [
+        0,
+        30
+       ],
+       "card_lending": [
+        0,
+        30
+       ],
+       "night_adult_proxy": [
+        30,
+        30
+       ],
+       "overbilling": [
+        30,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 20,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.667,
+      "recall": 0.5,
+      "precision": 0.5455,
+      "fpr": 0.0144
+     },
+     "levels": {
+      "fraud": {
+       "정상": 60,
+       "확인 필요": 51,
+       "정지 권고": 9
+      },
+      "benign_edge": {
+       "정상": 30,
+       "확인 필요": 30
+      },
+      "normal": {
+       "정상": 3006,
+       "판정 보류": 394,
+       "확인 필요": 20
+      }
+     },
+     "auc": {
+      "roc": 0.7712,
+      "ap": 0.3193,
+      "roc_ci": [
+       0.7688,
+       0.7738
+      ],
+      "ap_ci": [
+       0.293,
+       0.3447
+      ]
+     }
+    }
+   },
+   "diagnostic_auc": {
+    "s_rule_if": {
+     "roc": 0.9156,
+     "ap": 0.5234,
+     "roc_ci": [
+      0.8991,
+      0.9314
+     ],
+     "ap_ci": [
+      0.4869,
+      0.5565
+     ]
+    },
+    "rule": {
+     "roc": 0.7712,
+     "ap": 0.3193,
+     "roc_ci": [
+      0.7688,
+      0.7738
+     ],
+     "ap_ci": [
+      0.293,
+      0.3447
+     ]
+    },
+    "anomaly_pct": {
+     "roc": 0.9136,
+     "ap": 0.4209,
+     "roc_ci": [
+      0.897,
+      0.9295
+     ],
+     "ap_ci": [
+      0.3727,
+      0.4722
+     ]
+    }
+   },
+   "delta_rule_only_minus_current": {
+    "suspend_tp": 0,
+    "suspend_fp": 0,
+    "suspend_fp_normal": 0,
+    "suspend_fp_benign_edge": 0,
+    "suspend_per_pattern": {
+     "card_custody": 0,
+     "card_lending": 0,
+     "night_adult_proxy": 0,
+     "overbilling": 0
+    },
+    "ap": -0.2041,
+    "ap_ci_paired": [
+     -0.2388,
+     -0.1684
+    ],
+    "roc": -0.1444,
+    "roc_ci_paired": [
+     -0.1599,
+     -0.128
+    ]
+   },
+   "if_condition_effect": {
+    "note": "규칙 조건(evidence ≥ 2 ∨ decisive)을 채운 가맹점 중 IF 상위 10%(outlier) 밖이라 지금 판에서 정지 권고가 아닌(확인 필요로 내려간) 곳",
+    "rule_eligible": {
+     "fraud": 9,
+     "benign_edge": 0,
+     "normal": 0
+    },
+    "rule_eligible_outlier": [
+     9,
+     9
+    ],
+    "rule_eligible_min_anomaly_pct": {
+     "fraud": 0.9813,
+     "benign_edge": null,
+     "normal": null
+    },
+    "rule_eligible_min_anomaly_pct_note": "규칙 조건을 채운 가맹점의 그 달 IF 백분위 최솟값 — 0.9 근처면 IF 조건이 곧 걸리기 시작한다는 뜻(여유)",
+    "blocked_by_if": {
+     "fraud_by_pattern": {
+      "card_custody": 0,
+      "card_lending": 0,
+      "night_adult_proxy": 0,
+      "overbilling": 0
+     },
+     "benign_edge_by_case": {},
+     "normal": 0,
+     "normal_reasons": {},
+     "levels_in_current": {}
+    },
+    "current_suspend_not_in_rule_only": 0,
+    "note_level_becomes_normal": {
+     "fraud": 15,
+     "benign_edge": 11,
+     "normal": 195
+    },
+    "note_level_becomes_normal_note": "'참고'(outlier 인데 이유 없음)는 검토 대기열에 오르지 않아 운영점 수치에는 영향이 없다 — 순위(PR AUC)에만 영향"
+   },
+   "fraud_tx_share_median_by_pattern": {
+    "card_custody": 0.5888,
+    "card_lending": 0.6501,
+    "night_adult_proxy": 0.8185,
+    "overbilling": 0.6992
+   }
+  },
+  {
+   "id": "redteam_camo_100",
+   "kind": "redteam",
+   "label": "레드팀·위장 100%",
+   "params": {
+    "camouflage": true,
+    "intensity": 1.0,
+    "children": true
+   },
+   "population": "all",
+   "n": 3600,
+   "pos": 120,
+   "neg": 3480,
+   "prevalence": 0.0333,
+   "unscored": {
+    "n": 406,
+    "pos": 0
+   },
+   "versions": {
+    "current": {
+     "suspend": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 120,
+      "tn": 3480,
+      "per_pattern": {
+       "card_custody": [
+        0,
+        30
+       ],
+       "card_lending": [
+        0,
+        30
+       ],
+       "night_adult_proxy": [
+        0,
+        30
+       ],
+       "overbilling": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.0,
+      "precision": null,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.0,
+       0.0303
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0011
+      ]
+     },
+     "review_only": {
+      "tp": 24,
+      "fp": 39,
+      "fn": 96,
+      "tn": 3441,
+      "per_pattern": {
+       "card_custody": [
+        0,
+        30
+       ],
+       "card_lending": [
+        0,
+        30
+       ],
+       "night_adult_proxy": [
+        22,
+        30
+       ],
+       "overbilling": [
+        2,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 9,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.3,
+      "recall": 0.2,
+      "precision": 0.381,
+      "fpr": 0.0112
+     },
+     "review_queue": {
+      "tp": 24,
+      "fp": 39,
+      "fn": 96,
+      "tn": 3441,
+      "per_pattern": {
+       "card_custody": [
+        0,
+        30
+       ],
+       "card_lending": [
+        0,
+        30
+       ],
+       "night_adult_proxy": [
+        22,
+        30
+       ],
+       "overbilling": [
+        2,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 9,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.3,
+      "recall": 0.2,
+      "precision": 0.381,
+      "fpr": 0.0112
+     },
+     "levels": {
+      "fraud": {
+       "정상": 55,
+       "확인 필요": 24,
+       "참고": 41
+      },
+      "benign_edge": {
+       "정상": 27,
+       "확인 필요": 30,
+       "참고": 3
+      },
+      "normal": {
+       "정상": 2780,
+       "참고": 225,
+       "판정 보류": 406,
+       "확인 필요": 9
+      }
+     },
+     "auc": {
+      "roc": 0.8174,
+      "ap": 0.2161,
+      "roc_ci": [
+       0.7812,
+       0.8499
+      ],
+      "ap_ci": [
+       0.1868,
+       0.2546
+      ]
+     }
+    },
+    "rule_only": {
+     "suspend": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 120,
+      "tn": 3480,
+      "per_pattern": {
+       "card_custody": [
+        0,
+        30
+       ],
+       "card_lending": [
+        0,
+        30
+       ],
+       "night_adult_proxy": [
+        0,
+        30
+       ],
+       "overbilling": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.0,
+      "precision": null,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.0,
+       0.0303
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0011
+      ]
+     },
+     "review_only": {
+      "tp": 24,
+      "fp": 39,
+      "fn": 96,
+      "tn": 3441,
+      "per_pattern": {
+       "card_custody": [
+        0,
+        30
+       ],
+       "card_lending": [
+        0,
+        30
+       ],
+       "night_adult_proxy": [
+        22,
+        30
+       ],
+       "overbilling": [
+        2,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 9,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.3,
+      "recall": 0.2,
+      "precision": 0.381,
+      "fpr": 0.0112
+     },
+     "review_queue": {
+      "tp": 24,
+      "fp": 39,
+      "fn": 96,
+      "tn": 3441,
+      "per_pattern": {
+       "card_custody": [
+        0,
+        30
+       ],
+       "card_lending": [
+        0,
+        30
+       ],
+       "night_adult_proxy": [
+        22,
+        30
+       ],
+       "overbilling": [
+        2,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 9,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.3,
+      "recall": 0.2,
+      "precision": 0.381,
+      "fpr": 0.0112
+     },
+     "levels": {
+      "fraud": {
+       "정상": 96,
+       "확인 필요": 24
+      },
+      "benign_edge": {
+       "정상": 30,
+       "확인 필요": 30
+      },
+      "normal": {
+       "정상": 3005,
+       "판정 보류": 406,
+       "확인 필요": 9
+      }
+     },
+     "auc": {
+      "roc": 0.6403,
+      "ap": 0.0821,
+      "roc_ci": [
+       0.6212,
+       0.6588
+      ],
+      "ap_ci": [
+       0.067,
+       0.1032
+      ]
+     }
+    }
+   },
+   "diagnostic_auc": {
+    "s_rule_if": {
+     "roc": 0.8174,
+     "ap": 0.2161,
+     "roc_ci": [
+      0.7812,
+      0.8499
+     ],
+     "ap_ci": [
+      0.1868,
+      0.2546
+     ]
+    },
+    "rule": {
+     "roc": 0.6403,
+     "ap": 0.0821,
+     "roc_ci": [
+      0.6212,
+      0.6588
+     ],
+     "ap_ci": [
+      0.067,
+      0.1032
+     ]
+    },
+    "anomaly_pct": {
+     "roc": 0.8146,
+     "ap": 0.2087,
+     "roc_ci": [
+      0.779,
+      0.8476
+     ],
+     "ap_ci": [
+      0.1693,
+      0.2584
+     ]
+    }
+   },
+   "delta_rule_only_minus_current": {
+    "suspend_tp": 0,
+    "suspend_fp": 0,
+    "suspend_fp_normal": 0,
+    "suspend_fp_benign_edge": 0,
+    "suspend_per_pattern": {
+     "card_custody": 0,
+     "card_lending": 0,
+     "night_adult_proxy": 0,
+     "overbilling": 0
+    },
+    "ap": -0.1341,
+    "ap_ci_paired": [
+     -0.1663,
+     -0.1064
+    ],
+    "roc": -0.1771,
+    "roc_ci_paired": [
+     -0.217,
+     -0.1378
+    ]
+   },
+   "if_condition_effect": {
+    "note": "규칙 조건(evidence ≥ 2 ∨ decisive)을 채운 가맹점 중 IF 상위 10%(outlier) 밖이라 지금 판에서 정지 권고가 아닌(확인 필요로 내려간) 곳",
+    "rule_eligible": {
+     "fraud": 0,
+     "benign_edge": 0,
+     "normal": 0
+    },
+    "rule_eligible_outlier": [
+     0,
+     0
+    ],
+    "rule_eligible_min_anomaly_pct": {
+     "fraud": null,
+     "benign_edge": null,
+     "normal": null
+    },
+    "rule_eligible_min_anomaly_pct_note": "규칙 조건을 채운 가맹점의 그 달 IF 백분위 최솟값 — 0.9 근처면 IF 조건이 곧 걸리기 시작한다는 뜻(여유)",
+    "blocked_by_if": {
+     "fraud_by_pattern": {
+      "card_custody": 0,
+      "card_lending": 0,
+      "night_adult_proxy": 0,
+      "overbilling": 0
+     },
+     "benign_edge_by_case": {},
+     "normal": 0,
+     "normal_reasons": {},
+     "levels_in_current": {}
+    },
+    "current_suspend_not_in_rule_only": 0,
+    "note_level_becomes_normal": {
+     "fraud": 41,
+     "benign_edge": 3,
+     "normal": 225
+    },
+    "note_level_becomes_normal_note": "'참고'(outlier 인데 이유 없음)는 검토 대기열에 오르지 않아 운영점 수치에는 영향이 없다 — 순위(PR AUC)에만 영향"
+   },
+   "fraud_tx_share_median_by_pattern": {
+    "card_custody": 0.2548,
+    "card_lending": 0.2341,
+    "night_adult_proxy": 0.3501,
+    "overbilling": 0.2866
+   }
+  },
+  {
+   "id": "redteam_camo_50",
+   "kind": "redteam",
+   "label": "레드팀·위장 50%",
+   "params": {
+    "camouflage": true,
+    "intensity": 0.5,
+    "children": true
+   },
+   "population": "all",
+   "n": 3600,
+   "pos": 120,
+   "neg": 3480,
+   "prevalence": 0.0333,
+   "unscored": {
+    "n": 406,
+    "pos": 0
+   },
+   "versions": {
+    "current": {
+     "suspend": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 120,
+      "tn": 3480,
+      "per_pattern": {
+       "card_custody": [
+        0,
+        30
+       ],
+       "card_lending": [
+        0,
+        30
+       ],
+       "night_adult_proxy": [
+        0,
+        30
+       ],
+       "overbilling": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.0,
+      "precision": null,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.0,
+       0.0303
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0011
+      ]
+     },
+     "review_only": {
+      "tp": 2,
+      "fp": 39,
+      "fn": 118,
+      "tn": 3441,
+      "per_pattern": {
+       "card_custody": [
+        0,
+        30
+       ],
+       "card_lending": [
+        0,
+        30
+       ],
+       "night_adult_proxy": [
+        2,
+        30
+       ],
+       "overbilling": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 9,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.3,
+      "recall": 0.0167,
+      "precision": 0.0488,
+      "fpr": 0.0112
+     },
+     "review_queue": {
+      "tp": 2,
+      "fp": 39,
+      "fn": 118,
+      "tn": 3441,
+      "per_pattern": {
+       "card_custody": [
+        0,
+        30
+       ],
+       "card_lending": [
+        0,
+        30
+       ],
+       "night_adult_proxy": [
+        2,
+        30
+       ],
+       "overbilling": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 9,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.3,
+      "recall": 0.0167,
+      "precision": 0.0488,
+      "fpr": 0.0112
+     },
+     "levels": {
+      "fraud": {
+       "정상": 72,
+       "참고": 46,
+       "확인 필요": 2
+      },
+      "benign_edge": {
+       "정상": 27,
+       "확인 필요": 30,
+       "참고": 3
+      },
+      "normal": {
+       "정상": 2763,
+       "참고": 242,
+       "판정 보류": 406,
+       "확인 필요": 9
+      }
+     },
+     "auc": {
+      "roc": 0.7517,
+      "ap": 0.0998,
+      "roc_ci": [
+       0.7153,
+       0.7873
+      ],
+      "ap_ci": [
+       0.0866,
+       0.1223
+      ]
+     }
+    },
+    "rule_only": {
+     "suspend": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 120,
+      "tn": 3480,
+      "per_pattern": {
+       "card_custody": [
+        0,
+        30
+       ],
+       "card_lending": [
+        0,
+        30
+       ],
+       "night_adult_proxy": [
+        0,
+        30
+       ],
+       "overbilling": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 0,
+       "benign_edge": 0
+      },
+      "fp_per_month": 0.0,
+      "recall": 0.0,
+      "precision": null,
+      "fpr": 0.0,
+      "recall_ci_exact": [
+       0.0,
+       0.0303
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0011
+      ]
+     },
+     "review_only": {
+      "tp": 2,
+      "fp": 39,
+      "fn": 118,
+      "tn": 3441,
+      "per_pattern": {
+       "card_custody": [
+        0,
+        30
+       ],
+       "card_lending": [
+        0,
+        30
+       ],
+       "night_adult_proxy": [
+        2,
+        30
+       ],
+       "overbilling": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 9,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.3,
+      "recall": 0.0167,
+      "precision": 0.0488,
+      "fpr": 0.0112
+     },
+     "review_queue": {
+      "tp": 2,
+      "fp": 39,
+      "fn": 118,
+      "tn": 3441,
+      "per_pattern": {
+       "card_custody": [
+        0,
+        30
+       ],
+       "card_lending": [
+        0,
+        30
+       ],
+       "night_adult_proxy": [
+        2,
+        30
+       ],
+       "overbilling": [
+        0,
+        30
+       ]
+      },
+      "fp_by_group": {
+       "normal": 9,
+       "benign_edge": 30
+      },
+      "fp_per_month": 1.3,
+      "recall": 0.0167,
+      "precision": 0.0488,
+      "fpr": 0.0112
+     },
+     "levels": {
+      "fraud": {
+       "정상": 118,
+       "확인 필요": 2
+      },
+      "benign_edge": {
+       "정상": 30,
+       "확인 필요": 30
+      },
+      "normal": {
+       "정상": 3005,
+       "판정 보류": 406,
+       "확인 필요": 9
+      }
+     },
+     "auc": {
+      "roc": 0.56,
+      "ap": 0.0377,
+      "roc_ci": [
+       0.5501,
+       0.5722
+      ],
+      "ap_ci": [
+       0.0372,
+       0.0406
+      ]
+     }
+    }
+   },
+   "diagnostic_auc": {
+    "s_rule_if": {
+     "roc": 0.7517,
+     "ap": 0.0998,
+     "roc_ci": [
+      0.7153,
+      0.7872
+     ],
+     "ap_ci": [
+      0.0865,
+      0.1223
+     ]
+    },
+    "rule": {
+     "roc": 0.56,
+     "ap": 0.0377,
+     "roc_ci": [
+      0.5501,
+      0.5722
+     ],
+     "ap_ci": [
+      0.0372,
+      0.0406
+     ]
+    },
+    "anomaly_pct": {
+     "roc": 0.7519,
+     "ap": 0.1018,
+     "roc_ci": [
+      0.7154,
+      0.7877
+     ],
+     "ap_ci": [
+      0.0868,
+      0.1285
+     ]
+    }
+   },
+   "delta_rule_only_minus_current": {
+    "suspend_tp": 0,
+    "suspend_fp": 0,
+    "suspend_fp_normal": 0,
+    "suspend_fp_benign_edge": 0,
+    "suspend_per_pattern": {
+     "card_custody": 0,
+     "card_lending": 0,
+     "night_adult_proxy": 0,
+     "overbilling": 0
+    },
+    "ap": -0.0622,
+    "ap_ci_paired": [
+     -0.0844,
+     -0.0488
+    ],
+    "roc": -0.1917,
+    "roc_ci_paired": [
+     -0.2283,
+     -0.1529
+    ]
+   },
+   "if_condition_effect": {
+    "note": "규칙 조건(evidence ≥ 2 ∨ decisive)을 채운 가맹점 중 IF 상위 10%(outlier) 밖이라 지금 판에서 정지 권고가 아닌(확인 필요로 내려간) 곳",
+    "rule_eligible": {
+     "fraud": 0,
+     "benign_edge": 0,
+     "normal": 0
+    },
+    "rule_eligible_outlier": [
+     0,
+     0
+    ],
+    "rule_eligible_min_anomaly_pct": {
+     "fraud": null,
+     "benign_edge": null,
+     "normal": null
+    },
+    "rule_eligible_min_anomaly_pct_note": "규칙 조건을 채운 가맹점의 그 달 IF 백분위 최솟값 — 0.9 근처면 IF 조건이 곧 걸리기 시작한다는 뜻(여유)",
+    "blocked_by_if": {
+     "fraud_by_pattern": {
+      "card_custody": 0,
+      "card_lending": 0,
+      "night_adult_proxy": 0,
+      "overbilling": 0
+     },
+     "benign_edge_by_case": {},
+     "normal": 0,
+     "normal_reasons": {},
+     "levels_in_current": {}
+    },
+    "current_suspend_not_in_rule_only": 0,
+    "note_level_becomes_normal": {
+     "fraud": 46,
+     "benign_edge": 3,
+     "normal": 242
+    },
+    "note_level_becomes_normal_note": "'참고'(outlier 인데 이유 없음)는 검토 대기열에 오르지 않아 운영점 수치에는 영향이 없다 — 순위(PR AUC)에만 영향"
+   },
+   "fraud_tx_share_median_by_pattern": {
+    "card_custody": 0.1484,
+    "card_lending": 0.125,
+    "night_adult_proxy": 0.262,
+    "overbilling": 0.1605
+   }
+  }
+ ],
+ "camo_10_suspend_breakdown": {
+  "condition": "camo_10",
+  "label": "위장 10%",
+  "params": {
+   "camouflage": true,
+   "intensity": 0.1,
+   "split_style": "limit",
+   "children": true,
+   "profile": null
+  },
+  "pattern_labels": {
+   "card_cashing": "카드깡",
+   "split_payment": "쪼개기",
+   "month_end_drain": "월말 몰아 쓰기"
+  },
+  "pattern_labels_code": {
+   "card_cashing": "카드깡 — 식사 시간이 아닌 때 여러 수급자가 몇 분 사이 한도 금액을 연달아 결제",
+   "split_payment": "한도 쪼개기 — 같은 수급자가 몇 분 간격으로 한도 금액을 나눠 결제",
+   "month_end_drain": "월말 잔액 소진 — 월말에 남은 지원금을 한 곳에서 한꺼번에 결제"
+  },
+  "current_suspend_total": 28,
+  "current_suspend_by_pattern": {
+   "card_cashing": [
+    0,
+    60
+   ],
+   "split_payment": [
+    0,
+    30
+   ],
+   "month_end_drain": [
+    28,
+    30
+   ]
+  },
+  "rule_only_suspend_by_pattern": {
+   "card_cashing": [
+    0,
+    60
+   ],
+   "split_payment": [
+    0,
+    30
+   ],
+   "month_end_drain": [
+    28,
+    30
+   ]
+  },
+  "current_false_suspend": 0,
+  "rule_only_false_suspend": 0,
+  "levels_by_pattern": {
+   "card_cashing": {
+    "current": {
+     "참고": 36,
+     "확인 필요": 24
+    },
+    "rule_only": {
+     "정상": 36,
+     "확인 필요": 24
+    }
+   },
+   "split_payment": {
+    "current": {
+     "참고": 21,
+     "정상": 9
+    },
+    "rule_only": {
+     "정상": 30
+    }
+   },
+   "month_end_drain": {
+    "current": {
+     "정지 권고": 28,
+     "확인 필요": 2
+    },
+    "rule_only": {
+     "정지 권고": 28,
+     "확인 필요": 2
+    }
+   }
+  },
+  "reasons_fired_in_current_suspend": {
+   "month_end_limit_repeats": 28,
+   "month_end_share": 8
+  },
+  "reason_labels": {
+   "at_limit_share": "1회 한도 금액을 꽉 채운 결제 비율",
+   "off_meal_share": "식사 시간대가 아닌 결제 비율",
+   "late_night_share": "밤 10시~새벽 6시 결제 비율",
+   "rapid_repeat_share": "같은 수급자가 15분 안에 다시 결제한 비율 (한도 쪼개기)",
+   "max_burst_share": "몇 분 사이 여러 수급자가 한도 금액을 연달아 결제한 비율",
+   "concentration_share": "한 달 지원금 대부분(70%↑)을 이 가맹점에서만 쓴 수급자의 매출 비중",
+   "month_end_share": "월말 3일에 몰린 매출 비중",
+   "limit_split_events": "한도 금액 결제 직후 15분 안에 같은 수급자가 또 결제한 건수",
+   "offmeal_limit_bursts": "식사 시간이 아닌데 5분 사이 여러 수급자가 한도 금액을 연달아 결제한 건수",
+   "month_end_limit_repeats": "월말 3일에 같은 수급자가 한도 금액을 반복 결제한 건수",
+   "excess_limit_meals": "한 자리에서 아동 수보다 많이 결제된 한도 금액 건수",
+   "over_budget_sittings": "한 자리 결제 합계가 '아동 수 × 한도'를 20% 넘게 초과한 횟수"
+  },
+  "decisive_in_current_suspend": 28,
+  "current_suspend_cases": [
+   {
+    "seed": 1,
+    "shop_id": "SIM-C018",
+    "pattern": "month_end_drain",
+    "evidence": 2,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats",
+     "month_end_share"
+    ]
+   },
+   {
+    "seed": 2,
+    "shop_id": "SIM-C006",
+    "pattern": "month_end_drain",
+    "evidence": 2,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats",
+     "month_end_share"
+    ]
+   },
+   {
+    "seed": 4,
+    "shop_id": "SIM-C015",
+    "pattern": "month_end_drain",
+    "evidence": 1,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats"
+    ]
+   },
+   {
+    "seed": 5,
+    "shop_id": "SIM-C010",
+    "pattern": "month_end_drain",
+    "evidence": 1,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats"
+    ]
+   },
+   {
+    "seed": 6,
+    "shop_id": "SIM-C035",
+    "pattern": "month_end_drain",
+    "evidence": 1,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats"
+    ]
+   },
+   {
+    "seed": 7,
+    "shop_id": "SIM-C009",
+    "pattern": "month_end_drain",
+    "evidence": 1,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats"
+    ]
+   },
+   {
+    "seed": 8,
+    "shop_id": "SIM-C027",
+    "pattern": "month_end_drain",
+    "evidence": 1,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats"
+    ]
+   },
+   {
+    "seed": 9,
+    "shop_id": "SIM-C026",
+    "pattern": "month_end_drain",
+    "evidence": 1,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats"
+    ]
+   },
+   {
+    "seed": 10,
+    "shop_id": "SIM-C034",
+    "pattern": "month_end_drain",
+    "evidence": 2,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats",
+     "month_end_share"
+    ]
+   },
+   {
+    "seed": 11,
+    "shop_id": "SIM-C028",
+    "pattern": "month_end_drain",
+    "evidence": 1,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats"
+    ]
+   },
+   {
+    "seed": 12,
+    "shop_id": "SIM-C001",
+    "pattern": "month_end_drain",
+    "evidence": 1,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats"
+    ]
+   },
+   {
+    "seed": 13,
+    "shop_id": "SIM-C014",
+    "pattern": "month_end_drain",
+    "evidence": 2,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats",
+     "month_end_share"
+    ]
+   },
+   {
+    "seed": 14,
+    "shop_id": "SIM-C002",
+    "pattern": "month_end_drain",
+    "evidence": 1,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats"
+    ]
+   },
+   {
+    "seed": 15,
+    "shop_id": "SIM-C023",
+    "pattern": "month_end_drain",
+    "evidence": 1,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats"
+    ]
+   },
+   {
+    "seed": 16,
+    "shop_id": "SIM-C028",
+    "pattern": "month_end_drain",
+    "evidence": 2,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats",
+     "month_end_share"
+    ]
+   },
+   {
+    "seed": 17,
+    "shop_id": "SIM-C020",
+    "pattern": "month_end_drain",
+    "evidence": 1,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats"
+    ]
+   },
+   {
+    "seed": 18,
+    "shop_id": "SIM-C004",
+    "pattern": "month_end_drain",
+    "evidence": 2,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats",
+     "month_end_share"
+    ]
+   },
+   {
+    "seed": 19,
+    "shop_id": "SIM-C027",
+    "pattern": "month_end_drain",
+    "evidence": 2,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats",
+     "month_end_share"
+    ]
+   },
+   {
+    "seed": 20,
+    "shop_id": "SIM-C023",
+    "pattern": "month_end_drain",
+    "evidence": 1,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats"
+    ]
+   },
+   {
+    "seed": 21,
+    "shop_id": "SIM-C027",
+    "pattern": "month_end_drain",
+    "evidence": 1,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats"
+    ]
+   },
+   {
+    "seed": 22,
+    "shop_id": "SIM-C029",
+    "pattern": "month_end_drain",
+    "evidence": 1,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats"
+    ]
+   },
+   {
+    "seed": 23,
+    "shop_id": "SIM-C011",
+    "pattern": "month_end_drain",
+    "evidence": 1,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats"
+    ]
+   },
+   {
+    "seed": 24,
+    "shop_id": "SIM-C001",
+    "pattern": "month_end_drain",
+    "evidence": 2,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats",
+     "month_end_share"
+    ]
+   },
+   {
+    "seed": 25,
+    "shop_id": "SIM-C004",
+    "pattern": "month_end_drain",
+    "evidence": 1,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats"
+    ]
+   },
+   {
+    "seed": 26,
+    "shop_id": "SIM-C034",
+    "pattern": "month_end_drain",
+    "evidence": 1,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats"
+    ]
+   },
+   {
+    "seed": 28,
+    "shop_id": "SIM-C040",
+    "pattern": "month_end_drain",
+    "evidence": 1,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats"
+    ]
+   },
+   {
+    "seed": 29,
+    "shop_id": "SIM-C003",
+    "pattern": "month_end_drain",
+    "evidence": 1,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats"
+    ]
+   },
+   {
+    "seed": 30,
+    "shop_id": "SIM-C007",
+    "pattern": "month_end_drain",
+    "evidence": 1,
+    "decisive": true,
+    "reasons": [
+     "month_end_limit_repeats"
+    ]
+   }
+  ]
+ },
+ "redteam_pattern_labels": {
+  "card_custody": "카드 맡기기",
+  "card_lending": "카드 대여·양도",
+  "night_adult_proxy": "심야 보호자 대리 사용",
+  "overbilling": "결제액 부풀리기"
+ },
+ "checks": {
+  "current_level_equals_detect_rows": true,
+  "reference": {
+   "synthetic": {
+    "file": "docs/ai/metrics.json",
+    "status": "ok",
+    "compared": 16,
+    "fields": "정지 권고 TP·FP·FN·TN·패턴별, 확인 필요 이상 패턴별·FP, (c) ROC·PR AUC",
+    "mismatches": [],
+    "reference_source_sha256": {
+     "app/fraud.py": "c31d81eb08f050c0172fe65b468f3955a8ad61fcd79f2f0010db6ad189cdecd0",
+     "scripts/eval_metrics.py": "f7c51179a60684a007ff5a77ded80416a29d368239545f707f352d7ce27ab338"
+    }
+   },
+   "redteam": {
+    "file": "docs/ai/redteam.json",
+    "status": "ok",
+    "compared": 3,
+    "fields": "정지 권고 TP·FP·FN·TN·패턴별, 확인 필요 이상 패턴별·FP, (c) ROC·PR AUC",
+    "mismatches": [],
+    "reference_source_sha256": {
+     "app/fraud.py": "c31d81eb08f050c0172fe65b468f3955a8ad61fcd79f2f0010db6ad189cdecd0",
+     "scripts/eval_redteam.py": "e11966d34887154099149f7a7f3ce5777ec98076c1dbb467bcd14820d6738f91",
+     "scripts/ai_metrics_common.py": "55c92600ed5bf31a626ecda73b50a1384ffb258ae74d32d37dc758654f9696da",
+     "scripts/redteam_sim.py": "82808ee6095541a3a4be0cf2929c0e3771ad91055a797a031e74777eda19aa58"
+    }
+   }
+  }
+ },
+ "headline": {
+  "synthetic": {
+   "conditions": 16,
+   "condition_ids": [
+    "base",
+    "camo_100",
+    "camo_50",
+    "camo_30",
+    "camo_20",
+    "camo_10",
+    "evasive_base",
+    "evasive_camo_100",
+    "evasive_camo_50",
+    "base_nochild",
+    "camo_100_nochild",
+    "camo_50_nochild",
+    "evasive_base_nochild",
+    "evasive_camo_100_nochild",
+    "profile_official",
+    "profile_official_camo_50"
+   ],
+   "if_condition_changed_suspend": 0,
+   "rule_eligible": {
+    "fraud": 1527,
+    "benign_edge": 0,
+    "normal": 0
+   },
+   "rule_eligible_min_anomaly_pct": 0.9524,
+   "ap_if_order_only_equals_current": 16,
+   "positives": 1920,
+   "negatives": 49207,
+   "suspend_tp": {
+    "current": 1527,
+    "rule_only": 1527
+   },
+   "suspend_fp": {
+    "current": 0,
+    "rule_only": 0
+   },
+   "suspend_fp_normal": {
+    "current": 0,
+    "rule_only": 0
+   },
+   "suspend_fp_benign_edge": {
+    "current": 0,
+    "rule_only": 0
+   },
+   "review_queue_tp": {
+    "current": 1670,
+    "rule_only": 1670
+   },
+   "review_queue_fp": {
+    "current": 683,
+    "rule_only": 683
+   },
+   "review_queue_identical": true,
+   "conditions_rule_only_more_suspend_tp": [],
+   "conditions_rule_only_more_suspend_fp": [],
+   "ap_median": {
+    "current": 0.9617,
+    "rule_only": 0.9179
+   },
+   "ap_by_condition": {
+    "base": {
+     "current": 1.0,
+     "rule_only": 1.0
+    },
+    "camo_100": {
+     "current": 1.0,
+     "rule_only": 1.0
+    },
+    "camo_50": {
+     "current": 0.9901,
+     "rule_only": 0.936
+    },
+    "camo_30": {
+     "current": 0.9222,
+     "rule_only": 0.7741
+    },
+    "camo_20": {
+     "current": 0.8738,
+     "rule_only": 0.6051
+    },
+    "camo_10": {
+     "current": 0.7735,
+     "rule_only": 0.3872
+    },
+    "evasive_base": {
+     "current": 0.9896,
+     "rule_only": 0.9571
+    },
+    "evasive_camo_100": {
+     "current": 0.9462,
+     "rule_only": 0.9187
+    },
+    "evasive_camo_50": {
+     "current": 0.8849,
+     "rule_only": 0.7884
+    },
+    "base_nochild": {
+     "current": 1.0,
+     "rule_only": 1.0
+    },
+    "camo_100_nochild": {
+     "current": 0.9812,
+     "rule_only": 0.9769
+    },
+    "camo_50_nochild": {
+     "current": 0.9247,
+     "rule_only": 0.8777
+    },
+    "evasive_base_nochild": {
+     "current": 0.8438,
+     "rule_only": 0.7591
+    },
+    "evasive_camo_100_nochild": {
+     "current": 0.7738,
+     "rule_only": 0.7594
+    },
+    "profile_official": {
+     "current": 1.0,
+     "rule_only": 1.0
+    },
+    "profile_official_camo_50": {
+     "current": 0.9771,
+     "rule_only": 0.917
+    }
+   },
+   "conditions_rule_only_ap_higher": [],
+   "conditions_rule_only_ap_lower": [
+    "camo_50",
+    "camo_30",
+    "camo_20",
+    "camo_10",
+    "evasive_base",
+    "evasive_camo_100",
+    "evasive_camo_50",
+    "camo_100_nochild",
+    "camo_50_nochild",
+    "evasive_base_nochild",
+    "evasive_camo_100_nochild",
+    "profile_official_camo_50"
+   ],
+   "conditions_ap_diff_ci_excludes_0": [
+    "camo_50",
+    "camo_30",
+    "camo_20",
+    "camo_10",
+    "evasive_base",
+    "evasive_camo_100",
+    "evasive_camo_50",
+    "camo_100_nochild",
+    "camo_50_nochild",
+    "evasive_base_nochild",
+    "evasive_camo_100_nochild",
+    "profile_official_camo_50"
+   ]
+  },
+  "redteam_r1": {
+   "conditions": 3,
+   "condition_ids": [
+    "redteam_base",
+    "redteam_camo_100",
+    "redteam_camo_50"
+   ],
+   "if_condition_changed_suspend": 0,
+   "rule_eligible": {
+    "fraud": 9,
+    "benign_edge": 0,
+    "normal": 0
+   },
+   "rule_eligible_min_anomaly_pct": 0.9813,
+   "ap_if_order_only_equals_current": 3,
+   "positives": 360,
+   "negatives": 10440,
+   "suspend_tp": {
+    "current": 9,
+    "rule_only": 9
+   },
+   "suspend_fp": {
+    "current": 0,
+    "rule_only": 0
+   },
+   "suspend_fp_normal": {
+    "current": 0,
+    "rule_only": 0
+   },
+   "suspend_fp_benign_edge": {
+    "current": 0,
+    "rule_only": 0
+   },
+   "review_queue_tp": {
+    "current": 86,
+    "rule_only": 86
+   },
+   "review_queue_fp": {
+    "current": 128,
+    "rule_only": 128
+   },
+   "review_queue_identical": true,
+   "conditions_rule_only_more_suspend_tp": [],
+   "conditions_rule_only_more_suspend_fp": [],
+   "ap_median": {
+    "current": 0.2161,
+    "rule_only": 0.0821
+   },
+   "ap_by_condition": {
+    "redteam_base": {
+     "current": 0.5234,
+     "rule_only": 0.3193
+    },
+    "redteam_camo_100": {
+     "current": 0.2161,
+     "rule_only": 0.0821
+    },
+    "redteam_camo_50": {
+     "current": 0.0998,
+     "rule_only": 0.0377
+    }
+   },
+   "conditions_rule_only_ap_higher": [],
+   "conditions_rule_only_ap_lower": [
+    "redteam_base",
+    "redteam_camo_100",
+    "redteam_camo_50"
+   ],
+   "conditions_ap_diff_ci_excludes_0": [
+    "redteam_base",
+    "redteam_camo_100",
+    "redteam_camo_50"
+   ]
+  },
+  "camo_10": {
+   "label": "위장 10%",
+   "current_suspend_total": 28,
+   "current_suspend_by_pattern": {
+    "card_cashing": [
+     0,
+     60
+    ],
+    "split_payment": [
+     0,
+     30
+    ],
+    "month_end_drain": [
+     28,
+     30
+    ]
+   },
+   "rule_only_suspend_by_pattern": {
+    "card_cashing": [
+     0,
+     60
+    ],
+    "split_payment": [
+     0,
+     30
+    ],
+    "month_end_drain": [
+     28,
+     30
+    ]
+   },
+   "current_false_suspend": 0,
+   "rule_only_false_suspend": 0
+  },
+  "reading": [
+   "합성 16조건 합계: IF 조건을 빼면 정지 권고 맞힌 수 1527 → 1527(양성 1920), 정상 가게 오권고 0 → 0(그중 주의 사례 0 → 0). 확인 필요 이상(검토 대기열)은 두 판이 같다.",
+   "합성: IF 조건이 정지 권고 여부를 바꾼 가맹점-월 0곳 — 규칙 조건을 채운 가맹점-월 1527곳(부정 1527 · 정상 0)이 모두 IF 상위 10% 안(그 달 IF 백분위 최저 0.9524).",
+   "합성 운영 점수 PR AUC 조건별 중앙값: 지금 판 0.9617 · 규칙만 0.9179 (규칙만이 높은 조건 0 · 낮은 조건 12 · 짝지은 부트스트랩 95% 구간이 0을 벗어난 조건 12). IF 를 순서에만 남긴 진단 점수의 PR AUC 는 16조건 중 16조건에서 지금 판과 같다.",
+   "블라인드 레드팀 R1 3조건 합계: IF 조건을 빼면 정지 권고 맞힌 수 9 → 9(양성 360), 정상 가게 오권고 0 → 0(그중 주의 사례 0 → 0). 확인 필요 이상(검토 대기열)은 두 판이 같다.",
+   "블라인드 레드팀 R1: IF 조건이 정지 권고 여부를 바꾼 가맹점-월 0곳 — 규칙 조건을 채운 가맹점-월 9곳(부정 9 · 정상 0)이 모두 IF 상위 10% 안(그 달 IF 백분위 최저 0.9813).",
+   "블라인드 레드팀 R1 운영 점수 PR AUC 조건별 중앙값: 지금 판 0.2161 · 규칙만 0.0821 (규칙만이 높은 조건 0 · 낮은 조건 3 · 짝지은 부트스트랩 95% 구간이 0을 벗어난 조건 3). IF 를 순서에만 남긴 진단 점수의 PR AUC 는 3조건 중 3조건에서 지금 판과 같다.",
+   "위장 10% 조건의 정지 권고 28건 패턴별: 카드깡 0/60 · 쪼개기 0/30 · 월말 몰아 쓰기 28/30 — 모두 월말 몰아 쓰기. 규칙만 판: 카드깡 0/60 · 쪼개기 0/30 · 월말 몰아 쓰기 28/30 (정상 가게 오권고 0 → 0).",
+   "위장 10% 지금 판 등급: 카드깡 확인 필요 24·참고 36 · 쪼개기 참고 21·정상 9 · 월말 몰아 쓰기 정지 권고 28·확인 필요 2 — '참고'(IF 상위 10%인데 이유 없음)는 검토 대기열에 오르지 않는다."
+  ],
+  "reading_note": "위 문장은 숫자에서 자동으로 만든 것(손으로 쓴 해석 아님) · 합성 데이터 기준 · 레드팀은 같은 계열 모델의 별도 세션이 만든 라운드 1"
+ },
+ "caveats": [
+  "합성 데이터 기준 — 부정 패턴을 만든 팀이 특징도 만든 순환 평가(합성 16조건). 레드팀 R1 은 같은 계열 모델의 별도 세션이 특징을 보지 않고 만든 4종",
+  "'규칙만' 판은 비교용으로만 이 스크립트 안에 있다 — 운영 규칙(app/fraud.py)은 바꾸지 않았다",
+  "(c_rule) 은 이유가 없는 가맹점을 모두 동률로 두므로 PR AUC 가 '규칙으로 못 보는 가맹점'을 구분하지 못한다 — IF 순서만 남긴 진단 점수(diagnostic_auc.s_rule_if)를 함께 둔다",
+  "같은 시드의 정상 한 달을 조건끼리 공유하므로 조건 합계는 독립 증거의 합이 아니다"
+ ],
+ "seconds": {
+  "simulate_detect": 47.5,
+  "total": 54.3
+ }
+}
