@@ -2,14 +2,14 @@
  "note": "합성 데이터 기준 — 실제 부정사용 탐지 성능이 아님. IF 조건(outlier)을 정지 권고 규칙에서 뺀 판과 지금 판을 같은 조건·같은 시드로 비교한 것 — 탐지기(app/fraud.py)는 바꾸지 않았고, '규칙만' 판은 이 스크립트 안에서 detect 결과의 이유(reasons)로 등급만 다시 매긴 비교용이다",
  "generated": "2026-10-09",
  "source": {
-  "git": "c2a3e8e",
+  "git": "41564bb",
   "git_dirty": true,
   "dirty_sources": [
    "scripts/eval_if_ablation.py"
   ],
   "sha256": {
    "app/fraud.py": "c31d81eb08f050c0172fe65b468f3955a8ad61fcd79f2f0010db6ad189cdecd0",
-   "scripts/eval_if_ablation.py": "1f34334deddfbeb7f45cb6806206ed743bbe04e13d9ece1a2b34936e887054a3",
+   "scripts/eval_if_ablation.py": "ca01d3e95cd8e0eb98ed0983df29ea352a8e78b411e11e6cf98b814b0c23b421",
    "scripts/eval_metrics.py": "f7c51179a60684a007ff5a77ded80416a29d368239545f707f352d7ce27ab338",
    "scripts/eval_redteam.py": "e11966d34887154099149f7a7f3ce5777ec98076c1dbb467bcd14820d6738f91",
    "scripts/ai_metrics_common.py": "55c92600ed5bf31a626ecda73b50a1384ffb258ae74d32d37dc758654f9696da",
@@ -750,7 +750,7 @@
     },
     "ap": 0.0,
     "ap_ci_paired": [
-     -0.0,
+     0.0,
      0.0
     ],
     "roc": 0.0,
@@ -3685,7 +3685,7 @@
     },
     "ap": 0.0,
     "ap_ci_paired": [
-     -0.0,
+     0.0,
      0.0
     ],
     "roc": 0.0,
@@ -5511,9 +5511,9 @@
      "split_payment": 0,
      "month_end_drain": 0
     },
-    "ap": -0.0,
+    "ap": 0.0,
     "ap_ci_paired": [
-     -0.0,
+     0.0,
      0.0
     ],
     "roc": 0.0,
@@ -7825,7 +7825,7 @@
   "같은 시드의 정상 한 달을 조건끼리 공유하므로 조건 합계는 독립 증거의 합이 아니다"
  ],
  "seconds": {
-  "simulate_detect": 47.5,
-  "total": 54.3
+  "simulate_detect": 58.6,
+  "total": 65.4
  }
 }

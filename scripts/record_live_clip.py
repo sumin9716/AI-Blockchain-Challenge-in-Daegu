@@ -380,8 +380,9 @@ def record(base: str, sec: Dict[str, str], raw: Path, chromium: str) -> Recorder
         pause(citizen, 400)
         tid(citizen, "setup-next").click()
         expect(tid(citizen, "demo-identity-notice")).to_contain_text("시연용 모의 본인확인")
-        pause(citizen, 550)
-        rec.mark("poster")            # 포스터: 모의 본인확인 화면(데모 주민 카드 넷) — 누르기 직전
+        pause(citizen, 250)
+        rec.mark("poster")            # 포스터: 모의 본인확인 화면(데모 주민 카드 넷) — 누르기 0.4초 전(녹화 시각 맞춤 오차보다 넉넉히)
+        pause(citizen, 400)
         tid(citizen, f"resident-{RESIDENT}").click()
         expect(tid(citizen, "request-credential")).to_be_visible()
         pause(citizen, 300)
@@ -529,6 +530,8 @@ def record(base: str, sec: Dict[str, str], raw: Path, chromium: str) -> Recorder
         line = tid(console, "result-line")
         expect(line).to_contain_text("폐기했습니다", timeout=slow)
         rec.timings["revoke_ms"] = round((time.monotonic() - t) * 1000)
+        # 대장이 다시 그려져 그 행이 '폐기 · 자격 사유'로 바뀐 뒤에 장면을 끝낸다('불러오는 중'에서 끊기지 않게)
+        expect(console.locator("tr", has_text=RESIDENT).first).to_contain_text("자격 사유", timeout=slow)
         rec.facts["revoke_line"] = re.sub(r"0x[0-9a-fA-F]{4}…", "0x…", " ".join(line.inner_text().split()))
         rec.end("revoke", console)
 
@@ -775,8 +778,9 @@ def main() -> int:
 
     segs, scenes_out, at = [], [], 0.0
     for i, (scene, win) in enumerate(zip(SCENES, wins)):
-        length = build_segment(i, scene, win, speed, offsets, videos, durations, footer, tmp)
+        build_segment(i, scene, win, speed, offsets, videos, durations, footer, tmp)
         segs.append(tmp / f"seg{i}.mp4")
+        length = probe_duration(segs[-1])   # 30fps 프레임 수로 반올림된 실제 길이 — 장면 시작 시각이 영상과 맞게
         scenes_out.append({"n": i + 1, "key": scene["key"], "start_s": round(at, 2), "end_s": round(at + length, 2),
                            "caption": scene["caption"], "screens": ["citizen", scene["right"]], "active": scene["active"],
                            "raw_window_s": [round(win[0], 2), round(win[1], 2)]})

@@ -1,0 +1,236 @@
+{
+  "what": "지금 제품이 움직이는 클립 — 시민 앱 · 서구청 콘솔 · 가맹점 단말을 실제 브라우저로 눌러 녹화해 한 화면으로 엮음",
+  "generated_by": "scripts/record_live_clip.py",
+  "generated_at": "2026-10-09T14:45:30+09:00",
+  "honesty": [
+    "로컬 장부(CHAIN_MODE=local, 서버 안 EVM) — 시험망·실서비스 아님",
+    "합성 데이터 · 데모 주민 '박서연 (데모)'(실존 인물 아님) · 가게는 공공데이터 서구 일반음식점 화이트리스트",
+    "본인확인 모의(시연용 모의 본인확인 화면)",
+    "실제 화면 녹화 — 장면 안은 실제 속도(speed 가 1 보다 크면 그만큼 빠르게), 장면 사이 기다림만 잘라 냄"
+  ],
+  "server": {
+    "chain_mode": "local",
+    "matching_engine": "rule",
+    "public_demo": true,
+    "demo_api_enabled": false,
+    "serve_selftest": false,
+    "credentials": "실행마다 새로 만든 임시 관리자 비밀번호(20자·서로 다름)·단말 PIN(8자리) — 출력·저장하지 않음. 로그인은 API 로 해서 입력 화면이 녹화되지 않음"
+  },
+  "video": {
+    "file": "live_clip.mp4",
+    "codec": "h264",
+    "profile": "High",
+    "width": 1280,
+    "height": 720,
+    "fps": 30.0,
+    "pix_fmt": "yuv420p",
+    "frames": 772,
+    "duration_s": 25.733,
+    "bytes": 1696058,
+    "audio_streams": 0,
+    "crf": 20,
+    "sha256": "eb78d115ef002db55f67fcb4fc9d70043ae2181e2bf17bec0d0d0f5e450fb411",
+    "max_bytes": 3145728,
+    "under_max_bytes": true,
+    "speed": 1.0,
+    "raw_scene_total_s": 25.73
+  },
+  "poster": {
+    "file": "live_clip_poster.png",
+    "at_s": 1.57,
+    "scene": 1,
+    "sha256": "af8cfd7ce960ce1d676b58c816a24f4db0eb18b68dedf95f0e5366204bb2d771"
+  },
+  "layout": {
+    "left": "시민 앱 390×844(폰)",
+    "right": "서구청 콘솔 1280×800 또는 가맹점 단말 1024×768",
+    "top": "장면 번호·자막",
+    "bottom": "로컬 장부 · 합성 데이터 · 본인확인 모의 | 실제 화면 녹화 · 장면 안은 실제 속도, 장면 사이 기다림만 잘라 냄",
+    "active": "지금 움직이는 화면에 민트 테두리"
+  },
+  "scenes": [
+    {
+      "n": 1,
+      "key": "request",
+      "start_s": 0.0,
+      "end_s": 3.43,
+      "caption": "시민 앱 — 지갑 만들고 데모 주민으로 서구청 자격 확인 신청",
+      "screens": [
+        "citizen",
+        "console"
+      ],
+      "active": [
+        "citizen"
+      ],
+      "raw_window_s": [
+        3.74,
+        7.18
+      ]
+    },
+    {
+      "n": 2,
+      "key": "approve",
+      "start_s": 3.43,
+      "end_s": 6.5,
+      "caption": "서구청 콘솔 — 들어온 신청을 열어 발급 승인",
+      "screens": [
+        "citizen",
+        "console"
+      ],
+      "active": [
+        "console"
+      ],
+      "raw_window_s": [
+        7.28,
+        10.36
+      ]
+    },
+    {
+      "n": 3,
+      "key": "grant",
+      "start_s": 6.5,
+      "end_s": 9.3,
+      "caption": "시민 앱 — 보낼 정보 4가지 동의 → 지원금 150,000원",
+      "screens": [
+        "citizen",
+        "console"
+      ],
+      "active": [
+        "citizen"
+      ],
+      "raw_window_s": [
+        14.12,
+        16.9
+      ]
+    },
+    {
+      "n": 4,
+      "key": "pos",
+      "start_s": 9.3,
+      "end_s": 11.57,
+      "caption": "가맹점 단말 — 8,000원 결제 요청 → 6자리 번호",
+      "screens": [
+        "citizen",
+        "pos"
+      ],
+      "active": [
+        "pos"
+      ],
+      "raw_window_s": [
+        17.24,
+        19.49
+      ]
+    },
+    {
+      "n": 5,
+      "key": "pay",
+      "start_s": 11.57,
+      "end_s": 16.27,
+      "caption": "시민 앱 — 번호 입력 → 결제 승인, 단말에도 승인",
+      "screens": [
+        "citizen",
+        "pos"
+      ],
+      "active": [
+        "citizen",
+        "pos"
+      ],
+      "raw_window_s": [
+        19.59,
+        24.29
+      ]
+    },
+    {
+      "n": 6,
+      "key": "revoke",
+      "start_s": 16.27,
+      "end_s": 19.13,
+      "caption": "서구청 콘솔 — 같은 증명 폐기(자격 사유)",
+      "screens": [
+        "citizen",
+        "console"
+      ],
+      "active": [
+        "console"
+      ],
+      "raw_window_s": [
+        24.99,
+        27.84
+      ]
+    },
+    {
+      "n": 7,
+      "key": "reject",
+      "start_s": 19.13,
+      "end_s": 25.73,
+      "caption": "폐기 뒤 결제 시도 — 장부(컨트랙트)가 거절",
+      "screens": [
+        "citizen",
+        "pos"
+      ],
+      "active": [
+        "citizen",
+        "pos"
+      ],
+      "raw_window_s": [
+        27.95,
+        34.56
+      ]
+    }
+  ],
+  "seen_on_screen": {
+    "shop": {
+      "type": "일반음식점",
+      "source": "공공데이터 · 서구 화이트리스트"
+    },
+    "approve_line": "발급했습니다 · 증명 #109254377",
+    "grant": [
+      "지원금 150,000원이 들어왔습니다.",
+      "iM뱅크에는 이름·소득을 보내지 않았습니다."
+    ],
+    "pay": {
+      "citizen": "8,000원 결제 · 남은 금액 142,000원",
+      "pos": "결제 승인 8,000원"
+    },
+    "revoke_line": "폐기했습니다 · 이 증명의 지원금 사용이 멈췄습니다 · 모의 판정을 '대상 아님'으로 바꿨습니다 · 처리 기록 0x…(블록 12)",
+    "reject_citizen": "서구청이 이 증명을 폐기해 지원금을 쓸 수 없습니다. 홈에서 날짜와 사유를 확인할 수 있습니다.",
+    "reject_pos": "고객 쪽에서 결제가 되지 않았습니다 — 고객 화면을 확인해 주세요."
+  },
+  "contract_rejection": {
+    "api_error": "CredentialRevoked",
+    "where": "PurposeVoucher.payWithSig → revert CredentialRevoked() (로컬 장부)",
+    "pay_approve_calls": [
+      {
+        "status": 200,
+        "ok": true,
+        "error": null,
+        "at_s": 22.182
+      },
+      {
+        "status": 200,
+        "ok": false,
+        "error": "CredentialRevoked",
+        "at_s": 31.996
+      }
+    ]
+  },
+  "local_timings_ms": {
+    "issuer_approve_ms": 159,
+    "auto_pickup_ms": 4726,
+    "apply_ms": 306,
+    "pos_request_8000_ms": 112,
+    "pay_approve_ms": 518,
+    "pos_sees_approval_ms": 1388,
+    "revoke_ms": 143,
+    "pos_request_5000_ms": 192,
+    "reject_ms": 269,
+    "pos_sees_reject_ms": 1142,
+    "note": "누름 → 화면 결과까지 · 이 컴퓨터 · 로컬 장부 · 헤드리스 브라우저. 시험망·실서비스 처리 시간 아님. auto_pickup 은 발급 승인 결과 줄이 뜬 뒤 시민 앱이 스스로 증명을 받아 동의 화면을 띄우기까지(3초 폴링 · 클립에서는 잘림), pos_sees_* 는 시민 앱의 누름부터 단말 화면이 바뀌기까지(1초 폴링)"
+  },
+  "sync": {
+    "citizen": "동기 신호 1.48s (new_page() 기준과 +68ms)",
+    "console": "동기 신호 1.36s (new_page() 기준과 +100ms)",
+    "pos": "동기 신호 1.28s (new_page() 기준과 +91ms)"
+  },
+  "screen_problems": []
+}

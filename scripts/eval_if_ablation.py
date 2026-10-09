@@ -170,7 +170,7 @@ def _r(x, nd: int = 4):
     if isinstance(x, (list, tuple)):
         return [_r(v, nd) for v in x]
     if isinstance(x, (float, np.floating)):
-        return None if np.isnan(x) else round(float(x), nd)
+        return None if np.isnan(x) else round(float(x), nd) + 0.0  # + 0.0: -0.0 을 0.0 으로
     return x
 
 
