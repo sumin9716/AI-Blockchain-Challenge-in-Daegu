@@ -2382,10 +2382,12 @@ function smallTable(s, rows, o) {
     if (o.headRule !== false) ho.border = [L, L, { type: 'solid', pt: 1.25, color: C.im }, L];
     return { text: String(hc.t), options: Object.assign(ho, hc.o || {}) };
   };
+  // 머리 바로 아래 줄의 윗선도 같은 파란 선으로 — 겹치는 선을 PowerPoint 가 아래 칸 것으로 그려도 선이 보이게
+  const rule1 = o.header !== false && o.headRule !== false ? { border: [{ type: 'solid', pt: 1.25, color: C.im }, L, L, L] } : {};
   const data = rows.map((r, ri) => r.map((c, ci) => {
     if (ri === 0 && o.header !== false) return hdr(c, ci);
     const cell = cellOf(c);
-    return { text: String(cell.t), options: Object.assign({ fontSize: o.fs || 10.5, fontFace: KO, color: C.ink, valign: 'middle' }, (o.zebra && ri % 2 === 0) ? { fill: { color: C.paper } } : {}, (o.colOpts && o.colOpts[ci]) || {}, cell.o || {}) };
+    return { text: String(cell.t), options: Object.assign({ fontSize: o.fs || 10.5, fontFace: KO, color: C.ink, valign: 'middle' }, ri === 1 ? rule1 : {}, (o.zebra && ri % 2 === 0) ? { fill: { color: C.paper } } : {}, (o.colOpts && o.colOpts[ci]) || {}, cell.o || {}) };
   }));
   s.addTable(data, Object.assign({ border: { type: 'solid', color: C.line, pt: 0.75 }, margin: [0.03, 0.07, 0.03, 0.07], autoPage: false }, o.table));
 }
