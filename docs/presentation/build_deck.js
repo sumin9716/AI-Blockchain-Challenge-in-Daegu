@@ -69,31 +69,59 @@ const EDITIONS = (() => {
 const IM_STYLE = process.env.IM_STYLE !== '0';
 const C = {
   bg: 'FFFFFF',
-  card: 'EEF1F3',
+  card: 'E9EDF0', // 회색 판(가시성 정리: EEF1F3 → 조금 진하게 — 흰 바탕 1.18:1 · 위 글자 ink 14.0:1 · muted 6.5:1 · gray E1E5E8 와 1.08:1)
   ink: '16202B',
   ink2: '243140', // 어두운 슬라이드 위 카드
   accent: 'AE3527', // 문제 · 주의
   blue: '2B4A6F', // 해결
   ok: '2C6A4D', // 정상
-  muted: '59656F',
+  muted: '4A5560', // 보조 글자·단서(가시성 정리: 59656F → 4A5560 — 투사 때 3:1 대로 떨어지던 것을 흰 바탕 7.6:1 · card 6.5 · gray 6.0 · mintSoft 6.4 · blueSoft 6.3 · ink 의 약 절반 밝기라 위계는 그대로)
   line: 'D5DBE0',
   paper: 'F7F8F9',
   white: 'FFFFFF',
-  soft: 'F5E9E7', // accent 옅은 배경
-  blueSoft: IM_STYLE ? 'E8F0FC' : 'E6ECF3', // 해결 쪽 옅은 면(iM 파랑을 흰색에 약 10% — 흰 바탕과 1.15:1로 예전 1.19:1 가까이 · 위 글자 blue 7.92:1 · muted 5.21:1)
-  okSoft: 'E4EFE9',
+  soft: 'F3E0DC', // accent 옅은 배경(F5E9E7 → 흰 바탕 1.27:1 · 위 글자 accent 4.94:1)
+  blueSoft: IM_STYLE ? 'DFEAFB' : 'E6ECF3', // 해결 쪽 옅은 면(iM 파랑 옅은 면 E8F0FC → DFEAFB — 흰 바탕 1.21:1 · 위 글자 blue 7.48:1 · muted 6.27:1 · IM_STYLE=0 은 예전 값)
+  okSoft: 'DAECE1', // '정상' 옅은 면(E4EFE9 → 흰 바탕 1.23:1 · 위 글자 ok 5.21:1 · ink 13.4:1)
   gray: 'E1E5E8',
   // iM 색 — 면·선 전용. 글자는 blue(진한 파랑)를 그대로 쓴다(im 글자는 card 위 4.47:1 이라 흰 바탕에서만)
   im: IM_STYLE ? '246BD5' : '2B4A6F', // iM 파랑(2D 매뉴얼 단디·똑디 소개 쪽) — 화살표·쉐브론·원 번호·제안 카드 테두리·막대 · 흰 바탕 5.07:1
   mint: '00C4A6', // iM 민트(CI 심벌) — 면·막대 전용, 위 글자는 ink 7.41:1 · 흰 바탕 글자 금지(2.22:1)
-  mintSoft: 'E6F3F7', // 옅은 청록 — 표 머리 면·어두운 장의 캐릭터 받침판. '정상' okSoft(E4EFE9)와 헷갈리지 않게 초록에서 파랑 쪽으로 옮김(ΔE 3.0 → 5.4) · 위 글자 muted 5.27:1
+  mintSoft: 'DCEFF4', // 옅은 청록 — 표 머리 면·어두운 장의 캐릭터 받침판(캐릭터가 아니라 받침판 색). '정상' okSoft 와 헷갈리지 않게 파랑 쪽(E6F3F7 → DCEFF4 · 흰 바탕 1.19:1 · 위 글자 ink 13.9:1 · muted 6.4:1)
   imStep: 'DCE8FA', // 넓히는 길 ①·③ 쉐브론 면 — 흰 바탕에서 모양이 보이게(1.24:1 · 위 글자 ink 13.3:1)
+  edge: 'B4BEC8', // 중립 판·쉐브론·구분선의 테두리(흰 바탕 1.89:1) — 선 전용, 글자 금지
+  onDark: 'D2D9DF', // 어두운(ink) 장 위 보조 글자(11.6:1) — 표지·마무리의 B9C2CB 글자 자리
+  onDarkMuted: 'C3CCD4', // 어두운 장 위 바닥글·출처 줄·코드 주석(10.1:1) — 예전 9AA6B1 · 8E9AA5 글자 자리
+  sealDark: 'E5735F', // 어두운 장 위 證 도장(5.45:1 — accent 는 ink 위 2.62:1)
 };
 const KICKER = IM_STYLE ? C.im : C.accent; // 머리말 윗줄 · '한 줄 답' 머리 글자(흰 바탕 5.07:1) — 빨강은 '문제·주의'에만 남긴다
 const MOMENT_CHIP = IM_STYLE ? [C.mint, C.ink] : [C.ink, C.white]; // '같은 하루, 증명지갑으로' 순간 칩 [바탕, 글자]
 const TABLE_HEAD = IM_STYLE ? C.mintSoft : C.paper; // 보조 표 머리 면
+// 대본·'한 줄 답'이 읽는 표 칸(숫자 그대로 — 모양만): 해결 쪽 · 문제 쪽
+const ANS = { bold: true, color: C.blue, fill: { color: C.blueSoft } };
+const ANS_RED = { bold: true, color: C.accent, fill: { color: C.soft } };
 const STEP_SOFT = IM_STYLE ? C.imStep : C.blueSoft; // 넓히는 길 ①·③ 쉐브론 면(본편 10번 · B21)
 const RADIUS = IM_STYLE ? { card: 0.16, white: 0.14 } : { card: 0.12, white: 0.1 }; // 둥근 모서리(iM 앱·매뉴얼처럼 조금 더 둥글게)
+// 글자 크기 단계(가시성 정리, 2026-10) — 본편(main)과 숨김 보조(hidden). 바꿀 때는 여기서만.
+const TS = {
+  // 본편
+  display: 48,  // 표지 이름
+  title: 28,    // 장 제목(그대로)
+  kicker: 13,   // 머리말 윗줄(굵게, 자간 0)
+  sub: 16,      // 장 부제 · 한 줄 요약(C.muted)
+  head: 17,     // 카드·블록 머리
+  key: 20,      // 장마다 한두 줄인 결론(굵게)
+  body: 14,     // 본문 바닥 — 본편 본문은 이보다 작게 쓰지 않는다(여유가 있으면 15)
+  caveat: 13,   // 정직 표기·단서 — 본편 바닥(이보다 작게 쓰지 않는다)
+  source: 11.5, // 출처 줄(본편 3번 한 줄뿐)
+  footer: 10,   // 바닥글 · 쪽 번호 · iM 출처 줄(그대로)
+  // 숨김 보조
+  bAnswer: 18,  // 한 줄 답(그대로)
+  bHead: 14,    // 상자·표 소제목
+  bBody: 12.5,  // 본문 목표(12~14) — 바닥 11.5, 빽빽한 B10·B20·B21·B22 만 10.5
+  bTable: 12,   // 표 본문 목표 — 바닥 11, B10·B20·B22 만 10.5 · 머리 = 본문 크기
+  bSource: 10,  // 출처·해시·주소 바닥(9.5 금지)
+};
+const SAFE_BOTTOM = 6.95; // 바닥글(7.08) 위 — 본문은 여기까지
 const KO = 'Malgun Gothic';
 const MONO = 'Courier New';
 const FOOTER = '대구 증명지갑 · 2026 AI Blockchain Challenge in Daegu';
@@ -1188,53 +1216,86 @@ function chip(slide, x, y, w, h, label, fill, color, o) {
   slide.addShape('roundRect', { x, y, w, h, fill: { color: fill }, line: { color: fill, width: 0 }, rectRadius: IM_STYLE ? h / 2 : Math.min(0.08, h / 2) }); // iM: 알약 모양
   text(slide, label, Object.assign({ x, y, w, h, align: 'center', valign: 'middle', fontSize: 10.5, bold: true, color }, o || {}));
 }
-function seal(slide, x, y, size) {
-  slide.addShape('roundRect', { x, y, w: size, h: size, fill: { color: C.ink, transparency: 100 }, line: { color: C.accent, width: 2 }, rectRadius: size * 0.16 });
-  text(slide, '證', { x, y, w: size, h: size, align: 'center', valign: 'middle', fontSize: size * 40, bold: true, color: C.accent, fontFace: 'Malgun Gothic' });
+// dark: 어두운(ink) 장 위 — accent 는 ink 위 2.62:1 이라 sealDark(5.45:1)
+function seal(slide, x, y, size, dark) {
+  const col = dark ? C.sealDark : C.accent;
+  slide.addShape('roundRect', { x, y, w: size, h: size, fill: { color: C.ink, transparency: 100 }, line: { color: col, width: 2 }, rectRadius: size * 0.16 });
+  text(slide, '證', { x, y, w: size, h: size, align: 'center', valign: 'middle', fontSize: size * 40, bold: true, color: col, fontFace: 'Malgun Gothic' });
 }
 function footer(slide, label, dark) {
-  const col = dark ? '9AA6B1' : C.muted;
+  const col = dark ? C.onDarkMuted : C.muted; // 어두운 장 10.1:1(예전 9AA6B1)
   text(slide, FOOTER, { x: 0.55, y: 7.08, w: 9, h: 0.25, fontSize: 10, color: col });
   text(slide, String(label), { x: 9.8, y: 7.08, w: 2.98, h: 0.25, fontSize: 10, color: col, align: 'right' });
   // 캐릭터를 실제로 그린 장에만 출처 줄(imPlace 가 남긴 표시) — 바닥글과 쪽 번호 사이, 한 줄
   if (slide._im) text(slide, IM_CREDIT, { x: 4.55, y: 7.08, w: 5.1, h: 0.25, fontSize: 10, color: col, align: 'right' });
 }
-function header(slide, kicker, title, sub) {
+// o.subFs: 부제 크기를 장마다 줄일 때(기본 TS.sub)
+function header(slide, kicker, title, sub, o) {
   if (IM_STYLE) {
-    rect(slide, 0.55, 0.40, 0.05, 0.145, C.mint); // iM 민트 막대 — 11pt 글자 높이(0.40~0.545in) 안에
-    text(slide, kicker, { x: 0.67, y: 0.38, w: 12.08, h: 0.25, fontSize: 11, bold: true, color: KICKER, charSpacing: 1 });
-  } else text(slide, kicker, { x: 0.55, y: 0.38, w: 12.2, h: 0.25, fontSize: 11, bold: true, color: KICKER, charSpacing: 1 });
+    rect(slide, 0.55, 0.39, 0.05, 0.17, C.mint); // iM 민트 막대 — 13pt 글자 높이 안에
+    text(slide, kicker, { x: 0.67, y: 0.35, w: 12.08, h: 0.30, fontSize: TS.kicker, bold: true, color: KICKER });
+  } else text(slide, kicker, { x: 0.55, y: 0.35, w: 12.2, h: 0.30, fontSize: TS.kicker, bold: true, color: KICKER });
   text(slide, title, { x: 0.55, y: 0.62, w: 12.2, h: 0.62, fontSize: 28, bold: true, color: C.ink });
-  if (sub) text(slide, sub, { x: 0.55, y: 1.27, w: 12.2, h: 0.36, fontSize: 14, color: C.muted });
+  if (sub) text(slide, sub, { x: 0.55, y: 1.27, w: 12.2, h: 0.36, fontSize: (o && o.subFs) || TS.sub, color: C.muted });
 }
 function arrowLine(slide, x, y, w, h, color, o) {
   slide.addShape('line', Object.assign({ x, y, w, h, line: { color: color || C.muted, width: 1.75, endArrowType: 'triangle' } }, o || {}));
 }
 function imgPath(name) { return path.join(SCREENS, name); }
-// 화면 캡처의 한 부분(crop, 픽셀)을 상자(box, 인치) 안에 비율을 지켜 넣는다
+// 화면 캡처의 한 부분(crop, 픽셀)을 상자(box, 인치) 안에 비율을 지켜 넣는다 — o.top: 위에 붙임 · o.left: 왼쪽에 붙임(기본은 가운데)
 function cropImg(slide, file, pw, ph, crop, box, o) {
   const sc = Math.min(box.w / crop.w, box.h / crop.h);
   const dw = crop.w * sc, dh = crop.h * sc;
-  const x = box.x + (box.w - dw) / 2;
+  const x = (o && o.left) ? box.x : box.x + (box.w - dw) / 2;
   const y = box.y + ((o && o.top) ? 0 : (box.h - dh) / 2);
   slide.addImage({ path: imgPath(file), x, y, w: pw * sc, h: ph * sc, sizing: { type: 'crop', x: crop.x * sc, y: crop.y * sc, w: dw, h: dh } });
   slide.addShape('rect', { x, y, w: dw, h: dh, fill: { color: C.ink, transparency: 100 }, line: { color: C.line, width: 0.75 } });
   return { x, y, w: dw, h: dh };
 }
 // 한 줄씩 끊는 글 — [굵은 머리, 본문] 또는 문자열
+// o.psa: 문단 뒤 간격(pt, 모든 run) · o.bullet: 문자열 줄 앞 '· '를 떼고 가운뎃점 글머리로(빈 줄 '' 은 그대로)
+// 문단 옵션은 한 문단의 run 마다 똑같이 붙인다(pptxgenjs 는 run 마다 문단 옵션을 쓴다) · 줄 끝에 '\n' 을 붙이지 않고 breakLine 으로 끊는다
 function lines(arr, o) {
   const opt = o || {};
   const runs = [];
+  const para = (ln) => {
+    const p = {};
+    if (opt.psa != null) p.paraSpaceAfter = opt.psa;
+    if (opt.bullet && ln !== '') p.bullet = { characterCode: '00B7', indent: 12 };
+    return p;
+  };
   arr.forEach((ln, i) => {
     const last = i === arr.length - 1;
+    const p = para(ln);
     if (Array.isArray(ln)) {
-      runs.push({ text: ln[0], options: { bold: true, color: opt.headColor || C.ink } });
-      runs.push({ text: ln[1], options: { breakLine: !last, color: opt.color || C.ink } });
+      runs.push({ text: ln[0], options: Object.assign({ bold: true, color: opt.headColor || C.ink }, p) });
+      runs.push({ text: ln[1], options: Object.assign({ breakLine: !last, color: opt.color || C.ink }, p) });
     } else {
-      runs.push({ text: ln, options: { breakLine: !last, color: opt.color || C.ink } });
+      const t = (opt.bullet && typeof ln === 'string' && ln.startsWith('· ')) ? ln.slice(2) : ln;
+      runs.push({ text: t, options: Object.assign({ breakLine: !last, color: opt.color || C.ink }, p) });
     }
   });
   return runs;
+}
+// 같은 글자에서 marks 의 낱말만 모양(굵게·색·크기)을 바꾼 run 배열 — 숫자·문구는 한 글자도 바꾸지 않는다.
+// marks: [[needle, options], …] (모든 곳) · base: 나머지 run options · '\n'은 breakLine 으로(끝에 LF 를 남기지 않음)
+function hl(str, marks, base) {
+  const out = [];
+  const push = (t, o) => String(t).split('\n').forEach((piece, k, arr) => {
+    if (piece) out.push({ text: piece, options: Object.assign({}, base || {}, o) });
+    if (k < arr.length - 1 && out.length) out[out.length - 1].options.breakLine = true;
+  });
+  const ms = (marks || []).filter((m) => m && m[0]);
+  let rest = String(str);
+  while (rest) {
+    let best = null;
+    ms.forEach(([n, o]) => { const i = rest.indexOf(n); if (i >= 0 && (!best || i < best.i)) best = { i, n, o }; });
+    if (!best) { push(rest, {}); break; }
+    if (best.i) push(rest.slice(0, best.i), {});
+    push(best.n, best.o);
+    rest = rest.slice(best.i + best.n.length);
+  }
+  return out;
 }
 
 // 비율로 키우고 줄이는 그림판 — 장면 그림을 15분판(크게)과 10분판(반쪽)에 같이 쓴다
@@ -1266,10 +1327,10 @@ function pad(s, ox, oy, k) {
       g.shape('ellipse', { x: x + (bw - d) / 2, y, w: d, h: d, fill: { color }, line: { color, width: 0 } });
       g.shape('roundRect', { x, y: y + h * 0.43, w: bw, h: h * 0.57, fill: { color }, line: { color, width: 0 }, rectRadius: bw * 0.32 });
     },
-    building(x, y, w, h, color, name) {
+    building(x, y, w, h, color, name, fs) {
       g.shape('triangle', { x, y, w, h: h * 0.32, fill: { color }, line: { color, width: 0 } });
       g.box(x + w * 0.06, y + h * 0.32, w * 0.88, h * 0.68, C.white, color);
-      if (name) g.label(name, x + w * 0.06, y + h * 0.32, w * 0.88, h * 0.68, { fontSize: 15, bold: true, color });
+      if (name) g.label(name, x + w * 0.06, y + h * 0.32, w * 0.88, h * 0.68, { fontSize: fs || 15, bold: true, color });
     },
     book(x, y, w, h, color, label, fs) {
       g.box(x, y, w, h, C.white, color, 0.04);
@@ -1284,7 +1345,7 @@ function pad(s, ox, oy, k) {
     },
     bubble(str, x, y, w, h, o) {
       const oo = o || {};
-      g.shape('wedgeRoundRectCallout', { x, y, w, h, fill: { color: oo.fill || C.white }, line: { color: oo.line || C.line, width: 1 }, flipH: !!oo.flip });
+      g.shape('wedgeRoundRectCallout', { x, y, w, h, fill: { color: oo.fill || C.white }, line: { color: oo.line || C.edge, width: 1 }, flipH: !!oo.flip });
       g.label(str, x + 0.08, y, w - 0.16, h * 0.92, { fontSize: oo.fontSize || 13, color: oo.color || C.ink, bold: !!oo.bold });
     },
   };
@@ -1753,8 +1814,8 @@ function videoNotes(ed, t) {
   return L.join('\n');
 }
 function drawVideo(s, ed, t) {
-  if (IM_STYLE) rect(s, 0.55, 0.40, 0.05, 0.145, C.mint); // 머리말 민트 막대(header() 와 같은 높이 — 글자 높이 안에)
-  text(s, '시연 영상', { x: IM_STYLE ? 0.67 : 0.55, y: 0.3, w: 1.3, h: 0.34, fontSize: 11, bold: true, color: KICKER, charSpacing: 1, valign: 'middle' });
+  if (IM_STYLE) rect(s, 0.55, 0.39, 0.05, 0.17, C.mint); // 머리말 민트 막대(header() 와 같은 높이 — 글자 높이 안에)
+  text(s, '시연 영상', { x: IM_STYLE ? 0.67 : 0.55, y: 0.3, w: 1.3, h: 0.34, fontSize: TS.kicker, bold: true, color: KICKER, valign: 'middle' });
   text(s, `같은 하루, 실제 화면 — 공개 시험용 블록체인(${ON_TESTNET ? 'Polygon Amoy 테스트넷' : '로컬 장부'}) ${N_STEPS}단계 · ${mmss(VIDEO_DURATION)}`, { x: 1.85, y: 0.26, w: 10.9, h: 0.42, fontSize: 17, bold: true, color: C.ink, valign: 'middle' });
   // 아래 띠를 세 줄(14pt)로 두려고 영상 폭을 8.6 → 8.3in 로 줄였다(보강 회차 한 줄)
   const vw = 8.3, vh = vw * 9 / 16, vx = (13.333 - vw) / 2, vy = 0.72;
@@ -2309,14 +2370,24 @@ DRAW.closing15 = (s) => drawClosing(s);
 DRAW.closing10 = (s) => drawClosing(s);
 
 // ---------------------------------------------------------------- 숨김 보조 슬라이드 B1~B27 (두 판 공통)
+// 머리 칸: ink 글자(본문보다 작지 않게) · 열 정렬(colOpts[ci].align) · 아래 파란 선(o.headRule === false 면 없음) · { t, o } 칸도 받음
+// o.zebra: 짝수 ri 데이터 줄에 paper 면(칸 자체 fill 이 우선)
 function smallTable(s, rows, o) {
-  const hdr = (t) => ({ text: t, options: { bold: true, color: C.muted, fontSize: o.hfs || 10.5, fontFace: KO, fill: { color: TABLE_HEAD }, valign: 'middle' } });
+  const cellOf = (c) => (typeof c === 'object' && c !== null && !Array.isArray(c) ? c : { t: c });
+  const L = { type: 'solid', pt: 0.75, color: C.line };
+  const hdr = (c, ci) => {
+    const hc = cellOf(c);
+    const ho = { bold: true, color: C.ink, fontSize: o.hfs || o.fs || 10.5, fontFace: KO, fill: { color: TABLE_HEAD }, valign: 'middle' };
+    if (o.colOpts && o.colOpts[ci] && o.colOpts[ci].align) ho.align = o.colOpts[ci].align;
+    if (o.headRule !== false) ho.border = [L, L, { type: 'solid', pt: 1.25, color: C.im }, L];
+    return { text: String(hc.t), options: Object.assign(ho, hc.o || {}) };
+  };
   const data = rows.map((r, ri) => r.map((c, ci) => {
-    if (ri === 0 && o.header !== false) return hdr(c);
-    const cell = typeof c === 'object' && c !== null && !Array.isArray(c) ? c : { t: c };
-    return { text: String(cell.t), options: Object.assign({ fontSize: o.fs || 10.5, fontFace: KO, color: C.ink, valign: 'middle' }, (o.colOpts && o.colOpts[ci]) || {}, cell.o || {}) };
+    if (ri === 0 && o.header !== false) return hdr(c, ci);
+    const cell = cellOf(c);
+    return { text: String(cell.t), options: Object.assign({ fontSize: o.fs || 10.5, fontFace: KO, color: C.ink, valign: 'middle' }, (o.zebra && ri % 2 === 0) ? { fill: { color: C.paper } } : {}, (o.colOpts && o.colOpts[ci]) || {}, cell.o || {}) };
   }));
-  s.addTable(data, Object.assign({ border: { type: 'solid', color: C.line, pt: 0.5 }, margin: [0.03, 0.07, 0.03, 0.07], autoPage: false }, o.table));
+  s.addTable(data, Object.assign({ border: { type: 'solid', color: C.line, pt: 0.75 }, margin: [0.03, 0.07, 0.03, 0.07], autoPage: false }, o.table));
 }
 function bHeader(s, b, title, when) {
   header(s, `보조 ${b.id} · 질의응답·멘토링용 (숨김)`, title);
@@ -2327,8 +2398,8 @@ function box(s, x, y, w, h, title, body, o) {
   const oo = o || {};
   card(s, x, y, w, h, oo.fill ? { fill: { color: oo.fill }, line: { color: oo.line || oo.fill, width: oo.line ? 1 : 0 } } : undefined);
   let ty = y + 0.12;
-  if (title) { text(s, title, { x: x + 0.2, y: ty, w: w - 0.4, h: 0.32, fontSize: oo.tfs || 13, bold: true, color: oo.tcolor || C.blue }); ty += 0.38; }
-  text(s, body, { x: x + 0.2, y: ty, w: w - 0.4, h: y + h - ty - 0.08, fontSize: oo.fs || 11, color: C.ink, lineSpacingMultiple: oo.ls || 1.15 });
+  if (title) { text(s, title, { x: x + 0.2, y: ty, w: w - 0.4, h: 0.34, fontSize: oo.tfs || TS.bHead, bold: true, color: oo.tcolor || C.blue }); ty += 0.38; }
+  text(s, body, Object.assign({ x: x + 0.2, y: ty, w: w - 0.4, h: y + h - ty - 0.08, fontSize: oo.fs || 11, color: C.ink, lineSpacingMultiple: oo.ls || 1.15 }, oo.psa != null ? { paraSpaceAfter: oo.psa } : {}));
 }
 
 const HIDDEN = [
@@ -2378,7 +2449,7 @@ const HIDDEN = [
         '4. 운영자와 무관한 외부 검증이 필요한가 (예)',
         '',
         '대가: 기록마다 수수료 · 규칙을 고치기 어려움 · 지갑 번호별 결제 기록이 누구에게나 보임',
-      ]), { fs: 12, ls: 1.25 });
+      ]), { fs: 12, ls: 1.25, tfs: 13 }); // 제목이 14pt 면 두 줄로 넘어가 13pt 그대로
       card(s, 0.55, 5.62, 12.23, 1.25, { fill: { color: C.soft }, line: { color: C.soft, width: 0 } });
       text(s, lines([
         ['"대구시가 공동 DB를 운영하면?" ', '— 현행 업무 확인 전이라 단정하지 않는다. 체인이 더하는 것은 운영자(대구시 포함)도 몰래 못 고치는 기록과 감사기관의 원본 열람 두 가지다. 지금 설계는 대구시가 구청 관리 계정을 바꿀 수 있어(CredentialRegistry.sol:88-94) 이 차이도 약하다 → 기관별 멀티시그로 고친다.'],
