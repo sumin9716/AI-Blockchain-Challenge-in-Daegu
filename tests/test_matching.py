@@ -50,13 +50,13 @@ def test_claude_mode_drops_services_not_in_candidates(monkeypatch):
     r = matching.match(SITUATION)
     assert r["engine"] == "claude"
     assert [m["serv_id"] for m in r["matches"]] == ["SAMPLE-001"]  # 후보 밖 서비스는 버린다
-    assert captured["model"] == "claude-opus-5-5"
+    assert captured["model"] == "claude-fable-5-1"
     assert captured["output_format"] is MatchResult
     assert captured["fallbacks"] == "default" and captured["betas"] == ["server-side-fallback-2026-07-01"]
     # 호출 한 번이 앱 원장(테스트용 임시 파일)에 목적·토큰·비용으로 남고, 연구 원장(고정 증빙)에는 남지 않는다
     rows = llm_client.read_ledger(llm_client.app_ledger_path())
     assert [r["purpose"] for r in rows] == ["matching"] and rows[0]["input_tokens"] == 1200
-    assert rows[0]["cost_usd"] == round((1200 * 4 + 300 * 20) / 1e6, 6)
+    assert rows[0]["cost_usd"] == round((1200 * 10 + 300 * 50) / 1e6, 6)  # Fable 5.1 단가 $10/$50
     assert llm_client.read_ledger() == []
 
 

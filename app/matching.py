@@ -18,7 +18,7 @@ from . import llm_client
 
 log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parents[1]
-MODEL = "claude-opus-5-5"
+MODEL = "claude-fable-5-1"
 
 # 지갑의 증명에서 공개할 수 있는 사실(클레임). AI는 이 목록 밖의 항목을 요구할 수 없다.
 DISCLOSABLE = {
