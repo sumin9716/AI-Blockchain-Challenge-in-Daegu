@@ -2,6 +2,7 @@
 # 제출용 ZIP을 dist/ 에 만든다 (macOS · Linux, zip 필요).
 #
 # 넣는 것: 코드 · 컨트랙트 빌드 · 공공데이터 스냅샷 · 테스트 · docs/deck(발표 덱) · docs/screens(캡처) ·
+#          docs/presentation(최종 발표 15분판·10분판 pptx·pdf · 발표대본_15분.md·_10분.md · 시연 영상) ·
 #          docs/proposal 의 HTML·PNG·본문 텍스트 · deployments/<network>.json(공개 배포 기록)
 # 빼는 것과 이유:
 #   .env, deployments/*.issuer.json   비밀값(API 키 · 운영 키 · 서구청 서명키)

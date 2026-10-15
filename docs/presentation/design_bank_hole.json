@@ -1,0 +1,426 @@
+{
+ "meta": {
+  "title": "은행 단독 권한 구멍 — 고칠 설계(확정)",
+  "decided": "2026-10-09",
+  "status": "설계 확정 · 계약 코드는 아직 그대로(고치기 전) · 기관 합의 전",
+  "honesty": "로컬 EVM(eth-tester) 측정과 Polygon Amoy 테스트넷 실측 기준선으로 낸 추정 · 실제 기관 연계 전(모의) · 지급·재연결 승인 흐름은 설계뿐",
+  "code_refs": {
+   "grant": "contracts/PurposeVoucher.sol:148-170 — onlyOperator, 구청 확인 없음",
+   "rebind": "contracts/PurposeVoucher.sol:172-201 — 175-177 주석: 이전 증명 폐기 확인은 집행기관 절차(app/world.py)에만",
+   "setMerchant": "contracts/PurposeVoucher.sol:119-139 — 가맹점 등록·복구가 은행(operator) 권한",
+   "controller": "contracts/CredentialRegistry.sol:86-94 — 대구시가 구청 관리 계정을 바꿀 수 있음"
+  },
+  "tests": [
+   {
+    "id": "tests/test_contracts.py::test_bank_alone_cannot_revive_revoked_credential_by_rebind",
+    "scenario": "A",
+    "today": "xfail(strict) — 은행 단독 rebind 통과, 새 지갑에서 9,000원 결제, 가맹점 정산 대기 14,000원, 구청 거래는 폐기 1건뿐"
+   },
+   {
+    "id": "tests/test_contracts.py::test_bank_alone_cannot_grant_with_made_up_nullifier",
+    "scenario": "B",
+    "today": "xfail(strict) — 지어낸 가명 번호 3개로 150,000원 발행, 9,000원 결제·정산 대기, 구청 거래 0건"
+   }
+  ],
+  "xfail_rule": "pytest.mark.xfail(strict=True, raises=AssertionError) — 지금은 공격이 통과해 xfail. 고쳐서 거절되면 XPASS 가 strict 로 실패가 되어 표시를 지우게 된다. 준비 단계가 어긋나거나 ABI 가 바뀌면 xfail 로 숨지 않고 실패한다."
+ },
+ "hole": {
+  "one_line": "은행(operator) 열쇠 하나로 지급·재연결·가게 등록이 끝난다 — 장부는 상태 번호·가명 번호가 진짜 구청 발급분인지 모른다",
+  "root_cause": "장부에 발급대장이 없고, 폐기 표시에 '왜'(자격 상실인지 재발급인지)가 없다. grant·rebind 는 발급기관 활성·키 신뢰·폐기 비트만 보는데 셋 다 공개 정보로 맞출 수 있다."
+ },
+ "scenarios": [
+  {
+   "id": "A",
+   "name": "구청이 끝낸 자격 되살리기",
+   "steps": [
+    "구청이 42번 증명 폐기(자격 상실) → 결제 거절",
+    "은행이 발급된 적 없는 777번으로 새 지갑에 rebind",
+    "새 지갑에서 결제 성공"
+   ],
+   "today": "통과",
+   "test": "tests/test_contracts.py::test_bank_alone_cannot_revive_revoked_credential_by_rebind",
+   "blocked_by": [
+    "C1"
+   ]
+  },
+  {
+   "id": "B",
+   "name": "지어낸 가명 번호로 발행",
+   "steps": [
+    "은행이 가명 번호를 지어내고 안 쓴 상태 번호·공개된 키 지문으로 grant",
+    "번호만 바꾸면 반복(AlreadyGranted 는 같은 번호만 막음)",
+    "지정 가맹점에서 결제 → 원화 정산 대상"
+   ],
+   "today": "통과",
+   "test": "tests/test_contracts.py::test_bank_alone_cannot_grant_with_made_up_nullifier",
+   "blocked_by": [
+    "C1"
+   ]
+  },
+  {
+   "id": "C",
+   "name": "이전 증명이 살아 있는 채 잔액 옮기기",
+   "steps": [
+    "이전 증명을 폐기하지 않고 새 증명으로 rebind",
+    "옛 지갑·옛 증명이 그대로 살아 있음(같은 가명 번호에 유효한 증명 둘)"
+   ],
+   "today": "통과 — 막는 것은 앱(app/world.py grant_for)뿐. 시험망 15번 재연결 앞에서 이전 증명이 폐기되지 않았음",
+   "test": null,
+   "blocked_by": [
+    "C2"
+   ]
+  },
+  {
+   "id": "D",
+   "name": "은행이 가게 목록에 주소 올리기",
+   "steps": [
+    "은행이 공공데이터에 없는 주소(유령 가게)를 setMerchant 로 등록",
+    "B 로 만든 잔액을 그 주소에 결제 → 정산 대기액 → 원화 정산"
+   ],
+   "today": "통과 — setMerchant(s) 가 onlyOperator",
+   "test": null,
+   "blocked_by": [
+    "C3"
+   ]
+  }
+ ],
+ "changes": [
+  {
+   "id": "C1",
+   "title": "지급·재연결은 은행 + 구청 승인 서명 둘 다",
+   "rule": "grant·rebind 는 지금처럼 은행(operator)만 보낼 수 있고, 여기에 구청 관리 계정의 EIP-712 승인 서명이 있어야 통과한다. 은행 혼자도, 구청 혼자도(보낼 권한 없음) 못 한다.",
+   "contract": {
+    "grant": "grant(address beneficiary, uint256 amount, bytes32 issuerId, uint256 statusIndex, bytes32 nullifier, bytes32 keyThumbprint, IssuerApproval approval)",
+    "rebind": "rebind(bytes32 nullifier, address newBeneficiary, uint256 newStatusIndex, bytes32 newKeyThumbprint, IssuerApproval approval)",
+    "approval_struct": "IssuerApproval { uint256 deadline; uint8 v; bytes32 r; bytes32 s; } — calldata 구조체(stack 여유)",
+    "domain": "EIP712Domain(DaeguPurposeVoucher, 1, chainId, 지원금 장부 주소) — 결제 서명과 같은 도메인이라 다른 사업·다른 체인에 재사용 불가",
+    "GrantApproval": "GrantApproval(address beneficiary,uint256 amount,bytes32 issuerId,uint256 statusIndex,bytes32 nullifier,bytes32 keyThumbprint,uint256 deadline)",
+    "RebindApproval": "RebindApproval(bytes32 nullifier,address newBeneficiary,uint256 newStatusIndex,bytes32 newKeyThumbprint,uint256 previousStatusIndex,uint256 deadline)",
+    "signer": "registry.controllerOf(issuerId) — 폐기 권한을 가진 그 구청 관리 계정. CredentialRegistry 에 view 함수 controllerOf(bytes32) 하나 추가",
+    "checks": "deadline 지남 → ApprovalExpired · high-s·v 불량·서명자 불일치 → BadApproval(결제 서명과 같은 규칙)",
+    "replay": "지급 승인은 가명 번호에 묶여 AlreadyGranted 가 재사용을 막는다. 재연결 승인은 이전 상태 번호(previousStatusIndex — 장부가 grantRef 에서 채움)에 묶여, 한 번 쓰이면 상태가 바뀌어 다시 맞지 않는다. 새 저장 칸(nonce) 없음.",
+    "new_errors": [
+     "ApprovalExpired",
+     "BadApproval"
+    ]
+   },
+   "flow": [
+    "발급(구청): 시민 앱이 지갑 주소 소유 서명(EIP-191)과 함께 발급 요청 → 구청이 증명(SD-JWT)과 GrantApproval 서명을 함께 내줌",
+    "신청(은행): 시민이 증명 제시 + 승인 서명 전달 → 은행 검증 6단계 → grant(…, approval) 제출(수수료 대납)",
+    "재발급(구청): 이전 증명 폐기(구청 거래) → 새 증명 + RebindApproval(이전 상태 번호 포함) → 은행이 rebind(…, approval) 제출",
+    "구청이 재연결 승인을 내는 때는 재발급(분실·키 교체)뿐 — 자격 상실 폐기에는 승인을 내지 않는다. 폐기 표시에 없던 '왜'를 승인 서명이 대신한다"
+   ],
+   "blocks": [
+    "A — 은행 혼자 폐기된 자격의 잔액을 새 지갑에 다시 연결",
+    "B — 은행 혼자 지어낸 가명 번호로 발행(상한 없는 발행)",
+    "은행이 남의 잔액을 자기 주소로 옮기기(승인은 수급자 주소에 묶임)"
+   ],
+   "remaining_risks": [
+    "은행과 구청이 함께 짜면 못 막는다(2기관 담합) — 발행 상한·감사 기록으로 따로 다룸(이번 범위 밖)",
+    "대구시가 setIssuerController 로 구청 관리 계정을 자기 주소로 바꾸면 대구시 + 은행 두 열쇠로 같은 일을 한다 — 관리 계정 교체에 지연(timelock)·공지 필요(범위 밖)",
+    "구청 관리 키가 유출되면 승인을 위조할 수 있다 — 폐기 권한과 같은 키라 피해가 크다. 승인 전용 키 분리·마감시각 짧게(예: 30일)",
+    "구청이 수급자 지갑 주소를 알게 된다(승인이 주소에 묶임) — 지금은 은행만 앎. 구청이 결제 이력을 이어 볼 수 있어 법률 검토 항목",
+    "역할별 열쇠가 전제 — 시험망처럼 세 역할이 한 계정(0xDd90…3761)이면 효과가 없다. 다시 배포할 때 열쇠를 나눈다",
+    "구청 내부자가 가짜 증명과 승인을 함께 만들면 못 막는다(발급기관 자체 부정) — 발행 상한·감사",
+    "승인은 발급 때 함께 나와 구청·은행 사이 새 연결은 없다. 다만 승인 마감이 지난 뒤 신청하면 구청에서 승인을 다시 받아야 한다 — 결제는 영향 없음"
+   ]
+  },
+  {
+   "id": "C2",
+   "title": "재연결 전 이전 증명 폐기 확인",
+   "rule": "rebind 는 이 가명 번호에 연결된 이전 증명이 폐기됐거나, 그 증명에 서명한 키가 신뢰 목록에서 빠졌을 때(유출 대응 재발급)만 통과한다. 아니면 PreviousCredentialActive 로 거절.",
+   "contract": {
+    "check": "if (!registry.isRevoked(issuerId, prev.statusIndex) && registry.isTrustedKey(issuerId, prev.keyThumbprint)) revert PreviousCredentialActive();",
+    "new_errors": [
+     "PreviousCredentialActive"
+    ],
+    "why_now_ok": "지금 주석(PurposeVoucher.sol:175-177)은 '은행은 폐기 권한이 없어 강제하면 절차가 막힌다'고 했다. 이 설계는 장부가 폐기를 대신하지 않고 구청이 먼저 한 폐기를 확인만 하므로 막히지 않는다(구청은 이미 재발급 전에 폐기한다)."
+   },
+   "blocks": [
+    "C — 이전 증명이 살아 있는 채 잔액 옮기기(시험망 15번 같은 경우)를 앱이 아니라 장부가 막음",
+    "같은 가명 번호에 살아 있는 증명이 둘이 되는 일"
+   ],
+   "does_not_block": "A 는 이것만으로 못 막는다 — A 에서는 이전 증명이 이미(자격 상실로) 폐기돼 있다. A 는 C1 이 막는다.",
+   "remaining_risks": [
+    "폐기 사유는 여전히 장부에 없다 — 자격 상실과 재발급의 구분은 C1 의 승인 서명에 기댄다",
+    "키 폐기(유출) 경로는 이전 증명을 폐기하지 않아도 통과 — 유출 키로 만든 증명은 그 키 폐기로 이미 멈춰 있음",
+    "구청이 실수로 폐기하면 재연결로만 복구된다(폐기는 되돌릴 수 없음 — 지금과 같음)"
+   ]
+  },
+  {
+   "id": "C3",
+   "title": "가맹점 목록은 대구시 권한",
+   "rule": "가맹점 등록·복구(active=true)는 대구시(governor)만. 은행은 정지(active=false)만 — AI 권고를 보고 담당자가 바로 멈추는 지금 흐름은 유지.",
+   "contract": {
+    "admin": "merchantAdmin = registry.governor() 를 배포 때 immutable 로 저장(실행 중 외부 호출 없음)",
+    "check": "setMerchant·setMerchants: msg.sender == merchantAdmin 이거나, active=false 이고 msg.sender == operator 일 때만",
+    "new_errors": [
+     "NotMerchantAdmin"
+    ]
+   },
+   "blocks": [
+    "D — 은행이 공공데이터에 없는 주소(유령 가게)를 올려 B 의 잔액을 원화 정산으로 바꾸기",
+    "대구시가 정지한 가게를 은행이 혼자 되살리기"
+   ],
+   "remaining_risks": [
+    "대구시 열쇠 하나가 가게 목록·발급기관 목록·구청 관리 계정 교체를 모두 쥔다 — 멀티시그(몇 of 몇은 미정, 범위 밖)",
+    "공공데이터 가맹점 번호(merchantRef)와 주소의 연결은 장부가 검증하지 못한다 — MerchantUpdated 이벤트로 누구나 공공데이터와 대조",
+    "은행이 가게를 부당하게 정지할 수 있다 — 대구시 복구 + 은행 콘솔 소명 접수",
+    "가게와 짠 현금화(카드깡)는 그대로 — AI 부정탐지와 사람 확인"
+   ]
+  }
+ ],
+ "gas": {
+  "method": "현재 계약과 C1~C3 을 넣은 시험용 사본을 같은 컴파일러(solc 0.8.24 · optimizer 200 · paris — 저장소 빌드와 바이트코드가 같은 설정)로 빌드해, 로컬 EVM(eth-tester, Prague 규칙)에서 같은 순서의 거래를 보내 잼. 시험용 사본은 저장소에 넣지 않았다(계약 수정 단계에서 다시 잰다).",
+  "breakdown_estimate": [
+   {
+    "item": "승인 서명 인자 4칸(deadline·v·r·s) calldata",
+    "gas": 1300,
+    "basis": "0바이트 4·그 밖 16 가스(EIP-2028) — r·s 64바이트 ≈ 1,020 + deadline·v ≈ 320"
+   },
+   {
+    "item": "ecrecover",
+    "gas": 3100,
+    "basis": "precompile 고정 3,000 + 호출 100"
+   },
+   {
+    "item": "구청 관리 계정 조회(controllerOf)",
+    "gas": 2700,
+    "basis": "레지스트리는 이미 부른 계정이라 100 + 처음 읽는 저장 칸 2,100(EIP-2929) + ABI 처리"
+   },
+   {
+    "item": "EIP-712 해시 3번(구조체 · 도메인 · 다이제스트)",
+    "gas": 600,
+    "basis": "keccak 30 + 단어당 6 · 메모리 정리"
+   },
+   {
+    "item": "마감·high-s·v·서명자 비교, 구조체 읽기",
+    "gas": 1400,
+    "basis": "나머지 — 측정 증가분에서 위 네 항목을 뺀 어림"
+   }
+  ],
+  "breakdown_total": 9100,
+  "breakdown_note": "C1 만의 어림 합 약 9,100 ≈ 측정 지급 증가 9,153. 재연결은 여기에 C2(이전 증명 폐기 확인)가 더해져 측정 증가가 10,509 — 차이 1,356 가 대략 C2 몫(이전·새 상태 번호가 같은 256칸 묶음일 때). 묶음이 다르면 약 +2,000, 키 폐기 경로면 키 신뢰 조회 약 +2,800 을 더 어림한다. C3 은 immutable 비교라 거의 0.",
+  "local_measured": {
+   "grant_first": {
+    "label": "지급(그 계약의 첫 지급 — 시험망 7번과 같은 조건)",
+    "before": 195058,
+    "after": 204211,
+    "delta": 9153,
+    "pct": 4.69
+   },
+   "grant_second": {
+    "label": "지급(두 번째부터)",
+    "before": 177958,
+    "after": 187123,
+    "delta": 9165,
+    "pct": 5.15
+   },
+   "rebind_new_wallet": {
+    "label": "재연결 — 새 지갑으로(시험망 11·15번과 같은 조건)",
+    "before": 156694,
+    "after": 167203,
+    "delta": 10509,
+    "pct": 6.71,
+    "note": "이전·새 상태 번호가 같은 256칸 묶음(42·44)이라 이전 증명 폐기 확인이 따뜻한 칸을 읽음. 묶음이 다르면 약 +2,000"
+   },
+   "rebind_same_wallet": {
+    "label": "재연결 — 같은 지갑(재발급만)",
+    "before": 53587,
+    "after": 64272,
+    "delta": 10685,
+    "pct": 19.94,
+    "note": "기준이 작아 비율이 커 보인다 — 절대 증가분은 새 지갑 경우와 비슷"
+   },
+   "pay": {
+    "label": "결제",
+    "before": 107568,
+    "after": 107568,
+    "delta": 0,
+    "pct": 0.0,
+    "note": "결제 경로는 바꾸지 않는다"
+   },
+   "setMerchants_100": {
+    "label": "가맹점 100곳 일괄 등록(은행 → 대구시 열쇠로 보냄)",
+    "before": 4844889,
+    "after": 4844295,
+    "delta": -594,
+    "pct": -0.01,
+    "note": "권한 비교는 immutable 주소 비교 — 함수 배치 차이로 생긴 소폭 감소"
+   },
+   "setMerchant_suspend_1_by_bank": {
+    "label": "가맹점 1곳 정지(은행)",
+    "before": 27812,
+    "after": 27883,
+    "delta": 71,
+    "pct": 0.26
+   },
+   "revoke": {
+    "label": "구청 폐기",
+    "before": 50362,
+    "after": 50473,
+    "delta": 111,
+    "pct": 0.22,
+    "note": "레지스트리에 조회 함수 1개(controllerOf)가 늘어 함수 찾기 비용이 조금 변함"
+   },
+   "deploy_voucher": {
+    "label": "지원금 장부 배포(사업당 1회)",
+    "before": 1797773,
+    "after": 2121040,
+    "delta": 323267,
+    "pct": 17.98
+   },
+   "deploy_registry": {
+    "label": "신뢰·폐기 장부 배포(1회)",
+    "before": 800789,
+    "after": 812005,
+    "delta": 11216,
+    "pct": 1.4
+   }
+  },
+  "testnet_projection": {
+   "basis": "시험망 실측(docs/deck/testnet_evidence.js — 지급 7번, 재연결 11·15번, 결제 8번)에 로컬 증가분을 더한 값(낮은 쪽)과 로컬 증가율을 곱한 값(높은 쪽). 로컬 기준선이 시험망보다 12~25% 낮아(제안요약서 정정과 같은 차이) 두 방법으로 범위를 둔다.",
+   "grant": {
+    "testnet_baseline": 221134,
+    "after_low": 230287,
+    "after_high": 231511,
+    "delta_low": 9153,
+    "delta_high": 10377,
+    "pct_low": 4.14,
+    "pct_high": 4.69,
+    "krw_delta_low": 0.342,
+    "krw_delta_high": 0.388
+   },
+   "rebind_new_wallet": {
+    "testnet_baseline": 190330,
+    "after_low": 200839,
+    "after_high": 203095,
+    "delta_low": 10509,
+    "delta_high": 12765,
+    "pct_low": 5.52,
+    "pct_high": 6.71,
+    "krw_delta_low": 0.393,
+    "krw_delta_high": 0.477
+   },
+   "pay": {
+    "testnet_baseline": 142848,
+    "after_low": 142848,
+    "after_high": 142848,
+    "delta_low": 0,
+    "delta_high": 0,
+    "pct_low": 0.0,
+    "pct_high": 0.0,
+    "krw_delta_low": 0.0,
+    "krw_delta_high": 0.0
+   }
+  },
+  "krw": {
+   "basis": "가스 × 255.928 gwei(K-F05) × 146원/POL(K-F01) — docs/business/사업화_수치.json 과 같은 단가",
+   "krw_per_gas": 3.7365488e-05,
+   "grant_per_case": [
+    0.342,
+    0.388
+   ],
+   "rebind_per_case": [
+    0.393,
+    0.477
+   ],
+   "pay_per_case": 0.0,
+   "seogu_grants_per_year": 24526,
+   "seogu_year_delta": [
+    8388,
+    9510
+   ],
+   "seogu_year_delta_pct_of_chain_total": [
+    0.39,
+    0.44
+   ],
+   "seogu_chain_total_ref": 2167627,
+   "deploy_once_gas": 334483,
+   "deploy_once_krw": 12.5,
+   "note": "재연결 건수는 시나리오가 없어 연간 합계에 넣지 않는다(건당 값만). 결제 1건 비용은 그대로다."
+  },
+  "inputs": {
+   "testnet_grant": 221134,
+   "testnet_rebind": 190330,
+   "testnet_pay": 142848,
+   "K-F05": 255.928,
+   "K-F01": 146,
+   "SEOGU-GRANTS": 24526,
+   "SEOGU-CHAIN-TOTAL": 2167627
+  }
+ },
+ "prototype_attack_check": {
+  "note": "시험용 사본에서 은행 단독 시도가 이름 있는 사유로 거절되는지 확인(로컬, 저장소 밖)",
+  "results": [
+   {
+    "attempt": "은행이 자기 열쇠로 서명한 재연결 승인(시나리오 A)",
+    "result": "BadApproval"
+   },
+   {
+    "attempt": "승인 서명 없이(빈 서명) 재연결",
+    "result": "BadApproval"
+   },
+   {
+    "attempt": "은행이 자기 열쇠로 서명한 지급 승인(시나리오 B)",
+    "result": "BadApproval"
+   },
+   {
+    "attempt": "은행이 가게 등록(시나리오 D)",
+    "result": "NotMerchantAdmin"
+   },
+   {
+    "attempt": "구청 승인은 있으나 이전 증명이 살아 있는 재연결(시나리오 C)",
+    "result": "PreviousCredentialActive"
+   }
+  ]
+ },
+ "out_of_scope": [
+  {
+   "item": "발급대장 저장 · 발급기관별 기간 발행 상한",
+   "why": "은행+구청 담합·구청 내부자 대응. 대구시가 상한을 정하는 절차가 먼저"
+  },
+  {
+   "item": "역할별 열쇠와 멀티시그(몇 of 몇)",
+   "why": "기관 합의 전 — 다시 배포할 때 최소한 세 역할 열쇠는 나눔"
+  },
+  {
+   "item": "구청 관리 계정 교체 지연(timelock)",
+   "why": "대구시 + 은행 경로 대응"
+  },
+  {
+   "item": "상태 번호 겹침 검사",
+   "why": "구청 발급 서버 쪽 검사로 먼저"
+  }
+ ],
+ "claim": {
+  "now": "구청의 폐기는 은행이 아무것도 안 해도 다음 결제를 멈춘다. 은행은 혼자 다른 번호로 재연결해 그 효력을 되살릴 수 있다.",
+  "after_fix": "어느 한 기관도 혼자서는 발행·이전·폐기 해제를 할 수 없다.",
+  "after_fix_condition": "C1~C3 을 넣어 다시 배포하고, 역할별 열쇠를 나누고, 위 두 xfail 시험이 통과(표시 제거)한 뒤에만 말한다. 두 기관 담합은 그 뒤에도 남는다."
+ },
+ "fix_work": [
+  "contracts: PurposeVoucher(grant·rebind 인자·검사, setMerchant 권한, 오류 4개) · CredentialRegistry(controllerOf) — ABI 가 바뀌어 다시 배포",
+  "tests/test_contracts.py: 두 xfail 표시 제거 · grant·rebind 호출에 구청 승인 · env 의 가게 등록을 governor 로 · test_rebind_guards 의 BeneficiaryInUse 앞에 이전 증명 폐기 · test_only_operator_manages_program 의 가게 거절 사유 NotMerchantAdmin",
+  "app/chain.py: 승인 typed data 도우미 · ERROR_MESSAGES 4개 · app/world.py grant_for 와 구청 발급(app/services/issuance.py)이 승인을 만들고 전달",
+  "scripts/deploy_amoy.py: 가게 등록을 대구시 열쇠로 · 세 역할 열쇠 분리"
+ ],
+ "deck_lines": {
+  "qa_video3": {
+   "q": "영상 ③의 재연결이 9번의 그 구멍과 같은가요?",
+   "a": "같은 재연결 함수입니다. 영상 ③은 서버 재시작으로 지갑이 바뀌어 모의 구청이 새로 발급한 증명으로 다시 연결한 장면입니다. 장부는 그 증명이 진짜 구청 발급분인지 확인하지 않습니다 — 이 빈틈을 실패해야 하는 시험 2개로 고정했습니다.",
+   "nchar": 100
+  },
+  "qa_fix": {
+   "q": "그 구멍은 어떻게 고치고, 비용은 얼마나 늘어나나요?",
+   "a": "지급·재연결에 구청 승인 서명을 더하고, 재연결 전 이전 증명 폐기를 확인하고, 가게 등록은 대구시가 합니다. 결제 가스는 그대로, 지급은 약 4~5% 늘어납니다.",
+   "nchar": 70
+  },
+  "qa_collude": {
+   "q": "은행과 구청이 짜면요?",
+   "a": "은행과 구청이 함께 짜면 못 막습니다. 고친 뒤에도 '어느 한 기관 혼자서는 발행·이전·폐기 해제를 못 한다'까지만 말하고, 두 기관 담합은 발행 상한과 감사 기록으로 따로 다룹니다.",
+   "nchar": 77
+  },
+  "tests_line": "은행 단독 시나리오 2개(폐기된 자격 되살리기 · 지어낸 번호로 발행)를 '실패해야 하는' 시험으로 고정 — 지금은 xfail 2",
+  "gas_line": "결제 가스 그대로 · 지급 +4.1~4.7% · 재연결 +5.5~6.7%(로컬 시험 사본 기준 추정)"
+ }
+}

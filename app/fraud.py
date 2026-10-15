@@ -301,6 +301,28 @@ def simulated_merchants(n_restaurants: int = 80, n_convenience: int = 40) -> lis
     return rows
 
 
+# 시뮬레이션 손잡이. DEFAULT_PROFILE 은 아래 simulate_month 본문에 원래 박혀 있던 값과 같아야 한다(profile=None 결과가 바이트 단위로 같게).
+# PROFILES["official_2025"] 는 정부 공식 집계(docs/business/사업화_수치.json D-F06·D-F07·D-F08, 전국)를 목표로 손잡이를 옮긴 보정 프로필이다 —
+# 측정 결과 공식 건수·심야 비율 쪽으로는 옮겨 갔지만 아동당 집행액·미사용 비율은 오히려 공식 값에서 멀어졌다(1건 ≤ 9,000원 장부 규칙에서는 동시에 맞출 수 없음).
+# 정상 소비 분포만 바꾸고 부정 패턴·주입량·BENIGN_EDGE 는 건드리지 않는다(docs/ai/평가_설계.md 4.3). 달성값은 scripts/calibrate_synthetic.py 가 잰다.
+DEFAULT_PROFILE = {
+    "normal_floor": (0.10, 0.50),          # 가구가 남겨 두는 지원금 비율 uniform(a, b) — 월말 소진·카드깡을 심을 잔액
+    "visits_per_household": (12, 22),      # 가구당 월 방문 횟수 randint(a, b)
+    "conv_late_night_prob": 0.0,           # 24시 편의점이 아닌 편의점의 심야 결제 확률 (0 이면 난수를 쓰지 않는다)
+    "night_shop_late_prob": 0.45,          # 24시 편의점(BENIGN_EDGE)의 심야 결제 확률
+    "conv_amount_range": (1500, 7001, 100),  # 편의점 결제 금액 randrange(a, b, step)
+    "menu": [6000, 6500, 7000, 7000, 7500, 7500, 8000, 8000, 8500, 9000],
+    "children_weights": [50, 35, 15],
+}
+PROFILES = {
+    "official_2025": {
+        "normal_floor": (0.02, 0.15),      # 목표: 미집행 7.8%(D-F06) — 방문 횟수를 줄인 효과가 더 커서 미사용 비율은 오히려 커졌다(목표 미달성)
+        "visits_per_household": (8, 14),   # 목표: 아동당 월 결제 약 9.9건(D-F07 ÷ 카드 ÷ 8개월) — 공식 1건 ≈ 1.7식이라 건수는 식수와 단위가 다르다
+        "conv_late_night_prob": 0.06,      # 목표: 심야 결제 금액 4.4%(D-F08) — 정상 결제만으로는 아직 그보다 낮다. 한 가맹점에만 몰리지 않게 편의점 전체에 조금 퍼뜨린다
+    },
+}
+PROFILES["official-2026"] = PROFILES["official_2025"]  # 별칭 — 보도자료 발표 연도(2026-06) 기준 이름
+
 FRAUD_PATTERNS = {
     "card_cashing": "카드깡 — 식사 시간이 아닌 때 여러 수급자가 몇 분 사이 한도 금액을 연달아 결제",
     "split_payment": "한도 쪼개기 — 같은 수급자가 몇 분 간격으로 한도 금액을 나눠 결제",
@@ -314,7 +336,8 @@ BENIGN_EDGE = {
 
 def simulate_month(*, seed: int, max_per_payment: int, monthly_amount: int, window_end: int,
                    n_households: int = 160, intensity: float = 1.0, camouflage: bool = False,
-                   realistic_noise: bool = True, split_style: str = "limit") -> Simulation:
+                   realistic_noise: bool = True, split_style: str = "limit",
+                   profile: Optional[str] = None, inject_fraud: bool = True) -> Simulation:
     """한 달치 모의 결제와, 어떤 가맹점에 어떤 패턴을 심었는지(정답)를 돌려준다.
 
     intensity: 부정 거래량 배율(1.0 = 기본). camouflage: 부정 가맹점도 평소 손님이 많은 곳으로 위장한다.
@@ -322,7 +345,13 @@ def simulate_month(*, seed: int, max_per_payment: int, monthly_amount: int, wind
       다자녀 가구가 같은 식당에서 아이 수만큼 연달아 결제, 편의점에서 밥 산 뒤 몇 분 뒤 음료 추가 결제,
       아이 한 명이 식사 후 디저트·음료를 따로 결제.
     split_style: "limit"(한도 금액으로 쪼갬) | "evasive"(한도 탐지를 피해 8,000~8,900원으로 쪼갬)
+    profile: None(기본 — 결과가 이 인자를 추가하기 전과 바이트 단위로 같다) | PROFILES 의 키(정상 소비 분포만 바꾼 보정 프로필)
+    inject_fraud: False 면 부정 가맹점 자리 배정과 가구의 단골 추첨은 그대로 두고(정상 결제가 기본과 같게) 주입 루프만 건너뛴다.
+      그 4곳은 truth 에 "vacant" 로 표시된다 — 블라인드 레드팀이 자기 패턴을 심을 정상 한 달(docs/ai/평가_설계.md 부록 A).
     """
+    if profile is not None and profile not in PROFILES:
+        raise KeyError(f"알 수 없는 프로필: {profile!r} (가능: {sorted(PROFILES)})")
+    P = {**DEFAULT_PROFILE, **(PROFILES[profile] if profile else {})}
     scale = lambda n: max(1, round(n * intensity))  # noqa: E731
     rng = random.Random(seed)
     merchants = simulated_merchants()
@@ -354,9 +383,9 @@ def simulate_month(*, seed: int, max_per_payment: int, monthly_amount: int, wind
         favs = rng.sample(local_r, k=min(3, len(local_r))) + rng.sample(local_c, k=min(1, len(local_c)))
         addr = "0x" + "".join(rng.choice("0123456789abcdef") for _ in range(40))
         # 평소 소비는 지원금의 50~90%까지만. 남은 돈이 있어야 월말 소진·카드깡 같은 패턴을 심을 수 있다
-        children = rng.choices([1, 2, 3], weights=[50, 35, 15])[0]
+        children = rng.choices([1, 2, 3], weights=P["children_weights"])[0]
         households.append({"addr": addr, "favs": favs, "balance": monthly_amount * children, "children": children,
-                           "normal_floor": int(monthly_amount * children * rng.uniform(0.10, 0.50))})
+                           "normal_floor": int(monthly_amount * children * rng.uniform(*P["normal_floor"]))})
 
     popular = next(s for s, r in truth.items() if r == "popular_lunch")
     night = next(s for s, r in truth.items() if r == "night_convenience")
@@ -394,12 +423,19 @@ def simulate_month(*, seed: int, max_per_payment: int, monthly_amount: int, wind
         return start + day * 86400 + int(hour * 3600) + rng.randrange(0, 60)
 
     # 정상 결제
-    menu = [6000, 6500, 7000, 7000, 7500, 7500, 8000, 8000, 8500, 9000]
+    menu = P["menu"]
     for hh in households:
-        for _ in range(rng.randint(12, 22)):
+        for _ in range(rng.randint(*P["visits_per_household"])):
             m = rng.choice(hh["favs"])
             day = rng.randrange(30)
-            if m["shop_id"] == night and rng.random() < 0.45:
+            # 난수 호출 순서를 지킨다: 24시 편의점은 항상 한 번 뽑고, 다른 편의점은 확률이 0 이면 뽑지 않는다
+            if m["shop_id"] == night:
+                late = rng.random() < P["night_shop_late_prob"]
+            elif m["type"] == "편의점" and P["conv_late_night_prob"] > 0:
+                late = rng.random() < P["conv_late_night_prob"]
+            else:
+                late = False
+            if late:
                 hour = rng.choice([22.2, 23.1, 23.6, 0.4, 1.2]) + rng.random() * 0.5
             elif m["type"] == "편의점":
                 hour = rng.choice([7.3, 7.8, 12.2, 15.5, 18.1, 20.4]) + rng.random() * 0.8
@@ -407,7 +443,7 @@ def simulate_month(*, seed: int, max_per_payment: int, monthly_amount: int, wind
                 hour = rng.choice([11.6, 12.0, 12.4, 12.9, 17.7, 18.2, 18.8]) + rng.random() * 0.6
             ts = at(day, hour % 24)
             if m["type"] == "편의점":
-                add(hh, m["shop_id"], rng.randrange(1500, 7001, 100), ts, floor=hh["normal_floor"])
+                add(hh, m["shop_id"], rng.randrange(*P["conv_amount_range"]), ts, floor=hh["normal_floor"])
                 if realistic_noise and rng.random() < 0.10:  # 몇 분 뒤 음료·간식 추가 결제
                     add(hh, m["shop_id"], rng.randrange(1000, 3001, 100), ts + rng.randrange(120, 800), floor=hh["normal_floor"])
             else:
@@ -421,7 +457,9 @@ def simulate_month(*, seed: int, max_per_payment: int, monthly_amount: int, wind
         pool = [hh for hh in households if hh["balance"] >= need]
         return rng.sample(pool, k=min(k, len(pool)))
 
-    # 부정 패턴 주입
+    # 부정 패턴 주입 (inject_fraud=False 면 건너뛰고 그 자리를 "vacant" 로 표시한다)
+    if not inject_fraud:
+        truth = {shop: ("vacant" if role in FRAUD_PATTERNS else role) for shop, role in truth.items()}
     for shop, role in truth.items():
         if role == "card_cashing":
             for _ in range(scale(rng.randint(7, 9))):

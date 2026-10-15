@@ -1,0 +1,28 @@
+{
+ "figure": "b23_roc_pr.png",
+ "made_by": "scripts/deck_figures.py",
+ "size_in": [
+  4.53,
+  5.15
+ ],
+ "seeds": 30,
+ "metrics_generated": "2026-10-07",
+ "conditions": {
+  "base": {
+   "roc": 1.0,
+   "ap": 1.0,
+   "prevalence": 0.03622094778146695
+  },
+  "camo_50": {
+   "roc": 0.9995,
+   "ap": 0.9901,
+   "prevalence": 0.03757044458359424
+  },
+  "camo_10": {
+   "roc": 0.9686,
+   "ap": 0.7735,
+   "prevalence": 0.03757044458359424
+  }
+ },
+ "note": "합성 데이터 기준 — 범례 값은 docs/ai/metrics.json 에서 읽음(다시 돌린 곡선의 AUC 가 같은지 확인)"
+}

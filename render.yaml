@@ -1,0 +1,47 @@
+# Render Blueprint — 대구 증명지갑 공개 시연 서버. 명세: https://render.com/docs/blueprint-spec
+# 비공개 GitHub 저장소를 Render 의 GitHub 연결로 직접 빌드한다(토큰 없음). 블록체인은 서버 안 로컬 장부(CHAIN_MODE=local),
+# AI 매칭은 규칙 기반(MATCHING_ENGINE=rule — Claude 키를 넣지 않는다).
+# 비밀값 ADMIN_PASSWORD_* · POS_PIN 은 sync: false — Blueprint 를 처음 만들 때 대시보드가 값을 묻는다(저장소에는 값이 없다).
+# 공개 시연(PUBLIC_DEMO)이라 관리자 비밀번호는 역할마다 12자 이상·서로 다르게, 단말 PIN 은 6자리 이상이어야 서버가 켜진다.
+services:
+  - type: web
+    name: daegu-wallet
+    runtime: python
+    plan: free                  # 0.1 CPU · 512 MB, 15분 무접속 시 잠듦(깨면 처음 상태). 발표 날은 대시보드 [Compute]에서 Starter 이상으로
+    region: singapore
+    branch: claude/deploy-render
+    buildCommand: pip install -r requirements-deploy.txt
+    startCommand: python -m app
+    healthCheckPath: /healthz
+    # 자동 배포는 끈다. 이 브랜치에는 작업 중 커밋이 자동 저장으로 올라오는데, 배포할 때마다 검토 전 코드가 공개 서버에 올라가고
+    # 메모리 속 시연 세계(신청·발급·결제)가 처음으로 돌아간다. 첫 배포는 Blueprint 를 만들 때 한 번 되고, 그 뒤에는 서비스의
+    # [Manual Deploy] → [Deploy a specific commit](검토한 커밋) 으로만 배포한다. Blueprint 의 Auto Sync 도 첫 배포 뒤 끈다
+    # (render.yaml 이 바뀐 커밋이 올라오면 동기화가 서비스를 다시 배포하고, 대시보드에서 올린 인스턴스 종류를 이 값으로 되돌린다).
+    autoDeployTrigger: "off"
+    envVars:
+      - key: PYTHON_VERSION     # 정확한 x.y.z 여야 한다(https://render.com/docs/python-version) — 시험한 판
+        value: 3.11.15
+      - key: HOST               # PORT 는 Render 가 정한다(기본 10000)
+        value: 0.0.0.0
+      - key: CHAIN_MODE
+        value: local
+      - key: MATCHING_ENGINE
+        value: rule
+      - key: PUBLIC_DEMO        # 데모 주민 가구 배정 · 대기 신청 자동 반려 · 모두에게 영향을 주는 조치의 확인과 자동 복구 · 매일 04시(KST) 자동 초기화
+        value: "1"
+      - key: DEMO_API_ENABLED   # 기존 통합 시연 화면(/demo)은 서버를 켠 컴퓨터에서만 동작하므로 닫는다
+        value: "0"
+      - key: SERVE_SELFTEST
+        value: "0"
+      - key: TRUSTED_PROXY      # Render 내부망 + Cloudflare 대역(app/config.py RENDER_PROXIES) — 손님 주소·https 판단
+        value: render
+      - key: ADMIN_PASSWORD_ISSUER    # 서구청 발급 담당
+        sync: false
+      - key: ADMIN_PASSWORD_OPERATOR  # iM뱅크 집행 담당
+        sync: false
+      - key: ADMIN_PASSWORD_CITY      # 대구시 사업 담당(시연 초기화 버튼)
+        sync: false
+      - key: ADMIN_PASSWORD_AUDITOR   # 감사(읽기 전용)
+        sync: false
+      - key: POS_PIN                  # 가맹점 단말 공용 PIN
+        sync: false

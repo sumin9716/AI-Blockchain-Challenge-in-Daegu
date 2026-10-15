@@ -1,0 +1,45 @@
+<!doctype html>
+<!-- 시민 앱(/app) — 모바일 우선(폭 360–480px). 화면은 app.js 가 해시 라우터로 그린다(설계 3.2).
+     인라인 스크립트·style 속성·on* 속성을 쓰지 않는다(CSP script-src/style-src 'self').
+     지갑 열쇠는 이 브라우저(IndexedDB)에만 있다 — wallet.js 가 만들고 서명만 내보낸다(설계 6장). -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16202b">
+<meta name="color-scheme" content="light">
+<title>대구 증명지갑</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/shared/base.css">
+<link rel="stylesheet" href="/static/app/style.css">
+</head>
+<body class="citizen">
+<header class="topbar">
+  <a class="brand" href="#/home">
+    <span class="brand-mark" aria-hidden="true">대</span>
+    <span class="brand-text"><strong>대구 증명지갑</strong><span class="brand-sub">아동급식 지원</span></span>
+  </a>
+  <span class="chip warn demo-chip">시연</span>
+  <a class="topbar-link" id="nav-settings" href="#/settings">설정</a>
+</header>
+
+<main id="view" class="page app-main" tabindex="-1">
+  <p class="muted loading" role="status"><span class="spinner" aria-hidden="true"></span> 불러오는 중…</p>
+  <noscript><p class="banner danger">이 앱은 자바스크립트가 필요합니다. 브라우저 설정에서 자바스크립트를 켜 주세요.</p></noscript>
+</main>
+
+<nav class="tabbar" id="tabbar" aria-label="주 메뉴" hidden>
+  <a href="#/home" data-tab="home" data-testid="tab-home"><span class="tab-icon icon-home" aria-hidden="true"></span><span>홈</span></a>
+  <a href="#/pay" data-tab="pay" data-testid="tab-pay"><span class="tab-icon icon-pay" aria-hidden="true"></span><span>결제</span></a>
+  <a href="#/places" data-tab="places" data-testid="tab-places"><span class="tab-icon icon-places" aria-hidden="true"></span><span>쓸 수 있는 곳</span></a>
+  <a href="#/history" data-tab="history" data-testid="tab-history"><span class="tab-icon icon-history" aria-hidden="true"></span><span>내역</span></a>
+</nav>
+
+<script src="/static/vendor/ethers.umd.min.js"
+        integrity="sha384-lApM4ELRuFNT7NgNqnXB2zFWgSDdhVvmnOHov2DPJz/2zuNpZImXBeklFr18ilvi"></script>
+<script src="/static/shared/sdjwt.js"></script>
+<script src="/static/shared/wallet.js"></script>
+<script src="/static/shared/ui.js"></script>
+<script src="/static/app/app.js"></script>
+</body>
+</html>

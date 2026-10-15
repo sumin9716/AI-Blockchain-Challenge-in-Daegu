@@ -1,9 +1,9 @@
-"""시연 8단계를 헤드리스 크롬으로 자동 진행하며 화면을 캡처하고, 단계별 결과를 JSON으로 남긴다.
-마지막에 녹화 모드(?present=1)로 다시 열어 자막·다음 버튼이 보이는 화면도 한 장 남긴다.
+"""기존 통합 시연 화면(/demo)의 8단계를 헤드리스 크롬으로 자동 진행하며 화면을 캡처하고, 단계별 결과를 JSON으로 남긴다.
+마지막에 녹화 모드(/demo?present=1)로 다시 열어 자막·다음 버튼이 보이는 화면도 한 장 남긴다.
 
 제안요약서 스크린샷과 시연 영상 준비용이다. 서버가 켜져 있어야 한다(.venv/bin/python -m app).
   TZ=Asia/Seoul .venv/bin/python scripts/capture_demo.py [출력폴더]      기본: docs/screens
-크롬 경로가 다르면 CHROME 환경변수로, 추가 플래그는 CHROME_FLAGS로 지정한다.
+크롬 경로가 다르면 CHROME 환경변수로, 추가 플래그는 CHROME_FLAGS로, 원격 디버깅 포트(기본 9333)는 CHROME_PORT로 지정한다.
 화면의 시계·결제 시각은 브라우저의 시간대를 따르므로 TZ=Asia/Seoul 로 실행해야 한국 시간이 찍힌다(서버도 같은 TZ 로).
 8단계(사업 종료·소각)는 로컬 EVM 에서만 실행된다 — 테스트넷(CHAIN_MODE=rpc)에서는 체인 시각을 옮길 수 없어 건너뛴다.
 """
@@ -107,7 +107,9 @@ def main() -> None:
         print("  참고: TZ=Asia/Seoul 로 실행하면 화면의 시각이 한국 시간으로 찍힙니다.")
 
     profile = tempfile.mkdtemp(prefix="daegu-capture-")
-    port = 9333
+    # CHROME_PORT=0 이면 크롬이 빈 포트를 스스로 고르고 프로필의 DevToolsActivePort 파일에 적는다
+    # (E2E — tests/e2e/test_demo_and_reset.py. 미리 고른 포트를 넘기면 고른 뒤 켜기 전 사이에 남이 잡을 수 있다)
+    port = int(os.environ.get("CHROME_PORT") or 9333)
     extra = os.environ.get("CHROME_FLAGS", "").split()
     if sys.platform.startswith("linux") and hasattr(os, "geteuid") and os.geteuid() == 0 and "--no-sandbox" not in extra:
         extra.append("--no-sandbox")  # 컨테이너의 root 세션에서는 샌드박스 없이만 뜬다
@@ -120,6 +122,11 @@ def main() -> None:
     try:
         for _ in range(100):
             try:
+                if port == 0:
+                    active = Path(profile) / "DevToolsActivePort"
+                    if not active.exists():
+                        raise FileNotFoundError(active)
+                    port = int(active.read_text(encoding="utf-8").splitlines()[0])
                 targets = httpx.get(f"http://127.0.0.1:{port}/json", timeout=2).json()
                 ws_url = next(t["webSocketDebuggerUrl"] for t in targets if t["type"] == "page")
                 break
@@ -132,7 +139,7 @@ def main() -> None:
         p.send("Page.enable")
         p.send("Runtime.enable")
         p.send("Emulation.setDeviceMetricsOverride", {"width": 1440, "height": 900, "deviceScaleFactor": 2, "mobile": False})
-        p.send("Page.navigate", {"url": BASE + "/"})
+        p.send("Page.navigate", {"url": BASE + "/demo"})
         p.js("""(async () => { for (let i = 0; i < 300; i++) { if (typeof S !== 'undefined' && S.state) break; await new Promise(r => setTimeout(r, 100)); }
                  await document.fonts.ready; await new Promise(r => setTimeout(r, 600)); return true; })()""", timeout=60)
         p.shot(out / "00_start.png")
@@ -172,9 +179,9 @@ def main() -> None:
             results["steps"].append({"key": "8_end", "button": None, "skipped": True,
                                      "reason": f"{chain['network']}: 테스트넷에서는 체인 시각 이동 불가 — 종료일 이후 burnExpired"})
 
-        # 두 번째 패스 — 녹화 모드(?present=1): 자막·다음 버튼·스포트라이트가 보이는 첫 화면
+        # 두 번째 패스 — 녹화 모드(/demo?present=1): 자막·다음 버튼·스포트라이트가 보이는 첫 화면
         httpx.post(f"{BASE}/api/demo/reset", timeout=60).raise_for_status()
-        p.send("Page.navigate", {"url": BASE + "/?present=1"})
+        p.send("Page.navigate", {"url": BASE + "/demo?present=1"})
         p.js("""(async () => { for (let i = 0; i < 300; i++) { if (typeof S !== 'undefined' && S.state && S.present) break; await new Promise(r => setTimeout(r, 100)); }
                  await document.fonts.ready; await new Promise(r => setTimeout(r, 400)); return true; })()""", timeout=60)
         t0 = time.time()

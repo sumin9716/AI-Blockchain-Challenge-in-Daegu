@@ -1,6 +1,8 @@
 from types import SimpleNamespace
 
-from app import matching
+import pytest
+
+from app import llm_client, matching
 from app.matching import MatchResult, ServiceMatch, Situation
 
 SITUATION = Situation(gungu="서구", child_ages=[9, 12], tags=["저소득", "한부모·조손"], story="아이들이 점심을 거릅니다")
@@ -29,7 +31,9 @@ def test_claude_mode_drops_services_not_in_candidates(monkeypatch):
     class FakeMessages:
         def parse(self, **kwargs):
             captured.update(kwargs)
-            return SimpleNamespace(stop_reason="end_turn", parsed_output=MatchResult(
+            return SimpleNamespace(stop_reason="end_turn", model=kwargs["model"],
+                                   usage=SimpleNamespace(input_tokens=1200, output_tokens=300),
+                                   parsed_output=MatchResult(
                 summary="요약",
                 matches=[
                     ServiceMatch(serv_id="SAMPLE-001", reason="아이 점심", required_disclosures=["child_meal_eligible", "resident_of"], confidence="높음"),
@@ -38,28 +42,79 @@ def test_claude_mode_drops_services_not_in_candidates(monkeypatch):
                 follow_up_questions=[],
             ))
 
-    import anthropic
-
-    monkeypatch.setattr(anthropic, "Anthropic", lambda **_: SimpleNamespace(beta=SimpleNamespace(messages=FakeMessages())))
+    # 실제 API 대신 가짜 클라이언트 — 공용 헬퍼(app/llm_client.py)를 거쳐 들어간다
+    monkeypatch.setattr(llm_client, "_client_factory", lambda **_: SimpleNamespace(beta=SimpleNamespace(messages=FakeMessages())))
     monkeypatch.setattr(matching, "claude_available", lambda: True)
     monkeypatch.setenv("MATCHING_ENGINE", "claude")
 
     r = matching.match(SITUATION)
     assert r["engine"] == "claude"
     assert [m["serv_id"] for m in r["matches"]] == ["SAMPLE-001"]  # 후보 밖 서비스는 버린다
-    assert captured["model"] == "claude-opus-5"
+    assert captured["model"] == "claude-fable-5-1"
     assert captured["output_format"] is MatchResult
-    assert captured["fallbacks"] == "default"
+    assert captured["fallbacks"] == "default" and captured["betas"] == ["server-side-fallback-2026-07-01"]
+    # 호출 한 번이 앱 원장(테스트용 임시 파일)에 목적·토큰·비용으로 남고, 연구 원장(고정 증빙)에는 남지 않는다
+    rows = llm_client.read_ledger(llm_client.app_ledger_path())
+    assert [r["purpose"] for r in rows] == ["matching"] and rows[0]["input_tokens"] == 1200
+    assert rows[0]["cost_usd"] == round((1200 * 10 + 300 * 50) / 1e6, 6)  # Fable 5.1 단가 $10/$50
+    assert llm_client.read_ledger() == []
 
 
 def test_claude_failure_falls_back_to_rules(monkeypatch):
-    import anthropic
-
     def boom(**_):
         raise RuntimeError("network down")
 
-    monkeypatch.setattr(anthropic, "Anthropic", boom)
+    monkeypatch.setattr(llm_client, "_client_factory", boom)
     monkeypatch.setattr(matching, "claude_available", lambda: True)
     monkeypatch.setenv("MATCHING_ENGINE", "claude")
     r = matching.match(SITUATION)
     assert r["engine"] == "rule" and "실패" in r["note"]
+
+
+def test_budget_exceeded_falls_back_to_rules(monkeypatch):
+    called = []
+    monkeypatch.setattr(llm_client, "_client_factory", lambda **_: called.append(1))
+    monkeypatch.setattr(matching, "claude_available", lambda: True)
+    monkeypatch.setenv("MATCHING_ENGINE", "claude")
+    monkeypatch.setenv("LLM_APP_BUDGET_USD", "0.0001")  # 앱 예산은 연구 예산(LLM_BUDGET_USD)과 따로
+    r = matching.match(SITUATION)
+    assert r["engine"] == "rule" and "예산" in r["note"] and not called  # 호출 전에 멈춘다
+
+
+def test_app_budget_is_separate_from_research_budget(monkeypatch):
+    """연구 원장이 연구 예산 상한에 닿아 있어도 앱 매칭은 앱 원장·앱 예산으로 센다."""
+    llm_client.record_usage("redteam_gen:code", "claude-opus-5-5", {"input_tokens": 0, "output_tokens": 1_500_000})  # 연구 원장 $30
+    assert llm_client.ledger_total() >= 30
+    monkeypatch.setattr(llm_client, "_client_factory", lambda **_: None)
+    key = llm_client._reserve(0.5, "matching", llm_client.app_ledger_path(), llm_client.app_budget_usd())
+    llm_client._release(0.5, key)
+    with pytest.raises(llm_client.BudgetExceeded):
+        llm_client._reserve(0.5, "redteam_gen", None, None)
+
+
+def test_claude_available_reads_project_key(monkeypatch, tmp_path):
+    for name in ("DAEGU_ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(llm_client, "DOTENV", tmp_path / ".env")
+    assert matching.claude_available() is False
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test-legacy")  # 기존 이름도 받는다
+    assert matching.claude_available() is True
+
+
+def test_rule_reason_names_only_what_the_citizen_picked():
+    """규칙 기반 이유는 시민이 고른 가구 상황과 사업 대상이 겹치는 것만 적는다 — 고르지 않은 다자녀·장애인을 내 가구 상황처럼 쓰지 않는다."""
+    s = Situation(gungu="서구", child_ages=[9], tags=["저소득", "한부모·조손"])
+    sv = {"servId": "X", "trgterIndvdlNmArray": "다자녀,한부모·조손", "lifeNmArray": "아동,청소년"}
+    reason = matching.rule_match([sv], situation=s).matches[0].reason
+    assert reason == "고른 가구 상황(한부모·조손)과 아이 나이(아동)가 이 사업의 대상과 맞습니다. 사업 대상: 아동, 청소년."
+    assert "다자녀" not in reason
+    other = matching.rule_match([{"servId": "Y", "trgterIndvdlNmArray": "장애인", "lifeNmArray": ""}], situation=s).matches[0]
+    assert other.reason == "적어 주신 설명과 사업 내용이 겹칩니다." and "장애인" not in other.reason
+
+
+def test_rule_mode_reason_comes_from_the_situation(monkeypatch):
+    monkeypatch.setenv("MATCHING_ENGINE", "rule")
+    r = matching.match(Situation(gungu="서구", child_ages=[9], tags=["저소득"]))
+    for m in r["matches"]:
+        picked = m["reason"].split("이 사업의")[0]
+        assert "다자녀" not in picked and "장애인" not in picked and "한부모" not in picked, m["reason"]

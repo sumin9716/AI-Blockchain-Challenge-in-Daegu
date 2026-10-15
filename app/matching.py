@@ -14,9 +14,11 @@ from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from . import llm_client
+
 log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parents[1]
-MODEL = "claude-opus-5"
+MODEL = "claude-fable-5-1"
 
 # 지갑의 증명에서 공개할 수 있는 사실(클레임). AI는 이 목록 밖의 항목을 요구할 수 없다.
 DISCLOSABLE = {
@@ -112,11 +114,26 @@ def _rule_disclosures(sv: dict) -> list:
     return need
 
 
-def rule_match(candidates: list, top: int = 4) -> MatchResult:
+def _rule_reason(sv: dict, s: Optional[Situation]) -> str:
+    """시민이 고른 것과 사업 대상이 **겹치는 것만** 적는다 — 사업의 대상 조건을 시민의 가구 상황처럼 적지 않는다."""
+    tags = [t for t in (s.tags if s else []) if t in _split(sv.get("trgterIndvdlNmArray", ""))]
+    stages = sorted(_life_stages(s.child_ages) & _split(sv.get("lifeNmArray", ""))) if s else []
+    picked = []
+    if tags:
+        picked.append(f"고른 가구 상황({', '.join(tags)})")
+    if stages:
+        picked.append(f"아이 나이({', '.join(stages)})")
+    josa = "가" if stages else "이"   # "아이 나이(…)가" · "가구 상황(…)이"
+    head = f"{'과 '.join(picked)}{josa} 이 사업의 대상과 맞습니다." if picked else "적어 주신 설명과 사업 내용이 겹칩니다."
+    target = ", ".join(sorted(_split(sv.get("lifeNmArray", ""))))
+    return f"{head} 사업 대상: {target}." if target else head
+
+
+def rule_match(candidates: list, top: int = 4, situation: Optional[Situation] = None) -> MatchResult:
     matches = [
         ServiceMatch(
             serv_id=sv["servId"],
-            reason=f"가구 상황({sv.get('trgterIndvdlNmArray') or '-'})과 대상({sv.get('lifeNmArray') or '-'})이 겹칩니다.",
+            reason=_rule_reason(sv, situation),
             required_disclosures=_rule_disclosures(sv),
             confidence="확인 필요",
         )
@@ -143,9 +160,6 @@ SYSTEM = """당신은 대구광역시 복지 안내를 돕는 도우미입니다
 
 
 def claude_match(s: Situation, candidates: list) -> MatchResult:
-    import anthropic
-
-    client = anthropic.Anthropic(max_retries=1, timeout=90.0)
     listing = [
         {k: sv.get(k, "") for k in ("servId", "servNm", "sggNm", "servDgst", "lifeNmArray", "trgterIndvdlNmArray", "intrsThemaNmArray", "srvPvsnNm", "aplyMtdNm", "bizChrDeptNm")}
         for sv in candidates
@@ -158,7 +172,14 @@ def claude_match(s: Situation, candidates: list) -> MatchResult:
         f"<공개_가능한_사실>\n{json.dumps(DISCLOSABLE, ensure_ascii=False, indent=1)}\n</공개_가능한_사실>\n\n"
         f"<후보_서비스>\n{json.dumps(listing, ensure_ascii=False, indent=1)}\n</후보_서비스>"
     )
-    response = client.beta.messages.parse(
+    # 키·주소·원장·예산은 공용 헬퍼가 맡는다(app/llm_client.py). DAEGU_ANTHROPIC_API_KEY 우선, 기존 ANTHROPIC_API_KEY 도 허용.
+    # 앱 호출은 연구 원장(docs/ai/llm/usage_ledger.jsonl — 고정 증빙)이 아니라 앱 원장(var/, gitignore)과 앱 예산(LLM_APP_BUDGET_USD)으로 센다.
+    response = llm_client.call(
+        "matching",
+        allow_legacy_key=True,
+        client_options={"max_retries": 1, "timeout": 90.0},
+        ledger=llm_client.app_ledger_path(),
+        budget_usd=llm_client.app_budget_usd(),
         model=MODEL,
         max_tokens=16000,
         system=SYSTEM,
@@ -180,14 +201,8 @@ def claude_match(s: Situation, candidates: list) -> MatchResult:
 
 
 def claude_available() -> bool:
-    """SDK가 쓰는 인증 수단(API 키, 토큰, `ant auth login` 프로필, WIF) 중 하나라도 있으면 시도한다."""
-    env = os.environ
-    if env.get("ANTHROPIC_API_KEY") or env.get("ANTHROPIC_AUTH_TOKEN") or env.get("ANTHROPIC_PROFILE"):
-        return True
-    if env.get("ANTHROPIC_FEDERATION_RULE_ID"):
-        return True
-    return (Path.home() / ".config" / "anthropic").exists()
-
+    """프로젝트 키(DAEGU_ANTHROPIC_API_KEY, 없으면 기존 ANTHROPIC_API_KEY)가 환경 변수나 .env 에 있으면 시도한다."""
+    return llm_client.api_key_available(allow_legacy=True)
 
 
 def match(s: Situation) -> dict:
@@ -198,22 +213,24 @@ def match(s: Situation) -> dict:
 
     use_claude = os.environ.get("MATCHING_ENGINE", "claude") == "claude"
     if candidates and use_claude and not claude_available():
-        note = "Claude 인증 정보(.env 의 ANTHROPIC_API_KEY)가 없어 규칙 기반으로 찾았습니다."
+        note = "Claude 인증 정보(.env 의 DAEGU_ANTHROPIC_API_KEY)가 없어 규칙 기반으로 찾았습니다."
     elif candidates and use_claude:
         try:
             result = claude_match(s, candidates)
             engine = "claude"
-        except Exception as exc:  # 키 없음, 네트워크, 거부 — 규칙 기반으로 계속 진행
+        except Exception as exc:  # 키 없음, 예산 상한, 네트워크, 거부 — 규칙 기반으로 계속 진행
             import anthropic
 
-            if isinstance(exc, anthropic.AuthenticationError) or "api_key" in str(exc).lower() or "auth" in str(exc).lower():
+            if isinstance(exc, llm_client.BudgetExceeded):
+                note = "앱 LLM 예산 상한(LLM_APP_BUDGET_USD)에 닿아 규칙 기반으로 찾았습니다."
+            elif isinstance(exc, (anthropic.AuthenticationError, llm_client.MissingAPIKey)) or "api_key" in str(exc).lower() or "auth" in str(exc).lower():
                 note = "Claude 인증 정보가 없어 규칙 기반으로 찾았습니다."
             else:
                 note = f"Claude 호출에 실패해 규칙 기반으로 찾았습니다: {type(exc).__name__}"
-            log.warning("claude matching fallback: %s", exc)
+            log.warning("claude matching fallback: %s", llm_client.redact(exc))
 
     if result is None:
-        result = rule_match(candidates)
+        result = rule_match(candidates, situation=s)
 
     by_id = {sv["servId"]: sv for sv in candidates}
     return {

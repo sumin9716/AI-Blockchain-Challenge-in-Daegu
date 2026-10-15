@@ -48,6 +48,17 @@ DAEGUCHAIN_ENV = ("DAEGUCHAIN_RPC_URL", "DAEGUCHAIN_CHAIN_ID", "DAEGUCHAIN_EXPLO
 DEPLOY_COMMAND = ".venv/bin/python scripts/deploy_amoy.py --network {network}"
 # Amoy 우선순위 수수료(gwei). 노드 하한(≈25) 바로 위에 고정한다 — 노드 제안값은 빈 블록에서도 30→95 gwei 로 널뛴다.
 AMOY_PRIORITY_GWEI = 30
+# 시험망에서 서구청(발급기관) 관리 계정을 운영 계정과 떼어 낼 때 쓰는 유도 꼬리표 — scripts/amoy_reinforce.py.
+ISSUER_CONTROLLER_TAG = b"daegu-issuer-controller-v1"
+
+
+def derived_account(private_key: "str | bytes", tag: bytes) -> Account:
+    """운영 키에서 결정적으로 유도한 보조 계정: 개인키 = keccak256(운영 키 32바이트 || tag).
+
+    시험망 시연용이다 — 따로 보관할 비밀이 생기지 않고, 운영 키를 가진 서버가 같은 계정을 다시 찾을 수 있다.
+    실제 운영에서는 서구청이 자기 키를 따로 보관한다(유도하지 않는다).
+    """
+    return Account.from_key(keccak(bytes(Account.from_key(private_key).key) + bytes(tag)))
 
 
 def network_profile(name: str, env: Optional[Mapping] = None) -> dict:
@@ -174,12 +185,19 @@ class Chain:
         self.network = network
         self.explorer = explorer or None
         self._signer = signer
+        self._signers: dict = {signer.address.lower(): signer} if signer is not None else {}   # 주소 → 서명 계정
         self._errors: dict[str, str] = {}
         self.log: list[dict] = []
         self.deploy_block: int = 0   # 이벤트를 읽기 시작할 블록 (rpc 는 배포 기록에서, 로컬은 0)
         self.valid_until: Optional[int] = None   # 사업 종료 시각 (로컬은 배포 인자, rpc 는 배포 기록)
         if registry is not None and voucher is not None:
             self._index_errors()
+
+    def add_signer(self, account: Account) -> None:
+        """역할 하나를 다른 계정이 맡을 때(예: 서구청 관리 계정 분리) 그 계정의 서명키를 더한다. 거래는 보내는 주소의 키로 서명한다."""
+        self._signers[account.address.lower()] = account
+        if self._signer is None:
+            self._signer = account
 
     def _index_errors(self) -> None:
         for c in (self.registry, self.voucher):
@@ -270,9 +288,26 @@ class Chain:
             raise ChainError("STALE_DEPLOYMENT", f"{deployment_file.name} 의 컨트랙트가 현재 ABI 와 맞지 않습니다(옛 배포). "
                                                  "deployments/ 의 파일을 옮기고 다시 배포해 주세요.") from exc
         chain = cls(w3, roles, registry, voucher, network=dep.get("network", "rpc"), explorer=explorer, signer=acct)
+        chain._attach_issuer_controller(private_key, dep.get("issuer_kid"))
         chain.deploy_block = int(dep.get("deploy_block") or 0)
         chain.valid_until = int(dep["valid_until"]) if dep.get("valid_until") is not None else None
         return chain
+
+    def _attach_issuer_controller(self, private_key: str, issuer_kid: Optional[str]) -> None:
+        """신뢰 목록의 서구청 관리 계정이 운영 키에서 유도한 계정이면(scripts/amoy_reinforce.py 가 분리한 배포) 폐기·키 교체를 그 계정으로 보낸다.
+
+        관리 계정이 운영 계정 그대로면 아무것도 바꾸지 않는다. 둘 다 아니면(구청이 따로 보관한 키) 서버는 폐기할 수 없다 — 그대로 둔다.
+        """
+        if not issuer_kid:
+            return
+        try:
+            controller = self.registry.functions.issuers(to_bytes32(issuer_kid)).call()[0]
+        except Exception:   # 옛 ABI·일시적 RPC 오류 — 붙는 것을 막을 일은 아니다
+            return
+        derived = derived_account(private_key, ISSUER_CONTROLLER_TAG)
+        if str(controller).lower() == derived.address.lower():
+            self.add_signer(derived)
+            self.roles["issuer"] = derived.address
 
     def _deploy(self, name: str, args: list, sender: str):
         art = load_artifact(name)
@@ -284,8 +319,24 @@ class Chain:
 
     # ── 트랜잭션 ────────────────────────────────────────
 
+    def _sync_local_clock(self) -> None:
+        """로컬 EVM: 다음 블록 시각이 벽시계보다 늦으면 벽시계로 당긴다.
+
+        eth-tester 는 앞 블록을 캔 순간에 다음 블록 시각을 정해 두므로, 한동안 쉬다 보낸 거래가 몇 분 전 시각으로 찍힌다
+        (지급이 신청보다 먼저 일어난 것처럼 보인다). 앞으로만 옮기므로 사업 종료 시연으로 앞당긴 시각과는 그대로 공존한다.
+        """
+        if self.network != "local":
+            return
+        tester = getattr(self.w3.provider, "ethereum_tester", None)
+        if tester is None:
+            return
+        now = int(time.time())
+        if now > int(tester.get_block_by_number("pending")["timestamp"]):
+            tester.time_travel(now)
+
     def transact(self, label: str, fn, role: str) -> TxResult:
         sender = self.roles[role]
+        self._sync_local_clock()
         try:
             fn.call({"from": sender})  # 먼저 시뮬레이션해서 거부 사유를 받아낸다
         except _REVERT_ERRORS as exc:
@@ -310,13 +361,14 @@ class Chain:
     def _send(self, fn, sender: str):
         if self._signer is None:
             return fn.transact({"from": sender})
+        signer = self._signers.get(str(sender).lower(), self._signer)
         tx = fn.build_transaction({
             "from": sender,
             "nonce": self.w3.eth.get_transaction_count(sender, "pending"),
             "chainId": self.w3.eth.chain_id,
             **self._fee_fields(),
         })
-        signed = self._signer.sign_transaction(tx)
+        signed = signer.sign_transaction(tx)
         return self.w3.eth.send_raw_transaction(signed.raw_transaction)
 
     def _fee_fields(self) -> dict:
@@ -391,6 +443,45 @@ class Chain:
 def sign_payment(private_key, typed: dict):
     signed = Account.sign_typed_data(private_key, typed["domain"], typed["types"], typed["message"])
     return signed.v, signed.r.to_bytes(32, "big"), signed.s.to_bytes(32, "big")
+
+
+def payment_typed_data_json(typed: dict) -> dict:
+    """payment_typed_data 결과를 브라우저 지갑(ethers v6 signTypedData)이 받는 JSON 모양으로 바꾼다.
+
+    바이트(receiptRef)는 0x 문자열로, 주소는 EIP-55 로 쓴다. `types` 에는 `Payment` 하나만 둔다 —
+    ethers 는 쓰지 않는 타입(EIP712Domain)이 들어 있으면 서명을 거부한다(설계 6.2).
+    """
+    msg = typed["message"]
+    return {
+        "domain": dict(typed["domain"]),
+        "types": {"Payment": [dict(f) for f in typed["types"]["Payment"]]},
+        "primaryType": "Payment",
+        "message": {
+            "beneficiary": Web3.to_checksum_address(msg["beneficiary"]),
+            "merchant": Web3.to_checksum_address(msg["merchant"]),
+            "amount": int(msg["amount"]),
+            "nonce": int(msg["nonce"]),
+            "deadline": int(msg["deadline"]),
+            "receiptRef": _jsonable(msg["receiptRef"]) if isinstance(msg["receiptRef"], (bytes, bytearray))
+            else str(msg["receiptRef"]),
+        },
+    }
+
+
+def recover_payment_signer(typed: dict, signature) -> str:
+    """결제 의사(EIP-712)의 서명자 주소를 복원한다. 가스 없이 서명을 먼저 거르는 데 쓴다.
+
+    typed 는 payment_typed_data 의 결과(바이트)나 payment_typed_data_json 의 결과(0x 문자열) 어느 쪽이든 된다 —
+    eth-account 는 bytes32 를 두 형식 모두 같은 값으로 인코딩한다. 형식이 잘못된 서명은 ValueError.
+    """
+    from eth_account.messages import encode_typed_data
+
+    types = {k: v for k, v in typed["types"].items() if k != "EIP712Domain"}
+    signable = encode_typed_data(typed["domain"], types, typed["message"])
+    try:
+        return Account.recover_message(signable, signature=signature)
+    except Exception as exc:   # 길이·v 값이 이상한 서명 — 종류가 여럿이라(ValueError·BadSignature 등) 한 가지로 바꾼다
+        raise ValueError(f"서명을 해석할 수 없습니다: {type(exc).__name__}") from exc
 
 
 def _revert_selector(exc: BaseException) -> Optional[str]:

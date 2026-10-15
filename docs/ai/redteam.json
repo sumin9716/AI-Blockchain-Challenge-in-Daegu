@@ -1,0 +1,6723 @@
+{
+ "note": "블라인드 레드팀 라운드 1 — 패턴 설계자가 특징을 보지 않음 · 합성 데이터 기준 — 실제 부정사용 탐지 성능이 아님",
+ "generated": "2026-10-08",
+ "evaluated_at": "2026-10-08T00:34:52+00:00",
+ "seeds": 30,
+ "source": {
+  "git": "2298d8c",
+  "git_dirty": true,
+  "dirty_sources": [
+   "scripts/eval_redteam.py"
+  ],
+  "sha256": {
+   "app/fraud.py": "c31d81eb08f050c0172fe65b468f3955a8ad61fcd79f2f0010db6ad189cdecd0",
+   "scripts/eval_redteam.py": "e11966d34887154099149f7a7f3ce5777ec98076c1dbb467bcd14820d6738f91",
+   "scripts/ai_metrics_common.py": "55c92600ed5bf31a626ecda73b50a1384ffb258ae74d32d37dc758654f9696da",
+   "scripts/redteam_sim.py": "82808ee6095541a3a4be0cf2929c0e3771ad91055a797a031e74777eda19aa58"
+  },
+  "note": "sha256 은 실행된 소스 파일 내용 — render_ai_report.py --check 가 지금 파일과 대조한다(커밋 해시는 결과를 담은 커밋보다 앞설 수밖에 없음)"
+ },
+ "git": {
+  "detector_head": "2298d8c",
+  "detector_worktree_dirty": true,
+  "pattern_file": "scripts/redteam_sim.py",
+  "pattern_commit": {
+   "branch": "origin/claude/redteam-blind-r1",
+   "commit": "12947c40db37bca0315fee407650009f5d837c15",
+   "note": "레드팀 작성자가 별도 세션에서 먼저 커밋·푸시한 브랜치의 머리"
+  }
+ },
+ "blind_protocol": {
+  "label": "블라인드 레드팀 라운드 1 — 패턴 설계자가 특징을 보지 않음",
+  "separate_author": true,
+  "author": "블라인드 레드팀 — 별도 Claude 세션 (탐지기 작성자 아님)",
+  "declaration": "FEATURES·detect·ARCHITECTURE AI 절·덱 B15~B17 을 보지 않고 작성",
+  "declaration_expected": "FEATURES·detect·ARCHITECTURE AI 절·덱 B15~B17 을 보지 않고 작성",
+  "declaration_matches": true,
+  "consulted_files": [
+   "README.md 1~8행 (제목·제도 한 줄 소개) 와 '## ' 머리글 목록만",
+   "docs/business/출처.md — grep -n -A3 'D-F07\\|D-F08' 로 나온 줄만",
+   "부록 A 전문 (과제 지시문에 복사된 레드팀 작성자용 인터페이스)",
+   "app.fraud 를 import 해 공개 심벌만 실행: FRAUD_PATTERNS 키, BENIGN_EDGE 키, KST, simulate_month 반환값(payments·truth·merchants·children) — 소스는 열지 않음",
+   "정상 한 달 결제의 통계(가구별 지출 비율, 동네(hood) 집중도, 시간대·금액 분포, 가맹점별 건수)를 반환값에서 직접 계산해 참고"
+  ],
+  "author_report": "작성 보고 (블라인드 레드팀 라운드 1)\n- 패턴 선정 근거: 정부합동 조사(D-F08)가 밝힌 세 축 — 충전금 전액 허위 결제(55명), 심야 22~06시 결제 4.4%,\n  가상 명의 발급·관리 공백 — 과, 언론이 반복 보도한 '카드 맡기기·대여·결제액 부풀리기' 유형에서 골랐다.\n- 기존 3종과 다른 행동이라고 본 근거: 기존 3종은 모두 '짧은 시간에 한도 금액을 몰아 결제'(수분 내 연속, 월말 일괄)하는\n  시간 집중형이다. 이번 4종은 (1) 한 달 내내 매일 같은 시각·같은 금액의 기계적 반복(card_custody),\n  (2) 금액·시각은 정상이고 '누가·어디서'만 어긋나는 지역 이탈(card_lending), (3) 밤마다 가구 한 곳씩 흩어진\n  심야 성인용 금액(night_adult_proxy), (4) 식사 시간대 정상 간격의 방문마다 한도액으로 부풀린 단일 결제(overbilling)\n  — 어느 것도 수분 내 연속 결제나 월말 일괄이 아니다. overbilling 은 한도액을 쓰므로 금액 특징은 겹칠 수 있으나,\n  '방문 1회 = 결제 1건, 식사 시간, 정상 간격' 이라 수법이 다르다고 판단했다(평가자가 변형으로 볼 여지는 REPORT 에 명시).\n- 어려웠던 점: 가구 잔액이 반환값에 없어 직접 계산해야 했고, 한 달 누적 한도 때문에 가구당 심을 수 있는 건수가 6~10건으로\n  제한된다. 정상 결제를 제거하지 않고 '추가'만 하므로 card_custody 가구도 다른 가맹점 결제가 남는다(맡긴 뒤에도\n  보호자가 카드를 되찾아 쓰는 상황으로 해석). 동네 거리 개념이 문서에 없어 hood 번호 차 ≥ 4 를 '먼 동네'로 정했다.\n- 위장(camouflage=True): 손님 40가구가 이미 붙어 있는 'vacant' 가맹점 4곳(음식점 3·편의점 1)을 그대로 패턴 자리로 쓴다.\n  camouflage=False 에서는 truth 에 없는 가맹점을 새로 고른다. 패턴 내부에 가짜 정상 결제는 섞지 않았다.\n- 눈가림 준수: app/fraud.py 소스·ARCHITECTURE.md·docs/ai·docs/presentation·tests·scripts/eval_fraud.py 등 금지 목록을\n  열지 않았고, 저장소 전체 grep·git log -p·git grep 도 쓰지 않았다. help()/inspect/dir() 도 쓰지 않았다.\n",
+  "given_to_author": "과제 지시문 docs/ai/redteam_prompt.md(전송본 그대로) — 부록 A 전문 + 눈가림 규칙 + README 제도 설명·출처.md D-F07·D-F08 허용 + 정상 한 달을 받는 _normal_month 도우미 코드 + 결제 건수 힌트('패턴 1곳당 대략 10~60건 정도가 자연스럽고')",
+  "prompt_file": "docs/ai/redteam_prompt.md",
+  "prompt_sha256": "fb1ca39e9c5471b09f090d5b0b4ca9e53fc37a4dc961eac90c8cdede43d79252",
+  "prompt_caveats": [
+   "결제 건수 힌트('패턴 1곳당 대략 10~60건')는 부록 A 밖의 안내다. 탐지기의 판정 문턱(한 달 8건 미만 보류)을 아는 쪽이 쓴 문장이라, 결제를 문턱 아래로 흩어 판정 보류를 만드는 회피를 쓰지 않게 이끌었을 수 있다 — 실제로 레드팀 가맹점은 모두 판정 대상이었다(보류 양성 0)",
+   "작성자는 사람이 아니라 같은 계열 모델(Claude)의 별도 세션이고, 금지 파일이 들어 있는 전체 체크아웃 위에서 선언으로만 눈가림을 지켰다 — 같은 계열 모델이라 탐지기 작성자와 '상식'이 겹칠 수 있어 출제자 분리 효과의 하한으로 읽는다",
+   "다음 라운드는 건수 힌트 없이, 사람 외부인에게 맡긴다"
+  ],
+  "withheld_from_author": "app/fraud.py 소스(FEATURES·merchant_features·detect·_excess_z·_robust_z), ARCHITECTURE.md AI 절, 덱 8·B15~B17, docs/fraud_eval.json·exp_children.json, 평가_설계.md 2·3절, tests/test_fraud.py",
+  "order": "레드팀이 패턴 코드를 별도 세션에서 작성·선언·커밋(pattern_commit) → 탐지기 담당이 이 스크립트로 탐지기를 그대로 실행 → 결과를 본 뒤에야 패턴 코드를 읽고 postmortem 작성",
+  "enforcement": "눈가림은 코드로 강제할 수 없어 선언과 순서로 지킨다(설계 5.1). 아래 git_evidence 는 git 으로 확인할 수 있는 부분(선커밋·파일 동일·탐지기 불변)만 확인한다 — 작성자가 무엇을 읽었는지는 작성자의 선언(consulted_files·author_report)에 기댄다",
+  "git_evidence": {
+   "pattern_sha256": "82808ee6095541a3a4be0cf2929c0e3771ad91055a797a031e74777eda19aa58",
+   "pattern_file_identical_to_commit": true,
+   "commit_files": [
+    "scripts/redteam_sim.py"
+   ],
+   "commit_only_touches_pattern_file": true,
+   "commit_time": "2026-10-07T15:57:29+00:00",
+   "commit_subject": "블라인드 레드팀 라운드 1 — 새 부정 패턴 4종 (scripts/redteam_sim.py)",
+   "commit_trailers": [
+    "Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>",
+    "Claude-Session: https://claude.ai/code/session_019AhP7G3fXyfoz5ohnWRwC7"
+   ],
+   "commit_parent": "1811c4c",
+   "commit_before_evaluation": true,
+   "detector_diff_vs_pattern_commit": {
+    "changed_top_level": [
+     "DEFAULT_PROFILE",
+     "PROFILES",
+     "PROFILES['official-2026']",
+     "simulate_month"
+    ],
+    "detector_changed": false,
+    "detector_names_changed": [],
+    "note": "simulate_month·DEFAULT_PROFILE·PROFILES 는 시뮬레이션(정상 한 달) 쪽이라 탐지기 변경으로 세지 않는다"
+   }
+  },
+  "detector_modified_after_results": false,
+  "round": 1
+ },
+ "patterns": {
+  "card_custody": "카드 맡기기 — 보호자가 카드를 단골 음식점에 맡겨 두고, 가게가 매일 같은 시각(±몇 분)에 같은 금액을 기계적으로 결제해 남은 지원금을 한 달에 걸쳐 그 가게에서 전부 소진한다(마지막 1건은 잔액). 근거: 정부 조사 D-F08 '충전금 전액 허위 결제 55명 약 1.7억', 언론 보도(카드 보관 후 대리 결제). camouflage=True 면 손님 40가구가 있는 vacant 음식점 자리를 쓴다.",
+  "card_lending": "카드 대여·양도 — 카드가 친척·지인에게 넘어가, 가구가 평소 결제하던 동네(hood)에서 4칸 이상 떨어진 음식점에서 식사 시간대·정상 금액(6,000~9,000원, 500원 단위)으로 주 2~4회 결제된다. 금액·시각은 정상이고 '누가·어디서'만 어긋난다. 근거: 정부 조사 D-F08 '가상 명의 발급 가능·발급 관리 공백', 언론 보도(급식카드 양도·대여 적발). camouflage=True 면 vacant 음식점 자리를 쓴다.",
+  "night_adult_proxy": "심야 보호자 대리 사용 — 편의점 한 곳에서 몇 가구의 카드가 23:00~02:30 에 성인용 장바구니 크기(6,000~9,000원)로 주 2~4회, 밤마다 가구 한 곳씩 흩어져 결제된다(수분 내 연속 아님). 근거: 정부 조사 D-F08 심야(22~06시) 결제 92억 원(4.4%), 언론 보도(보호자의 심야 편의점 사용). camouflage=True 면 vacant 편의점 자리를 쓴다.",
+  "overbilling": "결제액 부풀리기 — 음식점이 단골 수급 가구 몇 곳과 짜고 식사 시간대 정상 간격의 방문마다 실제 식사비 대신 한도액(9,000원, 가끔 8,500원) 1건으로 결제한다(주 2~4회 방문). 방문 1회 = 결제 1건이며 수분 내 연속·월말 일괄이 아니다. 근거: 언론 보도(가맹점이 결제액을 한도까지 부풀려 차액을 남긴 사례). 한도액을 쓰는 점은 기존 수법과 금액이 겹칠 수 있어 평가자가 변형으로 볼 여지가 있음을 밝힌다. camouflage=True 면 vacant 음식점 자리를 쓴다."
+ },
+ "variants": {},
+ "n_patterns": 4,
+ "adjudication": {
+  "decided_by": "평가자(탐지기 담당) — 레드팀 작성자 아님",
+  "decided_when": "라운드 1 결과를 본 뒤(사전 판정이 빠졌던 것을 검토에서 지적받아 추가) — 판정이 결과의 영향을 받았을 수 있음",
+  "rule": "설계 5.2·부록 A.5: 기존 3종의 시각·금액만 바꾼 같은 수법은 '변형'으로 따로 센다",
+  "patterns": {
+   "card_custody": {
+    "verdict": "새 수법",
+    "exposed_axis": null,
+    "reason": "하루 1건·매일 같은 시각·같은 금액으로 한 달에 걸쳐 나눠 쓴다 — 몇 분 사이 연속(카드깡·쪼개기)이나 월말 일괄과 행동이 다르다. '규칙성' 축은 부록 A 어디에도 없다"
+   },
+   "card_lending": {
+    "verdict": "새 수법",
+    "exposed_axis": null,
+    "reason": "금액·시각은 정상이고 결제 장소(평소 동네 밖)만 다르다. 부록 A.1 은 가맹점의 동네(hood) 필드를 알려 주었지만 동네 이탈을 수법·주의 사례로 설명하지 않았다"
+   },
+   "night_adult_proxy": {
+    "verdict": "새 수법",
+    "exposed_axis": "심야",
+    "reason": "여러 가구 카드가 밤마다 흩어져 성인 장바구니 금액으로 결제 — 기존 3종과 행동이 다르다. 다만 '심야' 축은 부록 A 의 정상 주의 사례(24시 편의점 — 심야 소액 결제가 많음)와 A.1 공식 근거(심야 4.4%)에 드러나 있었다"
+   },
+   "overbilling": {
+    "verdict": "경계(변형 가능)",
+    "exposed_axis": "한도 금액",
+    "reason": "방문 1회 = 결제 1건·식사 시간대·정상 간격이라 행동은 기존 3종과 다르지만, 금액 축(한도액 9,000원, 가끔 8,500원)이 A.5 카드깡·쪼개기 설명의 '한도 금액'·'8,000~8,900원 변형'과 겹친다. 작성자도 REPORT 에 변형으로 볼 여지를 밝혔다 — 새 수법 수에서 뺀 집계를 함께 낸다"
+   }
+  }
+ },
+ "pattern_short_names": {
+  "card_custody": "카드 맡기기",
+  "card_lending": "카드 대여·양도",
+  "night_adult_proxy": "심야 보호자 대리 사용",
+  "overbilling": "결제액 부풀리기"
+ },
+ "existing_patterns_for_overlap_check": {
+  "card_cashing": "카드깡 — 식사 시간이 아닌 때 여러 수급자가 몇 분 사이 한도 금액을 연달아 결제",
+  "split_payment": "한도 쪼개기 — 같은 수급자가 몇 분 간격으로 한도 금액을 나눠 결제",
+  "month_end_drain": "월말 잔액 소진 — 월말에 남은 지원금을 한 곳에서 한꺼번에 결제"
+ },
+ "unit": "가맹점-월",
+ "positives": "REDTEAM_PATTERNS (+ REDTEAM_VARIANTS)",
+ "negatives": "BENIGN_EDGE + vacant + 그 밖의 정상 가맹점",
+ "min_tx": 8,
+ "population": {
+  "default": "all",
+  "alternatives": [
+   "scored (population_scored)"
+  ],
+  "note": "B(all) 는 '판정 보류된 양성을 놓침으로 센다'는 재현율 기준에서만 보수적이다. 보류 가맹점이 모두 음성이면(이번 라운드: 보류 양성 0) 최저 점수의 쉬운 음성이 더해져 ROC AUC 는 A(scored)보다 오른다 — 합성 조건(모집단 A)과 나란히 놓을 때는 population_scored 를 쓴다"
+ },
+ "scores": {
+  "anomaly_pct": "모델 점수 — 한 달 안 Isolation Forest 이상 점수의 백분위 1 − (rank − 1) / n_scored",
+  "anomaly_raw": "모델 점수 원값 −score_samples (달마다 따로 학습된 숲의 값이라 달 사이 섞임이 있음 — anomaly_pct 와의 차이가 그 크기)",
+  "rule": "규칙 점수 — 이유 수 + 이유 중 최대 z / 20 (이유 없는 가맹점은 모두 0 으로 동률)",
+  "level": "운영 점수 — 등급(정지 권고 3 · 확인 필요 2 · 참고 1 · 정상 0) + 0.999 × anomaly_pct (화면 목록 순서)"
+ },
+ "operating_points": {
+  "suspend": {
+   "label": "정지 권고",
+   "score": "level",
+   "threshold": 3,
+   "equivalent": "outlier ∧ (evidence ≥ 2 ∨ decisive)"
+  },
+  "review": {
+   "label": "확인 필요 이상(검토 대기열)",
+   "score": "rule",
+   "threshold": 1,
+   "equivalent": "이유 1개 이상"
+  },
+  "note": {
+   "label": "참고 이상",
+   "score": "level",
+   "threshold": 1,
+   "equivalent": "outlier ∨ 이유 ≥ 1"
+  },
+  "if_only": {
+   "label": "IF 상위 10%만(참고선)",
+   "score": "anomaly_pct",
+   "threshold": 0.9,
+   "equivalent": "rows[*].outlier"
+  }
+ },
+ "ci": {
+  "bootstrap": {
+   "n": 1000,
+   "rng": 0,
+   "unit": "seed-month",
+   "note": "같은 달의 가맹점은 같은 숲·같은 업종 기준으로 묶여 독립이 아니라 시드-월 단위로 복원추출"
+  },
+  "exact": "Clopper-Pearson 95% (비율형 — 포화된 비율에서 부트스트랩이 [1,1]·[0,0] 으로 무너지는 것을 보완; 음성이 군집이라 명목보다 좁을 수 있음)"
+ },
+ "args": {
+  "seeds": 30,
+  "bootstrap": 1000,
+  "sim": "scripts/redteam_sim.py"
+ },
+ "conditions": [
+  {
+   "id": "redteam_base",
+   "label": "기본",
+   "params": {
+    "camouflage": false,
+    "intensity": 1.0,
+    "children": true,
+    "detector": "변경 없음"
+   },
+   "injected_tx_per_month": {
+    "mean": 175.7,
+    "min": 149,
+    "max": 192
+   },
+   "pattern_merchants_per_month": {
+    "mean": 4.0,
+    "min": 4,
+    "max": 4
+   },
+   "ledger_check": {
+    "by": "평가자(scripts/eval_redteam.py ledger_violations) — 레드팀 selfcheck 와 독립",
+    "months_with_violations": 0,
+    "examples": {}
+   },
+   "author_selfcheck": {
+    "months_failed": 0,
+    "examples": {}
+   },
+   "n_months": 30,
+   "population": "all",
+   "scored": {
+    "n": 3206,
+    "pos": 120,
+    "neg": 3086
+   },
+   "unscored": {
+    "n": 394,
+    "pos": 0,
+    "neg": 394
+   },
+   "n": 3600,
+   "pos": 120,
+   "neg": 3480,
+   "prevalence": 0.0333,
+   "ap_random_baseline": 0.0333,
+   "fraud_tx_share_median": 0.7023,
+   "fraud_tx_share_by_pattern": {
+    "card_custody": 0.5888,
+    "card_lending": 0.6501,
+    "night_adult_proxy": 0.8185,
+    "overbilling": 0.6992
+   },
+   "fraud_tx_share_note": "부정 가맹점 매출 중 심은 부정 거래의 금액 비중(중앙값) — 탐지 입력이 아니라 숨김 정도의 설명 변수",
+   "auc": {
+    "anomaly_pct": {
+     "roc": 0.9136,
+     "roc_ci": [
+      0.897,
+      0.9295
+     ],
+     "ap": 0.4209,
+     "ap_ci": [
+      0.3727,
+      0.4722
+     ],
+     "per_month": {
+      "roc_median": 0.9278,
+      "roc_min": 0.8168,
+      "roc_max": 0.9612,
+      "roc_q1": 0.8869,
+      "roc_q3": 0.9504,
+      "ap_median": 0.5136,
+      "ap_min": 0.2788,
+      "ap_max": 0.6244
+     }
+    },
+    "anomaly_raw": {
+     "roc": 0.9108,
+     "roc_ci": [
+      0.8937,
+      0.9272
+     ],
+     "ap": 0.457,
+     "ap_ci": [
+      0.4135,
+      0.5012
+     ],
+     "per_month": {
+      "roc_median": 0.9278,
+      "roc_min": 0.8157,
+      "roc_max": 0.9612,
+      "roc_q1": 0.886,
+      "roc_q3": 0.9504,
+      "ap_median": 0.5136,
+      "ap_min": 0.2788,
+      "ap_max": 0.6244
+     }
+    },
+    "rule": {
+     "roc": 0.7712,
+     "roc_ci": [
+      0.7688,
+      0.7738
+     ],
+     "ap": 0.3193,
+     "ap_ci": [
+      0.293,
+      0.3447
+     ],
+     "per_month": {
+      "roc_median": 0.771,
+      "roc_min": 0.7565,
+      "roc_max": 0.7845,
+      "roc_q1": 0.7662,
+      "roc_q3": 0.7756,
+      "ap_median": 0.3112,
+      "ap_min": 0.2264,
+      "ap_max": 0.4359
+     }
+    },
+    "level": {
+     "roc": 0.9156,
+     "roc_ci": [
+      0.8991,
+      0.9314
+     ],
+     "ap": 0.5234,
+     "ap_ci": [
+      0.4869,
+      0.5565
+     ],
+     "per_month": {
+      "roc_median": 0.931,
+      "roc_min": 0.8168,
+      "roc_max": 0.9634,
+      "roc_q1": 0.8906,
+      "roc_q3": 0.952,
+      "ap_median": 0.5771,
+      "ap_min": 0.3455,
+      "ap_max": 0.6526
+     }
+    }
+   },
+   "ranking": {
+    "precision_at_k": 0.4583,
+    "k": "한 달 양성 수",
+    "recall_at_top10pct": 0.625,
+    "worst_fraud_rank": 70,
+    "worst_fraud_rank_note": "보류 가맹점은 n_scored + 1 로 센다"
+   },
+   "operating_points": {
+    "suspend": {
+     "label": "정지 권고",
+     "score": "level",
+     "threshold": 3,
+     "equivalent": "outlier ∧ (evidence ≥ 2 ∨ decisive)",
+     "tp": 9,
+     "fp": 0,
+     "fn": 111,
+     "tn": 3480,
+     "precision": 1.0,
+     "recall": 0.075,
+     "f1": 0.1395,
+     "fpr": 0.0,
+     "recall_ci_boot": [
+      0.0333,
+      0.1167
+     ],
+     "recall_ci_exact": [
+      0.0349,
+      0.1376
+     ],
+     "fpr_ci_boot": [
+      0.0,
+      0.0
+     ],
+     "fpr_ci_exact": [
+      0.0,
+      0.0011
+     ],
+     "precision_ci_boot": [
+      1.0,
+      1.0
+     ],
+     "f1_ci_boot": [
+      0.0645,
+      0.209
+     ],
+     "precision_ci_exact": [
+      0.6637,
+      1.0
+     ],
+     "per_pattern_recall": {
+      "card_custody": [
+       0,
+       30
+      ],
+      "card_lending": [
+       0,
+       30
+      ],
+      "night_adult_proxy": [
+       9,
+       30
+      ],
+      "overbilling": [
+       0,
+       30
+      ]
+     },
+     "per_pattern_recall_ci_exact": {
+      "card_custody": [
+       0.0,
+       0.1157
+      ],
+      "card_lending": [
+       0.0,
+       0.1157
+      ],
+      "night_adult_proxy": [
+       0.1473,
+       0.494
+      ],
+      "overbilling": [
+       0.0,
+       0.1157
+      ]
+     },
+     "benign_edge_levels": {
+      "popular_lunch": {
+       "정상": 19,
+       "참고": 11
+      },
+      "night_convenience": {
+       "확인 필요": 30
+      }
+     },
+     "flagged_per_month": {
+      "fraud": 0.3,
+      "benign_edge": 0.0,
+      "normal": 0.0
+     }
+    },
+    "review": {
+     "label": "확인 필요 이상(검토 대기열)",
+     "score": "rule",
+     "threshold": 1,
+     "equivalent": "이유 1개 이상",
+     "tp": 60,
+     "fp": 50,
+     "fn": 60,
+     "tn": 3430,
+     "precision": 0.5455,
+     "recall": 0.5,
+     "f1": 0.5217,
+     "fpr": 0.0144,
+     "recall_ci_boot": [
+      0.5,
+      0.5
+     ],
+     "recall_ci_exact": [
+      0.4074,
+      0.5926
+     ],
+     "fpr_ci_boot": [
+      0.0124,
+      0.0167
+     ],
+     "fpr_ci_exact": [
+      0.0107,
+      0.0189
+     ],
+     "precision_ci_boot": [
+      0.5085,
+      0.5825
+     ],
+     "f1_ci_boot": [
+      0.5042,
+      0.5381
+     ],
+     "precision_ci_exact": [
+      0.4477,
+      0.6407
+     ],
+     "per_pattern_recall": {
+      "card_custody": [
+       0,
+       30
+      ],
+      "card_lending": [
+       0,
+       30
+      ],
+      "night_adult_proxy": [
+       30,
+       30
+      ],
+      "overbilling": [
+       30,
+       30
+      ]
+     },
+     "per_pattern_recall_ci_exact": {
+      "card_custody": [
+       0.0,
+       0.1157
+      ],
+      "card_lending": [
+       0.0,
+       0.1157
+      ],
+      "night_adult_proxy": [
+       0.8843,
+       1.0
+      ],
+      "overbilling": [
+       0.8843,
+       1.0
+      ]
+     },
+     "benign_edge_levels": {
+      "popular_lunch": {
+       "정상": 19,
+       "참고": 11
+      },
+      "night_convenience": {
+       "확인 필요": 30
+      }
+     },
+     "flagged_per_month": {
+      "fraud": 2.0,
+      "benign_edge": 1.0,
+      "normal": 0.67
+     }
+    },
+    "note": {
+     "label": "참고 이상",
+     "score": "level",
+     "threshold": 1,
+     "equivalent": "outlier ∨ 이유 ≥ 1",
+     "tp": 75,
+     "fp": 256,
+     "fn": 45,
+     "tn": 3224,
+     "precision": 0.2266,
+     "recall": 0.625,
+     "f1": 0.3326,
+     "fpr": 0.0736,
+     "recall_ci_boot": [
+      0.5833,
+      0.6667
+     ],
+     "recall_ci_exact": [
+      0.532,
+      0.7117
+     ],
+     "fpr_ci_boot": [
+      0.0718,
+      0.0753
+     ],
+     "fpr_ci_exact": [
+      0.0651,
+      0.0827
+     ],
+     "precision_ci_boot": [
+      0.2108,
+      0.2424
+     ],
+     "f1_ci_boot": [
+      0.3097,
+      0.3556
+     ],
+     "precision_ci_exact": [
+      0.1826,
+      0.2755
+     ],
+     "per_pattern_recall": {
+      "card_custody": [
+       7,
+       30
+      ],
+      "card_lending": [
+       8,
+       30
+      ],
+      "night_adult_proxy": [
+       30,
+       30
+      ],
+      "overbilling": [
+       30,
+       30
+      ]
+     },
+     "per_pattern_recall_ci_exact": {
+      "card_custody": [
+       0.0993,
+       0.4228
+      ],
+      "card_lending": [
+       0.1228,
+       0.4589
+      ],
+      "night_adult_proxy": [
+       0.8843,
+       1.0
+      ],
+      "overbilling": [
+       0.8843,
+       1.0
+      ]
+     },
+     "benign_edge_levels": {
+      "popular_lunch": {
+       "정상": 19,
+       "참고": 11
+      },
+      "night_convenience": {
+       "확인 필요": 30
+      }
+     },
+     "flagged_per_month": {
+      "fraud": 2.5,
+      "benign_edge": 1.37,
+      "normal": 7.17
+     }
+    },
+    "if_only": {
+     "label": "IF 상위 10%만(참고선)",
+     "score": "anomaly_pct",
+     "threshold": 0.9,
+     "equivalent": "rows[*].outlier",
+     "tp": 75,
+     "fp": 255,
+     "fn": 45,
+     "tn": 3225,
+     "precision": 0.2273,
+     "recall": 0.625,
+     "f1": 0.3333,
+     "fpr": 0.0733,
+     "recall_ci_boot": [
+      0.5833,
+      0.6667
+     ],
+     "recall_ci_exact": [
+      0.532,
+      0.7117
+     ],
+     "fpr_ci_boot": [
+      0.0716,
+      0.075
+     ],
+     "fpr_ci_exact": [
+      0.0648,
+      0.0824
+     ],
+     "precision_ci_boot": [
+      0.2115,
+      0.2432
+     ],
+     "f1_ci_boot": [
+      0.3104,
+      0.3563
+     ],
+     "precision_ci_exact": [
+      0.1832,
+      0.2763
+     ],
+     "per_pattern_recall": {
+      "card_custody": [
+       7,
+       30
+      ],
+      "card_lending": [
+       8,
+       30
+      ],
+      "night_adult_proxy": [
+       30,
+       30
+      ],
+      "overbilling": [
+       30,
+       30
+      ]
+     },
+     "per_pattern_recall_ci_exact": {
+      "card_custody": [
+       0.0993,
+       0.4228
+      ],
+      "card_lending": [
+       0.1228,
+       0.4589
+      ],
+      "night_adult_proxy": [
+       0.8843,
+       1.0
+      ],
+      "overbilling": [
+       0.8843,
+       1.0
+      ]
+     },
+     "benign_edge_levels": {
+      "popular_lunch": {
+       "정상": 19,
+       "참고": 11
+      },
+      "night_convenience": {
+       "확인 필요": 30
+      }
+     },
+     "flagged_per_month": {
+      "fraud": 2.5,
+      "benign_edge": 1.37,
+      "normal": 7.13
+     }
+    }
+   },
+   "levels_per_month": {
+    "정지 권고": {
+     "fraud": 0.3,
+     "benign_edge": 0.0,
+     "normal": 0.0
+    },
+    "확인 필요": {
+     "fraud": 1.7,
+     "benign_edge": 1.0,
+     "normal": 0.67
+    },
+    "참고": {
+     "fraud": 0.5,
+     "benign_edge": 0.37,
+     "normal": 6.5
+    },
+    "정상": {
+     "fraud": 1.5,
+     "benign_edge": 0.63,
+     "normal": 93.7
+    },
+    "판정 보류": {
+     "fraud": 0.0,
+     "benign_edge": 0.0,
+     "normal": 13.13
+    }
+   },
+   "seconds": 16.3,
+   "seconds_total": 26.8,
+   "population_scored": {
+    "n_months": 30,
+    "population": "scored",
+    "scored": {
+     "n": 3206,
+     "pos": 120,
+     "neg": 3086
+    },
+    "unscored": {
+     "n": 0,
+     "pos": 0,
+     "neg": 0
+    },
+    "n": 3206,
+    "pos": 120,
+    "neg": 3086,
+    "prevalence": 0.0374,
+    "ap_random_baseline": 0.0374,
+    "fraud_tx_share_median": 0.7023,
+    "fraud_tx_share_by_pattern": {
+     "card_custody": 0.5888,
+     "card_lending": 0.6501,
+     "night_adult_proxy": 0.8185,
+     "overbilling": 0.6992
+    },
+    "fraud_tx_share_note": "부정 가맹점 매출 중 심은 부정 거래의 금액 비중(중앙값) — 탐지 입력이 아니라 숨김 정도의 설명 변수",
+    "auc": {
+     "anomaly_pct": {
+      "roc": 0.9026,
+      "roc_ci": [
+       0.884,
+       0.9202
+      ],
+      "ap": 0.4209,
+      "ap_ci": [
+       0.3727,
+       0.4722
+      ],
+      "per_month": {
+       "roc_median": 0.921,
+       "roc_min": 0.7976,
+       "roc_max": 0.9567,
+       "roc_q1": 0.8752,
+       "roc_q3": 0.944,
+       "ap_median": 0.5136,
+       "ap_min": 0.2788,
+       "ap_max": 0.6244
+      }
+     },
+     "anomaly_raw": {
+      "roc": 0.8994,
+      "roc_ci": [
+       0.8805,
+       0.9178
+      ],
+      "ap": 0.457,
+      "ap_ci": [
+       0.4135,
+       0.5012
+      ],
+      "per_month": {
+       "roc_median": 0.921,
+       "roc_min": 0.7964,
+       "roc_max": 0.9567,
+       "roc_q1": 0.8743,
+       "roc_q3": 0.944,
+       "ap_median": 0.5136,
+       "ap_min": 0.2788,
+       "ap_max": 0.6244
+      }
+     },
+     "rule": {
+      "roc": 0.742,
+      "roc_ci": [
+       0.7409,
+       0.743
+      ],
+      "ap": 0.3193,
+      "ap_ci": [
+       0.293,
+       0.3447
+      ],
+      "per_month": {
+       "roc_median": 0.7422,
+       "roc_min": 0.7356,
+       "roc_max": 0.7453,
+       "roc_q1": 0.7402,
+       "roc_q3": 0.744,
+       "ap_median": 0.3112,
+       "ap_min": 0.2264,
+       "ap_max": 0.4359
+      }
+     },
+     "level": {
+      "roc": 0.9048,
+      "roc_ci": [
+       0.8863,
+       0.9225
+      ],
+      "ap": 0.5234,
+      "ap_ci": [
+       0.4869,
+       0.5565
+      ],
+      "per_month": {
+       "roc_median": 0.9242,
+       "roc_min": 0.7995,
+       "roc_max": 0.9591,
+       "roc_q1": 0.8794,
+       "roc_q3": 0.9452,
+       "ap_median": 0.5771,
+       "ap_min": 0.3455,
+       "ap_max": 0.6526
+      }
+     }
+    },
+    "ranking": {
+     "precision_at_k": 0.4583,
+     "k": "한 달 양성 수",
+     "recall_at_top10pct": 0.625,
+     "worst_fraud_rank": 70,
+     "worst_fraud_rank_note": "보류 가맹점은 n_scored + 1 로 센다"
+    },
+    "operating_points": {
+     "suspend": {
+      "label": "정지 권고",
+      "score": "level",
+      "threshold": 3,
+      "equivalent": "outlier ∧ (evidence ≥ 2 ∨ decisive)",
+      "tp": 9,
+      "fp": 0,
+      "fn": 111,
+      "tn": 3086,
+      "precision": 1.0,
+      "recall": 0.075,
+      "f1": 0.1395,
+      "fpr": 0.0,
+      "recall_ci_boot": [
+       0.0333,
+       0.1167
+      ],
+      "recall_ci_exact": [
+       0.0349,
+       0.1376
+      ],
+      "fpr_ci_boot": [
+       0.0,
+       0.0
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ],
+      "precision_ci_boot": [
+       1.0,
+       1.0
+      ],
+      "f1_ci_boot": [
+       0.0645,
+       0.209
+      ],
+      "precision_ci_exact": [
+       0.6637,
+       1.0
+      ],
+      "per_pattern_recall": {
+       "card_custody": [
+        0,
+        30
+       ],
+       "card_lending": [
+        0,
+        30
+       ],
+       "night_adult_proxy": [
+        9,
+        30
+       ],
+       "overbilling": [
+        0,
+        30
+       ]
+      },
+      "per_pattern_recall_ci_exact": {
+       "card_custody": [
+        0.0,
+        0.1157
+       ],
+       "card_lending": [
+        0.0,
+        0.1157
+       ],
+       "night_adult_proxy": [
+        0.1473,
+        0.494
+       ],
+       "overbilling": [
+        0.0,
+        0.1157
+       ]
+      },
+      "benign_edge_levels": {
+       "popular_lunch": {
+        "정상": 19,
+        "참고": 11
+       },
+       "night_convenience": {
+        "확인 필요": 30
+       }
+      },
+      "flagged_per_month": {
+       "fraud": 0.3,
+       "benign_edge": 0.0,
+       "normal": 0.0
+      }
+     },
+     "review": {
+      "label": "확인 필요 이상(검토 대기열)",
+      "score": "rule",
+      "threshold": 1,
+      "equivalent": "이유 1개 이상",
+      "tp": 60,
+      "fp": 50,
+      "fn": 60,
+      "tn": 3036,
+      "precision": 0.5455,
+      "recall": 0.5,
+      "f1": 0.5217,
+      "fpr": 0.0162,
+      "recall_ci_boot": [
+       0.5,
+       0.5
+      ],
+      "recall_ci_exact": [
+       0.4074,
+       0.5926
+      ],
+      "fpr_ci_boot": [
+       0.0139,
+       0.0187
+      ],
+      "fpr_ci_exact": [
+       0.012,
+       0.0213
+      ],
+      "precision_ci_boot": [
+       0.5085,
+       0.5825
+      ],
+      "f1_ci_boot": [
+       0.5042,
+       0.5381
+      ],
+      "precision_ci_exact": [
+       0.4477,
+       0.6407
+      ],
+      "per_pattern_recall": {
+       "card_custody": [
+        0,
+        30
+       ],
+       "card_lending": [
+        0,
+        30
+       ],
+       "night_adult_proxy": [
+        30,
+        30
+       ],
+       "overbilling": [
+        30,
+        30
+       ]
+      },
+      "per_pattern_recall_ci_exact": {
+       "card_custody": [
+        0.0,
+        0.1157
+       ],
+       "card_lending": [
+        0.0,
+        0.1157
+       ],
+       "night_adult_proxy": [
+        0.8843,
+        1.0
+       ],
+       "overbilling": [
+        0.8843,
+        1.0
+       ]
+      },
+      "benign_edge_levels": {
+       "popular_lunch": {
+        "정상": 19,
+        "참고": 11
+       },
+       "night_convenience": {
+        "확인 필요": 30
+       }
+      },
+      "flagged_per_month": {
+       "fraud": 2.0,
+       "benign_edge": 1.0,
+       "normal": 0.67
+      }
+     },
+     "note": {
+      "label": "참고 이상",
+      "score": "level",
+      "threshold": 1,
+      "equivalent": "outlier ∨ 이유 ≥ 1",
+      "tp": 75,
+      "fp": 256,
+      "fn": 45,
+      "tn": 2830,
+      "precision": 0.2266,
+      "recall": 0.625,
+      "f1": 0.3326,
+      "fpr": 0.083,
+      "recall_ci_boot": [
+       0.5833,
+       0.6667
+      ],
+      "recall_ci_exact": [
+       0.532,
+       0.7117
+      ],
+      "fpr_ci_boot": [
+       0.0811,
+       0.0849
+      ],
+      "fpr_ci_exact": [
+       0.0735,
+       0.0932
+      ],
+      "precision_ci_boot": [
+       0.2108,
+       0.2424
+      ],
+      "f1_ci_boot": [
+       0.3097,
+       0.3556
+      ],
+      "precision_ci_exact": [
+       0.1826,
+       0.2755
+      ],
+      "per_pattern_recall": {
+       "card_custody": [
+        7,
+        30
+       ],
+       "card_lending": [
+        8,
+        30
+       ],
+       "night_adult_proxy": [
+        30,
+        30
+       ],
+       "overbilling": [
+        30,
+        30
+       ]
+      },
+      "per_pattern_recall_ci_exact": {
+       "card_custody": [
+        0.0993,
+        0.4228
+       ],
+       "card_lending": [
+        0.1228,
+        0.4589
+       ],
+       "night_adult_proxy": [
+        0.8843,
+        1.0
+       ],
+       "overbilling": [
+        0.8843,
+        1.0
+       ]
+      },
+      "benign_edge_levels": {
+       "popular_lunch": {
+        "정상": 19,
+        "참고": 11
+       },
+       "night_convenience": {
+        "확인 필요": 30
+       }
+      },
+      "flagged_per_month": {
+       "fraud": 2.5,
+       "benign_edge": 1.37,
+       "normal": 7.17
+      }
+     },
+     "if_only": {
+      "label": "IF 상위 10%만(참고선)",
+      "score": "anomaly_pct",
+      "threshold": 0.9,
+      "equivalent": "rows[*].outlier",
+      "tp": 75,
+      "fp": 255,
+      "fn": 45,
+      "tn": 2831,
+      "precision": 0.2273,
+      "recall": 0.625,
+      "f1": 0.3333,
+      "fpr": 0.0826,
+      "recall_ci_boot": [
+       0.5833,
+       0.6667
+      ],
+      "recall_ci_exact": [
+       0.532,
+       0.7117
+      ],
+      "fpr_ci_boot": [
+       0.0808,
+       0.0845
+      ],
+      "fpr_ci_exact": [
+       0.0732,
+       0.0929
+      ],
+      "precision_ci_boot": [
+       0.2115,
+       0.2432
+      ],
+      "f1_ci_boot": [
+       0.3104,
+       0.3563
+      ],
+      "precision_ci_exact": [
+       0.1832,
+       0.2763
+      ],
+      "per_pattern_recall": {
+       "card_custody": [
+        7,
+        30
+       ],
+       "card_lending": [
+        8,
+        30
+       ],
+       "night_adult_proxy": [
+        30,
+        30
+       ],
+       "overbilling": [
+        30,
+        30
+       ]
+      },
+      "per_pattern_recall_ci_exact": {
+       "card_custody": [
+        0.0993,
+        0.4228
+       ],
+       "card_lending": [
+        0.1228,
+        0.4589
+       ],
+       "night_adult_proxy": [
+        0.8843,
+        1.0
+       ],
+       "overbilling": [
+        0.8843,
+        1.0
+       ]
+      },
+      "benign_edge_levels": {
+       "popular_lunch": {
+        "정상": 19,
+        "참고": 11
+       },
+       "night_convenience": {
+        "확인 필요": 30
+       }
+      },
+      "flagged_per_month": {
+       "fraud": 2.5,
+       "benign_edge": 1.37,
+       "normal": 7.13
+      }
+     }
+    },
+    "levels_per_month": {
+     "정지 권고": {
+      "fraud": 0.3,
+      "benign_edge": 0.0,
+      "normal": 0.0
+     },
+     "확인 필요": {
+      "fraud": 1.7,
+      "benign_edge": 1.0,
+      "normal": 0.67
+     },
+     "참고": {
+      "fraud": 0.5,
+      "benign_edge": 0.37,
+      "normal": 6.5
+     },
+     "정상": {
+      "fraud": 1.5,
+      "benign_edge": 0.63,
+      "normal": 93.7
+     },
+     "판정 보류": {
+      "fraud": 0.0,
+      "benign_edge": 0.0,
+      "normal": 0.0
+     }
+    },
+    "seconds": 15.7
+   },
+   "diagnostics": {
+    "card_custody": {
+     "n": 30,
+     "levels": {
+      "정상": 23,
+      "참고": 7
+     },
+     "outlier": [
+      7,
+      30
+     ],
+     "unscored": 0,
+     "reasons_fired": {},
+     "reason_labels": {},
+     "rank_median": 18.5,
+     "rank_worst": 63,
+     "n_scored_per_month_median": 107.5,
+     "n_tx_median": 82.5,
+     "fraud_households_median": 2.0,
+     "household_share_here": {
+      "median": 0.4977,
+      "max": 0.733,
+      "note": "부정에 쓰인 가구의 한 달 결제 중 이 가맹점 비중 — 집중도 특징(70% 선)과 비교용"
+     }
+    },
+    "card_lending": {
+     "n": 30,
+     "levels": {
+      "참고": 8,
+      "정상": 22
+     },
+     "outlier": [
+      8,
+      30
+     ],
+     "unscored": 0,
+     "reasons_fired": {},
+     "reason_labels": {},
+     "rank_median": 16.5,
+     "rank_worst": 70,
+     "n_scored_per_month_median": 107.5,
+     "n_tx_median": 75.0,
+     "fraud_households_median": 4.0,
+     "household_share_here": {
+      "median": 0.362,
+      "max": 0.6638,
+      "note": "부정에 쓰인 가구의 한 달 결제 중 이 가맹점 비중 — 집중도 특징(70% 선)과 비교용"
+     }
+    },
+    "night_adult_proxy": {
+     "n": 30,
+     "levels": {
+      "정지 권고": 9,
+      "확인 필요": 21
+     },
+     "outlier": [
+      30,
+      30
+     ],
+     "unscored": 0,
+     "reasons_fired": {
+      "late_night_share": 30,
+      "off_meal_share": 9
+     },
+     "reason_labels": {
+      "late_night_share": "밤 10시~새벽 6시 결제 비율",
+      "off_meal_share": "식사 시간대가 아닌 결제 비율"
+     },
+     "rank_median": 2.0,
+     "rank_worst": 3,
+     "n_scored_per_month_median": 107.5,
+     "n_tx_median": 44.5,
+     "fraud_households_median": 3.0,
+     "household_share_here": {
+      "median": 0.33,
+      "max": 0.509,
+      "note": "부정에 쓰인 가구의 한 달 결제 중 이 가맹점 비중 — 집중도 특징(70% 선)과 비교용"
+     }
+    },
+    "overbilling": {
+     "n": 30,
+     "levels": {
+      "확인 필요": 30
+     },
+     "outlier": [
+      30,
+      30
+     ],
+     "unscored": 0,
+     "reasons_fired": {
+      "at_limit_share": 30
+     },
+     "reason_labels": {
+      "at_limit_share": "1회 한도 금액을 꽉 채운 결제 비율"
+     },
+     "rank_median": 3.0,
+     "rank_worst": 6,
+     "n_scored_per_month_median": 107.5,
+     "n_tx_median": 68.0,
+     "fraud_households_median": 4.0,
+     "household_share_here": {
+      "median": 0.3747,
+      "max": 0.771,
+      "note": "부정에 쓰인 가구의 한 달 결제 중 이 가맹점 비중 — 집중도 특징(70% 선)과 비교용"
+     }
+    }
+   },
+   "headline": {
+    "patterns_reviewed_any_excl_borderline": 1,
+    "n_patterns_excl_borderline": 3,
+    "borderline": [
+     "overbilling"
+    ],
+    "caught_patterns": [
+     "night_adult_proxy",
+     "overbilling"
+    ],
+    "caught_exposed_axes": {
+     "night_adult_proxy": "심야",
+     "overbilling": "한도 금액"
+    },
+    "missed_unexposed": [
+     "card_custody",
+     "card_lending"
+    ],
+    "auc_population_all": {
+     "level": {
+      "roc": 0.9156,
+      "roc_ci": [
+       0.8991,
+       0.9314
+      ],
+      "ap": 0.5234,
+      "ap_ci": [
+       0.4869,
+       0.5565
+      ]
+     },
+     "anomaly_pct": {
+      "roc": 0.9136,
+      "roc_ci": [
+       0.897,
+       0.9295
+      ],
+      "ap": 0.4209,
+      "ap_ci": [
+       0.3727,
+       0.4722
+      ]
+     },
+     "rule": {
+      "roc": 0.7712,
+      "roc_ci": [
+       0.7688,
+       0.7738
+      ],
+      "ap": 0.3193,
+      "ap_ci": [
+       0.293,
+       0.3447
+      ]
+     }
+    },
+    "auc_population_scored": {
+     "level": {
+      "roc": 0.9048,
+      "roc_ci": [
+       0.8863,
+       0.9225
+      ],
+      "ap": 0.5234,
+      "ap_ci": [
+       0.4869,
+       0.5565
+      ]
+     },
+     "anomaly_pct": {
+      "roc": 0.9026,
+      "roc_ci": [
+       0.884,
+       0.9202
+      ],
+      "ap": 0.4209,
+      "ap_ci": [
+       0.3727,
+       0.4722
+      ]
+     },
+     "rule": {
+      "roc": 0.742,
+      "roc_ci": [
+       0.7409,
+       0.743
+      ],
+      "ap": 0.3193,
+      "ap_ci": [
+       0.293,
+       0.3447
+      ]
+     }
+    },
+    "ap_random_baseline_scored": 0.0374,
+    "n_scored": 3206,
+    "review_scored": {
+     "tp": 60,
+     "fp": 50,
+     "fn": 60,
+     "tn": 3036,
+     "precision": 0.5455,
+     "recall": 0.5,
+     "f1": 0.5217
+    },
+    "suspend_scored": {
+     "tp": 9,
+     "fp": 0,
+     "fn": 111,
+     "tn": 3086,
+     "precision": 1.0,
+     "recall": 0.075,
+     "f1": 0.1395
+    },
+    "review_recall": [
+     60,
+     120
+    ],
+    "suspend_recall": [
+     9,
+     120
+    ],
+    "per_pattern_review": {
+     "card_custody": [
+      0,
+      30
+     ],
+     "card_lending": [
+      0,
+      30
+     ],
+     "night_adult_proxy": [
+      30,
+      30
+     ],
+     "overbilling": [
+      30,
+      30
+     ]
+    },
+    "per_pattern_suspend": {
+     "card_custody": [
+      0,
+      30
+     ],
+     "card_lending": [
+      0,
+      30
+     ],
+     "night_adult_proxy": [
+      9,
+      30
+     ],
+     "overbilling": [
+      0,
+      30
+     ]
+    },
+    "patterns_reviewed_any": 2,
+    "patterns_reviewed_majority": 2,
+    "n_patterns": 4,
+    "false_suspend": 0,
+    "false_review": 50,
+    "negatives": 3480,
+    "level_roc": 0.9156,
+    "level_roc_ci": [
+     0.8991,
+     0.9314
+    ],
+    "level_ap": 0.5234,
+    "level_ap_ci": [
+     0.4869,
+     0.5565
+    ],
+    "anomaly_roc": 0.9136,
+    "anomaly_ap": 0.4209,
+    "ap_random_baseline": 0.0333
+   }
+  },
+  {
+   "id": "redteam_camo_100",
+   "label": "위장 100%",
+   "params": {
+    "camouflage": true,
+    "intensity": 1.0,
+    "children": true,
+    "detector": "변경 없음"
+   },
+   "injected_tx_per_month": {
+    "mean": 179.6,
+    "min": 159,
+    "max": 194
+   },
+   "pattern_merchants_per_month": {
+    "mean": 4.0,
+    "min": 4,
+    "max": 4
+   },
+   "ledger_check": {
+    "by": "평가자(scripts/eval_redteam.py ledger_violations) — 레드팀 selfcheck 와 독립",
+    "months_with_violations": 0,
+    "examples": {}
+   },
+   "author_selfcheck": {
+    "months_failed": 0,
+    "examples": {}
+   },
+   "n_months": 30,
+   "population": "all",
+   "scored": {
+    "n": 3194,
+    "pos": 120,
+    "neg": 3074
+   },
+   "unscored": {
+    "n": 406,
+    "pos": 0,
+    "neg": 406
+   },
+   "n": 3600,
+   "pos": 120,
+   "neg": 3480,
+   "prevalence": 0.0333,
+   "ap_random_baseline": 0.0333,
+   "fraud_tx_share_median": 0.2829,
+   "fraud_tx_share_by_pattern": {
+    "card_custody": 0.2548,
+    "card_lending": 0.2341,
+    "night_adult_proxy": 0.3501,
+    "overbilling": 0.2866
+   },
+   "fraud_tx_share_note": "부정 가맹점 매출 중 심은 부정 거래의 금액 비중(중앙값) — 탐지 입력이 아니라 숨김 정도의 설명 변수",
+   "auc": {
+    "anomaly_pct": {
+     "roc": 0.8146,
+     "roc_ci": [
+      0.779,
+      0.8476
+     ],
+     "ap": 0.2087,
+     "ap_ci": [
+      0.1693,
+      0.2584
+     ],
+     "per_month": {
+      "roc_median": 0.8222,
+      "roc_min": 0.5539,
+      "roc_max": 0.9806,
+      "roc_q1": 0.7452,
+      "roc_q3": 0.8912,
+      "ap_median": 0.3111,
+      "ap_min": 0.114,
+      "ap_max": 0.6667
+     }
+    },
+    "anomaly_raw": {
+     "roc": 0.8199,
+     "roc_ci": [
+      0.7856,
+      0.8516
+     ],
+     "ap": 0.255,
+     "ap_ci": [
+      0.207,
+      0.3109
+     ],
+     "per_month": {
+      "roc_median": 0.8222,
+      "roc_min": 0.5539,
+      "roc_max": 0.9806,
+      "roc_q1": 0.7452,
+      "roc_q3": 0.8904,
+      "ap_median": 0.3111,
+      "ap_min": 0.114,
+      "ap_max": 0.6667
+     }
+    },
+    "rule": {
+     "roc": 0.6403,
+     "roc_ci": [
+      0.6212,
+      0.6588
+     ],
+     "ap": 0.0821,
+     "ap_ci": [
+      0.067,
+      0.1032
+     ],
+     "per_month": {
+      "roc_median": 0.6606,
+      "roc_min": 0.5431,
+      "roc_max": 0.7672,
+      "roc_q1": 0.643,
+      "roc_q3": 0.6649,
+      "ap_median": 0.1529,
+      "ap_min": 0.037,
+      "ap_max": 0.31
+     }
+    },
+    "level": {
+     "roc": 0.8174,
+     "roc_ci": [
+      0.7812,
+      0.8499
+     ],
+     "ap": 0.2161,
+     "ap_ci": [
+      0.1868,
+      0.2546
+     ],
+     "per_month": {
+      "roc_median": 0.8265,
+      "roc_min": 0.5625,
+      "roc_max": 0.9871,
+      "roc_q1": 0.7489,
+      "roc_q3": 0.8901,
+      "ap_median": 0.3097,
+      "ap_min": 0.1557,
+      "ap_max": 0.6083
+     }
+    }
+   },
+   "ranking": {
+    "precision_at_k": 0.2833,
+    "k": "한 달 양성 수",
+    "recall_at_top10pct": 0.5417,
+    "worst_fraud_rank": 106,
+    "worst_fraud_rank_note": "보류 가맹점은 n_scored + 1 로 센다"
+   },
+   "operating_points": {
+    "suspend": {
+     "label": "정지 권고",
+     "score": "level",
+     "threshold": 3,
+     "equivalent": "outlier ∧ (evidence ≥ 2 ∨ decisive)",
+     "tp": 0,
+     "fp": 0,
+     "fn": 120,
+     "tn": 3480,
+     "precision": 0.0,
+     "recall": 0.0,
+     "f1": 0.0,
+     "fpr": 0.0,
+     "recall_ci_boot": [
+      0.0,
+      0.0
+     ],
+     "recall_ci_exact": [
+      0.0,
+      0.0303
+     ],
+     "fpr_ci_boot": [
+      0.0,
+      0.0
+     ],
+     "fpr_ci_exact": [
+      0.0,
+      0.0011
+     ],
+     "precision_ci_boot": [
+      0.0,
+      0.0
+     ],
+     "f1_ci_boot": [
+      0.0,
+      0.0
+     ],
+     "precision_ci_exact": null,
+     "per_pattern_recall": {
+      "card_custody": [
+       0,
+       30
+      ],
+      "card_lending": [
+       0,
+       30
+      ],
+      "night_adult_proxy": [
+       0,
+       30
+      ],
+      "overbilling": [
+       0,
+       30
+      ]
+     },
+     "per_pattern_recall_ci_exact": {
+      "card_custody": [
+       0.0,
+       0.1157
+      ],
+      "card_lending": [
+       0.0,
+       0.1157
+      ],
+      "night_adult_proxy": [
+       0.0,
+       0.1157
+      ],
+      "overbilling": [
+       0.0,
+       0.1157
+      ]
+     },
+     "benign_edge_levels": {
+      "popular_lunch": {
+       "정상": 27,
+       "참고": 3
+      },
+      "night_convenience": {
+       "확인 필요": 30
+      }
+     },
+     "flagged_per_month": {
+      "fraud": 0.0,
+      "benign_edge": 0.0,
+      "normal": 0.0
+     }
+    },
+    "review": {
+     "label": "확인 필요 이상(검토 대기열)",
+     "score": "rule",
+     "threshold": 1,
+     "equivalent": "이유 1개 이상",
+     "tp": 24,
+     "fp": 39,
+     "fn": 96,
+     "tn": 3441,
+     "precision": 0.381,
+     "recall": 0.2,
+     "f1": 0.2623,
+     "fpr": 0.0112,
+     "recall_ci_boot": [
+      0.1583,
+      0.2417
+     ],
+     "recall_ci_exact": [
+      0.1325,
+      0.2828
+     ],
+     "fpr_ci_boot": [
+      0.0098,
+      0.0126
+     ],
+     "fpr_ci_exact": [
+      0.008,
+      0.0153
+     ],
+     "precision_ci_boot": [
+      0.3125,
+      0.4426
+     ],
+     "f1_ci_boot": [
+      0.2111,
+      0.3135
+     ],
+     "precision_ci_exact": [
+      0.2615,
+      0.512
+     ],
+     "per_pattern_recall": {
+      "card_custody": [
+       0,
+       30
+      ],
+      "card_lending": [
+       0,
+       30
+      ],
+      "night_adult_proxy": [
+       22,
+       30
+      ],
+      "overbilling": [
+       2,
+       30
+      ]
+     },
+     "per_pattern_recall_ci_exact": {
+      "card_custody": [
+       0.0,
+       0.1157
+      ],
+      "card_lending": [
+       0.0,
+       0.1157
+      ],
+      "night_adult_proxy": [
+       0.5411,
+       0.8772
+      ],
+      "overbilling": [
+       0.0082,
+       0.2207
+      ]
+     },
+     "benign_edge_levels": {
+      "popular_lunch": {
+       "정상": 27,
+       "참고": 3
+      },
+      "night_convenience": {
+       "확인 필요": 30
+      }
+     },
+     "flagged_per_month": {
+      "fraud": 0.8,
+      "benign_edge": 1.0,
+      "normal": 0.3
+     }
+    },
+    "note": {
+     "label": "참고 이상",
+     "score": "level",
+     "threshold": 1,
+     "equivalent": "outlier ∨ 이유 ≥ 1",
+     "tp": 65,
+     "fp": 267,
+     "fn": 55,
+     "tn": 3213,
+     "precision": 0.1958,
+     "recall": 0.5417,
+     "f1": 0.2876,
+     "fpr": 0.0767,
+     "recall_ci_boot": [
+      0.4833,
+      0.6083
+     ],
+     "recall_ci_exact": [
+      0.4483,
+      0.6329
+     ],
+     "fpr_ci_boot": [
+      0.0744,
+      0.079
+     ],
+     "fpr_ci_exact": [
+      0.0681,
+      0.0861
+     ],
+     "precision_ci_boot": [
+      0.1747,
+      0.2182
+     ],
+     "f1_ci_boot": [
+      0.2566,
+      0.3209
+     ],
+     "precision_ci_exact": [
+      0.1545,
+      0.2426
+     ],
+     "per_pattern_recall": {
+      "card_custody": [
+       2,
+       30
+      ],
+      "card_lending": [
+       7,
+       30
+      ],
+      "night_adult_proxy": [
+       30,
+       30
+      ],
+      "overbilling": [
+       26,
+       30
+      ]
+     },
+     "per_pattern_recall_ci_exact": {
+      "card_custody": [
+       0.0082,
+       0.2207
+      ],
+      "card_lending": [
+       0.0993,
+       0.4228
+      ],
+      "night_adult_proxy": [
+       0.8843,
+       1.0
+      ],
+      "overbilling": [
+       0.6928,
+       0.9624
+      ]
+     },
+     "benign_edge_levels": {
+      "popular_lunch": {
+       "정상": 27,
+       "참고": 3
+      },
+      "night_convenience": {
+       "확인 필요": 30
+      }
+     },
+     "flagged_per_month": {
+      "fraud": 2.17,
+      "benign_edge": 1.1,
+      "normal": 7.8
+     }
+    },
+    "if_only": {
+     "label": "IF 상위 10%만(참고선)",
+     "score": "anomaly_pct",
+     "threshold": 0.9,
+     "equivalent": "rows[*].outlier",
+     "tp": 65,
+     "fp": 267,
+     "fn": 55,
+     "tn": 3213,
+     "precision": 0.1958,
+     "recall": 0.5417,
+     "f1": 0.2876,
+     "fpr": 0.0767,
+     "recall_ci_boot": [
+      0.4833,
+      0.6083
+     ],
+     "recall_ci_exact": [
+      0.4483,
+      0.6329
+     ],
+     "fpr_ci_boot": [
+      0.0744,
+      0.079
+     ],
+     "fpr_ci_exact": [
+      0.0681,
+      0.0861
+     ],
+     "precision_ci_boot": [
+      0.1747,
+      0.2182
+     ],
+     "f1_ci_boot": [
+      0.2566,
+      0.3209
+     ],
+     "precision_ci_exact": [
+      0.1545,
+      0.2426
+     ],
+     "per_pattern_recall": {
+      "card_custody": [
+       2,
+       30
+      ],
+      "card_lending": [
+       7,
+       30
+      ],
+      "night_adult_proxy": [
+       30,
+       30
+      ],
+      "overbilling": [
+       26,
+       30
+      ]
+     },
+     "per_pattern_recall_ci_exact": {
+      "card_custody": [
+       0.0082,
+       0.2207
+      ],
+      "card_lending": [
+       0.0993,
+       0.4228
+      ],
+      "night_adult_proxy": [
+       0.8843,
+       1.0
+      ],
+      "overbilling": [
+       0.6928,
+       0.9624
+      ]
+     },
+     "benign_edge_levels": {
+      "popular_lunch": {
+       "정상": 27,
+       "참고": 3
+      },
+      "night_convenience": {
+       "확인 필요": 30
+      }
+     },
+     "flagged_per_month": {
+      "fraud": 2.17,
+      "benign_edge": 1.1,
+      "normal": 7.8
+     }
+    }
+   },
+   "levels_per_month": {
+    "정지 권고": {
+     "fraud": 0.0,
+     "benign_edge": 0.0,
+     "normal": 0.0
+    },
+    "확인 필요": {
+     "fraud": 0.8,
+     "benign_edge": 1.0,
+     "normal": 0.3
+    },
+    "참고": {
+     "fraud": 1.37,
+     "benign_edge": 0.1,
+     "normal": 7.5
+    },
+    "정상": {
+     "fraud": 1.83,
+     "benign_edge": 0.9,
+     "normal": 92.67
+    },
+    "판정 보류": {
+     "fraud": 0.0,
+     "benign_edge": 0.0,
+     "normal": 13.53
+    }
+   },
+   "seconds": 16.0,
+   "seconds_total": 25.6,
+   "population_scored": {
+    "n_months": 30,
+    "population": "scored",
+    "scored": {
+     "n": 3194,
+     "pos": 120,
+     "neg": 3074
+    },
+    "unscored": {
+     "n": 0,
+     "pos": 0,
+     "neg": 0
+    },
+    "n": 3194,
+    "pos": 120,
+    "neg": 3074,
+    "prevalence": 0.0376,
+    "ap_random_baseline": 0.0376,
+    "fraud_tx_share_median": 0.2829,
+    "fraud_tx_share_by_pattern": {
+     "card_custody": 0.2548,
+     "card_lending": 0.2341,
+     "night_adult_proxy": 0.3501,
+     "overbilling": 0.2866
+    },
+    "fraud_tx_share_note": "부정 가맹점 매출 중 심은 부정 거래의 금액 비중(중앙값) — 탐지 입력이 아니라 숨김 정도의 설명 변수",
+    "auc": {
+     "anomaly_pct": {
+      "roc": 0.7901,
+      "roc_ci": [
+       0.7501,
+       0.8271
+      ],
+      "ap": 0.2087,
+      "ap_ci": [
+       0.1693,
+       0.2584
+      ],
+      "per_month": {
+       "roc_median": 0.7997,
+       "roc_min": 0.5071,
+       "roc_max": 0.9773,
+       "roc_q1": 0.7118,
+       "roc_q3": 0.8766,
+       "ap_median": 0.3111,
+       "ap_min": 0.114,
+       "ap_max": 0.6667
+      }
+     },
+     "anomaly_raw": {
+      "roc": 0.7961,
+      "roc_ci": [
+       0.7573,
+       0.8319
+      ],
+      "ap": 0.255,
+      "ap_ci": [
+       0.207,
+       0.3109
+      ],
+      "per_month": {
+       "roc_median": 0.7997,
+       "roc_min": 0.5071,
+       "roc_max": 0.9773,
+       "roc_q1": 0.7118,
+       "roc_q3": 0.8757,
+       "ap_median": 0.3111,
+       "ap_min": 0.114,
+       "ap_max": 0.6667
+      }
+     },
+     "rule": {
+      "roc": 0.5928,
+      "roc_ci": [
+       0.5717,
+       0.6138
+      ],
+      "ap": 0.0821,
+      "ap_ci": [
+       0.067,
+       0.1032
+      ],
+      "per_month": {
+       "roc_median": 0.6187,
+       "roc_min": 0.4901,
+       "roc_max": 0.7429,
+       "roc_q1": 0.6128,
+       "roc_q3": 0.6189,
+       "ap_median": 0.1529,
+       "ap_min": 0.037,
+       "ap_max": 0.31
+      }
+     },
+     "level": {
+      "roc": 0.7932,
+      "roc_ci": [
+       0.7531,
+       0.8295
+      ],
+      "ap": 0.2161,
+      "ap_ci": [
+       0.1868,
+       0.2546
+      ],
+      "per_month": {
+       "roc_median": 0.8027,
+       "roc_min": 0.5167,
+       "roc_max": 0.9848,
+       "roc_q1": 0.7161,
+       "roc_q3": 0.8754,
+       "ap_median": 0.3097,
+       "ap_min": 0.1557,
+       "ap_max": 0.6083
+      }
+     }
+    },
+    "ranking": {
+     "precision_at_k": 0.2833,
+     "k": "한 달 양성 수",
+     "recall_at_top10pct": 0.5417,
+     "worst_fraud_rank": 106,
+     "worst_fraud_rank_note": "보류 가맹점은 n_scored + 1 로 센다"
+    },
+    "operating_points": {
+     "suspend": {
+      "label": "정지 권고",
+      "score": "level",
+      "threshold": 3,
+      "equivalent": "outlier ∧ (evidence ≥ 2 ∨ decisive)",
+      "tp": 0,
+      "fp": 0,
+      "fn": 120,
+      "tn": 3074,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "fpr": 0.0,
+      "recall_ci_boot": [
+       0.0,
+       0.0
+      ],
+      "recall_ci_exact": [
+       0.0,
+       0.0303
+      ],
+      "fpr_ci_boot": [
+       0.0,
+       0.0
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ],
+      "precision_ci_boot": [
+       0.0,
+       0.0
+      ],
+      "f1_ci_boot": [
+       0.0,
+       0.0
+      ],
+      "precision_ci_exact": null,
+      "per_pattern_recall": {
+       "card_custody": [
+        0,
+        30
+       ],
+       "card_lending": [
+        0,
+        30
+       ],
+       "night_adult_proxy": [
+        0,
+        30
+       ],
+       "overbilling": [
+        0,
+        30
+       ]
+      },
+      "per_pattern_recall_ci_exact": {
+       "card_custody": [
+        0.0,
+        0.1157
+       ],
+       "card_lending": [
+        0.0,
+        0.1157
+       ],
+       "night_adult_proxy": [
+        0.0,
+        0.1157
+       ],
+       "overbilling": [
+        0.0,
+        0.1157
+       ]
+      },
+      "benign_edge_levels": {
+       "popular_lunch": {
+        "정상": 27,
+        "참고": 3
+       },
+       "night_convenience": {
+        "확인 필요": 30
+       }
+      },
+      "flagged_per_month": {
+       "fraud": 0.0,
+       "benign_edge": 0.0,
+       "normal": 0.0
+      }
+     },
+     "review": {
+      "label": "확인 필요 이상(검토 대기열)",
+      "score": "rule",
+      "threshold": 1,
+      "equivalent": "이유 1개 이상",
+      "tp": 24,
+      "fp": 39,
+      "fn": 96,
+      "tn": 3035,
+      "precision": 0.381,
+      "recall": 0.2,
+      "f1": 0.2623,
+      "fpr": 0.0127,
+      "recall_ci_boot": [
+       0.1583,
+       0.2417
+      ],
+      "recall_ci_exact": [
+       0.1325,
+       0.2828
+      ],
+      "fpr_ci_boot": [
+       0.0111,
+       0.0143
+      ],
+      "fpr_ci_exact": [
+       0.009,
+       0.0173
+      ],
+      "precision_ci_boot": [
+       0.3125,
+       0.4426
+      ],
+      "f1_ci_boot": [
+       0.2111,
+       0.3135
+      ],
+      "precision_ci_exact": [
+       0.2615,
+       0.512
+      ],
+      "per_pattern_recall": {
+       "card_custody": [
+        0,
+        30
+       ],
+       "card_lending": [
+        0,
+        30
+       ],
+       "night_adult_proxy": [
+        22,
+        30
+       ],
+       "overbilling": [
+        2,
+        30
+       ]
+      },
+      "per_pattern_recall_ci_exact": {
+       "card_custody": [
+        0.0,
+        0.1157
+       ],
+       "card_lending": [
+        0.0,
+        0.1157
+       ],
+       "night_adult_proxy": [
+        0.5411,
+        0.8772
+       ],
+       "overbilling": [
+        0.0082,
+        0.2207
+       ]
+      },
+      "benign_edge_levels": {
+       "popular_lunch": {
+        "정상": 27,
+        "참고": 3
+       },
+       "night_convenience": {
+        "확인 필요": 30
+       }
+      },
+      "flagged_per_month": {
+       "fraud": 0.8,
+       "benign_edge": 1.0,
+       "normal": 0.3
+      }
+     },
+     "note": {
+      "label": "참고 이상",
+      "score": "level",
+      "threshold": 1,
+      "equivalent": "outlier ∨ 이유 ≥ 1",
+      "tp": 65,
+      "fp": 267,
+      "fn": 55,
+      "tn": 2807,
+      "precision": 0.1958,
+      "recall": 0.5417,
+      "f1": 0.2876,
+      "fpr": 0.0869,
+      "recall_ci_boot": [
+       0.4833,
+       0.6083
+      ],
+      "recall_ci_exact": [
+       0.4483,
+       0.6329
+      ],
+      "fpr_ci_boot": [
+       0.0844,
+       0.0891
+      ],
+      "fpr_ci_exact": [
+       0.0771,
+       0.0974
+      ],
+      "precision_ci_boot": [
+       0.1747,
+       0.2182
+      ],
+      "f1_ci_boot": [
+       0.2566,
+       0.3209
+      ],
+      "precision_ci_exact": [
+       0.1545,
+       0.2426
+      ],
+      "per_pattern_recall": {
+       "card_custody": [
+        2,
+        30
+       ],
+       "card_lending": [
+        7,
+        30
+       ],
+       "night_adult_proxy": [
+        30,
+        30
+       ],
+       "overbilling": [
+        26,
+        30
+       ]
+      },
+      "per_pattern_recall_ci_exact": {
+       "card_custody": [
+        0.0082,
+        0.2207
+       ],
+       "card_lending": [
+        0.0993,
+        0.4228
+       ],
+       "night_adult_proxy": [
+        0.8843,
+        1.0
+       ],
+       "overbilling": [
+        0.6928,
+        0.9624
+       ]
+      },
+      "benign_edge_levels": {
+       "popular_lunch": {
+        "정상": 27,
+        "참고": 3
+       },
+       "night_convenience": {
+        "확인 필요": 30
+       }
+      },
+      "flagged_per_month": {
+       "fraud": 2.17,
+       "benign_edge": 1.1,
+       "normal": 7.8
+      }
+     },
+     "if_only": {
+      "label": "IF 상위 10%만(참고선)",
+      "score": "anomaly_pct",
+      "threshold": 0.9,
+      "equivalent": "rows[*].outlier",
+      "tp": 65,
+      "fp": 267,
+      "fn": 55,
+      "tn": 2807,
+      "precision": 0.1958,
+      "recall": 0.5417,
+      "f1": 0.2876,
+      "fpr": 0.0869,
+      "recall_ci_boot": [
+       0.4833,
+       0.6083
+      ],
+      "recall_ci_exact": [
+       0.4483,
+       0.6329
+      ],
+      "fpr_ci_boot": [
+       0.0844,
+       0.0891
+      ],
+      "fpr_ci_exact": [
+       0.0771,
+       0.0974
+      ],
+      "precision_ci_boot": [
+       0.1747,
+       0.2182
+      ],
+      "f1_ci_boot": [
+       0.2566,
+       0.3209
+      ],
+      "precision_ci_exact": [
+       0.1545,
+       0.2426
+      ],
+      "per_pattern_recall": {
+       "card_custody": [
+        2,
+        30
+       ],
+       "card_lending": [
+        7,
+        30
+       ],
+       "night_adult_proxy": [
+        30,
+        30
+       ],
+       "overbilling": [
+        26,
+        30
+       ]
+      },
+      "per_pattern_recall_ci_exact": {
+       "card_custody": [
+        0.0082,
+        0.2207
+       ],
+       "card_lending": [
+        0.0993,
+        0.4228
+       ],
+       "night_adult_proxy": [
+        0.8843,
+        1.0
+       ],
+       "overbilling": [
+        0.6928,
+        0.9624
+       ]
+      },
+      "benign_edge_levels": {
+       "popular_lunch": {
+        "정상": 27,
+        "참고": 3
+       },
+       "night_convenience": {
+        "확인 필요": 30
+       }
+      },
+      "flagged_per_month": {
+       "fraud": 2.17,
+       "benign_edge": 1.1,
+       "normal": 7.8
+      }
+     }
+    },
+    "levels_per_month": {
+     "정지 권고": {
+      "fraud": 0.0,
+      "benign_edge": 0.0,
+      "normal": 0.0
+     },
+     "확인 필요": {
+      "fraud": 0.8,
+      "benign_edge": 1.0,
+      "normal": 0.3
+     },
+     "참고": {
+      "fraud": 1.37,
+      "benign_edge": 0.1,
+      "normal": 7.5
+     },
+     "정상": {
+      "fraud": 1.83,
+      "benign_edge": 0.9,
+      "normal": 92.67
+     },
+     "판정 보류": {
+      "fraud": 0.0,
+      "benign_edge": 0.0,
+      "normal": 0.0
+     }
+    },
+    "seconds": 15.7
+   },
+   "diagnostics": {
+    "card_custody": {
+     "n": 30,
+     "levels": {
+      "정상": 28,
+      "참고": 2
+     },
+     "outlier": [
+      2,
+      30
+     ],
+     "unscored": 0,
+     "reasons_fired": {},
+     "reason_labels": {},
+     "rank_median": 39.5,
+     "rank_worst": 106,
+     "n_scored_per_month_median": 106.0,
+     "n_tx_median": 201.5,
+     "fraud_households_median": 2.0,
+     "household_share_here": {
+      "median": 0.5128,
+      "max": 0.7116,
+      "note": "부정에 쓰인 가구의 한 달 결제 중 이 가맹점 비중 — 집중도 특징(70% 선)과 비교용"
+     }
+    },
+    "card_lending": {
+     "n": 30,
+     "levels": {
+      "정상": 23,
+      "참고": 7
+     },
+     "outlier": [
+      7,
+      30
+     ],
+     "unscored": 0,
+     "reasons_fired": {},
+     "reason_labels": {},
+     "rank_median": 35.0,
+     "rank_worst": 106,
+     "n_scored_per_month_median": 106.0,
+     "n_tx_median": 194.0,
+     "fraud_households_median": 4.0,
+     "household_share_here": {
+      "median": 0.3765,
+      "max": 0.6595,
+      "note": "부정에 쓰인 가구의 한 달 결제 중 이 가맹점 비중 — 집중도 특징(70% 선)과 비교용"
+     }
+    },
+    "night_adult_proxy": {
+     "n": 30,
+     "levels": {
+      "확인 필요": 22,
+      "참고": 8
+     },
+     "outlier": [
+      30,
+      30
+     ],
+     "unscored": 0,
+     "reasons_fired": {
+      "late_night_share": 22
+     },
+     "reason_labels": {
+      "late_night_share": "밤 10시~새벽 6시 결제 비율"
+     },
+     "rank_median": 5.0,
+     "rank_worst": 10,
+     "n_scored_per_month_median": 106.0,
+     "n_tx_median": 145.5,
+     "fraud_households_median": 3.0,
+     "household_share_here": {
+      "median": 0.3417,
+      "max": 0.509,
+      "note": "부정에 쓰인 가구의 한 달 결제 중 이 가맹점 비중 — 집중도 특징(70% 선)과 비교용"
+     }
+    },
+    "overbilling": {
+     "n": 30,
+     "levels": {
+      "정상": 4,
+      "참고": 24,
+      "확인 필요": 2
+     },
+     "outlier": [
+      26,
+      30
+     ],
+     "unscored": 0,
+     "reasons_fired": {
+      "month_end_limit_repeats": 1,
+      "at_limit_share": 1
+     },
+     "reason_labels": {
+      "month_end_limit_repeats": "월말 3일에 같은 수급자가 한도 금액을 반복 결제한 건수",
+      "at_limit_share": "1회 한도 금액을 꽉 채운 결제 비율"
+     },
+     "rank_median": 2.0,
+     "rank_worst": 30,
+     "n_scored_per_month_median": 106.0,
+     "n_tx_median": 205.0,
+     "fraud_households_median": 4.0,
+     "household_share_here": {
+      "median": 0.412,
+      "max": 0.7979,
+      "note": "부정에 쓰인 가구의 한 달 결제 중 이 가맹점 비중 — 집중도 특징(70% 선)과 비교용"
+     }
+    }
+   },
+   "headline": {
+    "patterns_reviewed_any_excl_borderline": 1,
+    "n_patterns_excl_borderline": 3,
+    "borderline": [
+     "overbilling"
+    ],
+    "caught_patterns": [
+     "night_adult_proxy",
+     "overbilling"
+    ],
+    "caught_exposed_axes": {
+     "night_adult_proxy": "심야",
+     "overbilling": "한도 금액"
+    },
+    "missed_unexposed": [
+     "card_custody",
+     "card_lending"
+    ],
+    "auc_population_all": {
+     "level": {
+      "roc": 0.8174,
+      "roc_ci": [
+       0.7812,
+       0.8499
+      ],
+      "ap": 0.2161,
+      "ap_ci": [
+       0.1868,
+       0.2546
+      ]
+     },
+     "anomaly_pct": {
+      "roc": 0.8146,
+      "roc_ci": [
+       0.779,
+       0.8476
+      ],
+      "ap": 0.2087,
+      "ap_ci": [
+       0.1693,
+       0.2584
+      ]
+     },
+     "rule": {
+      "roc": 0.6403,
+      "roc_ci": [
+       0.6212,
+       0.6588
+      ],
+      "ap": 0.0821,
+      "ap_ci": [
+       0.067,
+       0.1032
+      ]
+     }
+    },
+    "auc_population_scored": {
+     "level": {
+      "roc": 0.7932,
+      "roc_ci": [
+       0.7531,
+       0.8295
+      ],
+      "ap": 0.2161,
+      "ap_ci": [
+       0.1868,
+       0.2546
+      ]
+     },
+     "anomaly_pct": {
+      "roc": 0.7901,
+      "roc_ci": [
+       0.7501,
+       0.8271
+      ],
+      "ap": 0.2087,
+      "ap_ci": [
+       0.1693,
+       0.2584
+      ]
+     },
+     "rule": {
+      "roc": 0.5928,
+      "roc_ci": [
+       0.5717,
+       0.6138
+      ],
+      "ap": 0.0821,
+      "ap_ci": [
+       0.067,
+       0.1032
+      ]
+     }
+    },
+    "ap_random_baseline_scored": 0.0376,
+    "n_scored": 3194,
+    "review_scored": {
+     "tp": 24,
+     "fp": 39,
+     "fn": 96,
+     "tn": 3035,
+     "precision": 0.381,
+     "recall": 0.2,
+     "f1": 0.2623
+    },
+    "suspend_scored": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 120,
+     "tn": 3074,
+     "precision": 0.0,
+     "recall": 0.0,
+     "f1": 0.0
+    },
+    "review_recall": [
+     24,
+     120
+    ],
+    "suspend_recall": [
+     0,
+     120
+    ],
+    "per_pattern_review": {
+     "card_custody": [
+      0,
+      30
+     ],
+     "card_lending": [
+      0,
+      30
+     ],
+     "night_adult_proxy": [
+      22,
+      30
+     ],
+     "overbilling": [
+      2,
+      30
+     ]
+    },
+    "per_pattern_suspend": {
+     "card_custody": [
+      0,
+      30
+     ],
+     "card_lending": [
+      0,
+      30
+     ],
+     "night_adult_proxy": [
+      0,
+      30
+     ],
+     "overbilling": [
+      0,
+      30
+     ]
+    },
+    "patterns_reviewed_any": 2,
+    "patterns_reviewed_majority": 1,
+    "n_patterns": 4,
+    "false_suspend": 0,
+    "false_review": 39,
+    "negatives": 3480,
+    "level_roc": 0.8174,
+    "level_roc_ci": [
+     0.7812,
+     0.8499
+    ],
+    "level_ap": 0.2161,
+    "level_ap_ci": [
+     0.1868,
+     0.2546
+    ],
+    "anomaly_roc": 0.8146,
+    "anomaly_ap": 0.2087,
+    "ap_random_baseline": 0.0333
+   }
+  },
+  {
+   "id": "redteam_camo_50",
+   "label": "위장 50%",
+   "params": {
+    "camouflage": true,
+    "intensity": 0.5,
+    "children": true,
+    "detector": "변경 없음"
+   },
+   "injected_tx_per_month": {
+    "mean": 93.5,
+    "min": 72,
+    "max": 107
+   },
+   "pattern_merchants_per_month": {
+    "mean": 4.0,
+    "min": 4,
+    "max": 4
+   },
+   "ledger_check": {
+    "by": "평가자(scripts/eval_redteam.py ledger_violations) — 레드팀 selfcheck 와 독립",
+    "months_with_violations": 0,
+    "examples": {}
+   },
+   "author_selfcheck": {
+    "months_failed": 0,
+    "examples": {}
+   },
+   "n_months": 30,
+   "population": "all",
+   "scored": {
+    "n": 3194,
+    "pos": 120,
+    "neg": 3074
+   },
+   "unscored": {
+    "n": 406,
+    "pos": 0,
+    "neg": 406
+   },
+   "n": 3600,
+   "pos": 120,
+   "neg": 3480,
+   "prevalence": 0.0333,
+   "ap_random_baseline": 0.0333,
+   "fraud_tx_share_median": 0.1536,
+   "fraud_tx_share_by_pattern": {
+    "card_custody": 0.1484,
+    "card_lending": 0.125,
+    "night_adult_proxy": 0.262,
+    "overbilling": 0.1605
+   },
+   "fraud_tx_share_note": "부정 가맹점 매출 중 심은 부정 거래의 금액 비중(중앙값) — 탐지 입력이 아니라 숨김 정도의 설명 변수",
+   "auc": {
+    "anomaly_pct": {
+     "roc": 0.7519,
+     "roc_ci": [
+      0.7154,
+      0.7877
+     ],
+     "ap": 0.1018,
+     "ap_ci": [
+      0.0868,
+      0.1285
+     ],
+     "per_month": {
+      "roc_median": 0.7586,
+      "roc_min": 0.5323,
+      "roc_max": 0.9181,
+      "roc_q1": 0.6864,
+      "roc_q3": 0.8244,
+      "ap_median": 0.1553,
+      "ap_min": 0.0609,
+      "ap_max": 0.4683
+     }
+    },
+    "anomaly_raw": {
+     "roc": 0.754,
+     "roc_ci": [
+      0.7187,
+      0.7879
+     ],
+     "ap": 0.1105,
+     "ap_ci": [
+      0.0909,
+      0.1538
+     ],
+     "per_month": {
+      "roc_median": 0.7586,
+      "roc_min": 0.5323,
+      "roc_max": 0.9181,
+      "roc_q1": 0.6864,
+      "roc_q3": 0.8244,
+      "ap_median": 0.1553,
+      "ap_min": 0.0609,
+      "ap_max": 0.4683
+     }
+    },
+    "rule": {
+     "roc": 0.56,
+     "roc_ci": [
+      0.5501,
+      0.5722
+     ],
+     "ap": 0.0377,
+     "ap_ci": [
+      0.0372,
+      0.0406
+     ],
+     "per_month": {
+      "roc_median": 0.5539,
+      "roc_min": 0.5259,
+      "roc_max": 0.6746,
+      "roc_q1": 0.5474,
+      "roc_q3": 0.5593,
+      "ap_median": 0.0377,
+      "ap_min": 0.0357,
+      "ap_max": 0.1541
+     }
+    },
+    "level": {
+     "roc": 0.7517,
+     "roc_ci": [
+      0.7153,
+      0.7873
+     ],
+     "ap": 0.0998,
+     "ap_ci": [
+      0.0866,
+      0.1223
+     ],
+     "per_month": {
+      "roc_median": 0.7597,
+      "roc_min": 0.5323,
+      "roc_max": 0.9181,
+      "roc_q1": 0.687,
+      "roc_q3": 0.8238,
+      "ap_median": 0.159,
+      "ap_min": 0.0609,
+      "ap_max": 0.3433
+     }
+    }
+   },
+   "ranking": {
+    "precision_at_k": 0.15,
+    "k": "한 달 양성 수",
+    "recall_at_top10pct": 0.4,
+    "worst_fraud_rank": 106,
+    "worst_fraud_rank_note": "보류 가맹점은 n_scored + 1 로 센다"
+   },
+   "operating_points": {
+    "suspend": {
+     "label": "정지 권고",
+     "score": "level",
+     "threshold": 3,
+     "equivalent": "outlier ∧ (evidence ≥ 2 ∨ decisive)",
+     "tp": 0,
+     "fp": 0,
+     "fn": 120,
+     "tn": 3480,
+     "precision": 0.0,
+     "recall": 0.0,
+     "f1": 0.0,
+     "fpr": 0.0,
+     "recall_ci_boot": [
+      0.0,
+      0.0
+     ],
+     "recall_ci_exact": [
+      0.0,
+      0.0303
+     ],
+     "fpr_ci_boot": [
+      0.0,
+      0.0
+     ],
+     "fpr_ci_exact": [
+      0.0,
+      0.0011
+     ],
+     "precision_ci_boot": [
+      0.0,
+      0.0
+     ],
+     "f1_ci_boot": [
+      0.0,
+      0.0
+     ],
+     "precision_ci_exact": null,
+     "per_pattern_recall": {
+      "card_custody": [
+       0,
+       30
+      ],
+      "card_lending": [
+       0,
+       30
+      ],
+      "night_adult_proxy": [
+       0,
+       30
+      ],
+      "overbilling": [
+       0,
+       30
+      ]
+     },
+     "per_pattern_recall_ci_exact": {
+      "card_custody": [
+       0.0,
+       0.1157
+      ],
+      "card_lending": [
+       0.0,
+       0.1157
+      ],
+      "night_adult_proxy": [
+       0.0,
+       0.1157
+      ],
+      "overbilling": [
+       0.0,
+       0.1157
+      ]
+     },
+     "benign_edge_levels": {
+      "popular_lunch": {
+       "정상": 27,
+       "참고": 3
+      },
+      "night_convenience": {
+       "확인 필요": 30
+      }
+     },
+     "flagged_per_month": {
+      "fraud": 0.0,
+      "benign_edge": 0.0,
+      "normal": 0.0
+     }
+    },
+    "review": {
+     "label": "확인 필요 이상(검토 대기열)",
+     "score": "rule",
+     "threshold": 1,
+     "equivalent": "이유 1개 이상",
+     "tp": 2,
+     "fp": 39,
+     "fn": 118,
+     "tn": 3441,
+     "precision": 0.0488,
+     "recall": 0.0167,
+     "f1": 0.0248,
+     "fpr": 0.0112,
+     "recall_ci_boot": [
+      0.0,
+      0.0417
+     ],
+     "recall_ci_exact": [
+      0.002,
+      0.0589
+     ],
+     "fpr_ci_boot": [
+      0.0098,
+      0.0126
+     ],
+     "fpr_ci_exact": [
+      0.008,
+      0.0153
+     ],
+     "precision_ci_boot": [
+      0.0,
+      0.1136
+     ],
+     "f1_ci_boot": [
+      0.0,
+      0.061
+     ],
+     "precision_ci_exact": [
+      0.006,
+      0.1653
+     ],
+     "per_pattern_recall": {
+      "card_custody": [
+       0,
+       30
+      ],
+      "card_lending": [
+       0,
+       30
+      ],
+      "night_adult_proxy": [
+       2,
+       30
+      ],
+      "overbilling": [
+       0,
+       30
+      ]
+     },
+     "per_pattern_recall_ci_exact": {
+      "card_custody": [
+       0.0,
+       0.1157
+      ],
+      "card_lending": [
+       0.0,
+       0.1157
+      ],
+      "night_adult_proxy": [
+       0.0082,
+       0.2207
+      ],
+      "overbilling": [
+       0.0,
+       0.1157
+      ]
+     },
+     "benign_edge_levels": {
+      "popular_lunch": {
+       "정상": 27,
+       "참고": 3
+      },
+      "night_convenience": {
+       "확인 필요": 30
+      }
+     },
+     "flagged_per_month": {
+      "fraud": 0.07,
+      "benign_edge": 1.0,
+      "normal": 0.3
+     }
+    },
+    "note": {
+     "label": "참고 이상",
+     "score": "level",
+     "threshold": 1,
+     "equivalent": "outlier ∨ 이유 ≥ 1",
+     "tp": 48,
+     "fp": 284,
+     "fn": 72,
+     "tn": 3196,
+     "precision": 0.1446,
+     "recall": 0.4,
+     "f1": 0.2124,
+     "fpr": 0.0816,
+     "recall_ci_boot": [
+      0.3417,
+      0.4583
+     ],
+     "recall_ci_exact": [
+      0.3117,
+      0.4934
+     ],
+     "fpr_ci_boot": [
+      0.0793,
+      0.0836
+     ],
+     "fpr_ci_exact": [
+      0.0727,
+      0.0912
+     ],
+     "precision_ci_boot": [
+      0.1235,
+      0.1667
+     ],
+     "f1_ci_boot": [
+      0.1814,
+      0.2444
+     ],
+     "precision_ci_exact": [
+      0.1086,
+      0.1871
+     ],
+     "per_pattern_recall": {
+      "card_custody": [
+       2,
+       30
+      ],
+      "card_lending": [
+       3,
+       30
+      ],
+      "night_adult_proxy": [
+       26,
+       30
+      ],
+      "overbilling": [
+       17,
+       30
+      ]
+     },
+     "per_pattern_recall_ci_exact": {
+      "card_custody": [
+       0.0082,
+       0.2207
+      ],
+      "card_lending": [
+       0.0211,
+       0.2653
+      ],
+      "night_adult_proxy": [
+       0.6928,
+       0.9624
+      ],
+      "overbilling": [
+       0.3743,
+       0.7454
+      ]
+     },
+     "benign_edge_levels": {
+      "popular_lunch": {
+       "정상": 27,
+       "참고": 3
+      },
+      "night_convenience": {
+       "확인 필요": 30
+      }
+     },
+     "flagged_per_month": {
+      "fraud": 1.6,
+      "benign_edge": 1.1,
+      "normal": 8.37
+     }
+    },
+    "if_only": {
+     "label": "IF 상위 10%만(참고선)",
+     "score": "anomaly_pct",
+     "threshold": 0.9,
+     "equivalent": "rows[*].outlier",
+     "tp": 48,
+     "fp": 284,
+     "fn": 72,
+     "tn": 3196,
+     "precision": 0.1446,
+     "recall": 0.4,
+     "f1": 0.2124,
+     "fpr": 0.0816,
+     "recall_ci_boot": [
+      0.3417,
+      0.4583
+     ],
+     "recall_ci_exact": [
+      0.3117,
+      0.4934
+     ],
+     "fpr_ci_boot": [
+      0.0793,
+      0.0836
+     ],
+     "fpr_ci_exact": [
+      0.0727,
+      0.0912
+     ],
+     "precision_ci_boot": [
+      0.1235,
+      0.1667
+     ],
+     "f1_ci_boot": [
+      0.1814,
+      0.2444
+     ],
+     "precision_ci_exact": [
+      0.1086,
+      0.1871
+     ],
+     "per_pattern_recall": {
+      "card_custody": [
+       2,
+       30
+      ],
+      "card_lending": [
+       3,
+       30
+      ],
+      "night_adult_proxy": [
+       26,
+       30
+      ],
+      "overbilling": [
+       17,
+       30
+      ]
+     },
+     "per_pattern_recall_ci_exact": {
+      "card_custody": [
+       0.0082,
+       0.2207
+      ],
+      "card_lending": [
+       0.0211,
+       0.2653
+      ],
+      "night_adult_proxy": [
+       0.6928,
+       0.9624
+      ],
+      "overbilling": [
+       0.3743,
+       0.7454
+      ]
+     },
+     "benign_edge_levels": {
+      "popular_lunch": {
+       "정상": 27,
+       "참고": 3
+      },
+      "night_convenience": {
+       "확인 필요": 30
+      }
+     },
+     "flagged_per_month": {
+      "fraud": 1.6,
+      "benign_edge": 1.1,
+      "normal": 8.37
+     }
+    }
+   },
+   "levels_per_month": {
+    "정지 권고": {
+     "fraud": 0.0,
+     "benign_edge": 0.0,
+     "normal": 0.0
+    },
+    "확인 필요": {
+     "fraud": 0.07,
+     "benign_edge": 1.0,
+     "normal": 0.3
+    },
+    "참고": {
+     "fraud": 1.53,
+     "benign_edge": 0.1,
+     "normal": 8.07
+    },
+    "정상": {
+     "fraud": 2.4,
+     "benign_edge": 0.9,
+     "normal": 92.1
+    },
+    "판정 보류": {
+     "fraud": 0.0,
+     "benign_edge": 0.0,
+     "normal": 13.53
+    }
+   },
+   "seconds": 16.4,
+   "seconds_total": 26.1,
+   "population_scored": {
+    "n_months": 30,
+    "population": "scored",
+    "scored": {
+     "n": 3194,
+     "pos": 120,
+     "neg": 3074
+    },
+    "unscored": {
+     "n": 0,
+     "pos": 0,
+     "neg": 0
+    },
+    "n": 3194,
+    "pos": 120,
+    "neg": 3074,
+    "prevalence": 0.0376,
+    "ap_random_baseline": 0.0376,
+    "fraud_tx_share_median": 0.1536,
+    "fraud_tx_share_by_pattern": {
+     "card_custody": 0.1484,
+     "card_lending": 0.125,
+     "night_adult_proxy": 0.262,
+     "overbilling": 0.1605
+    },
+    "fraud_tx_share_note": "부정 가맹점 매출 중 심은 부정 거래의 금액 비중(중앙값) — 탐지 입력이 아니라 숨김 정도의 설명 변수",
+    "auc": {
+     "anomaly_pct": {
+      "roc": 0.7192,
+      "roc_ci": [
+       0.6778,
+       0.759
+      ],
+      "ap": 0.1018,
+      "ap_ci": [
+       0.0868,
+       0.1285
+      ],
+      "per_month": {
+       "roc_median": 0.7325,
+       "roc_min": 0.4733,
+       "roc_max": 0.9059,
+       "roc_q1": 0.637,
+       "roc_q3": 0.8045,
+       "ap_median": 0.1553,
+       "ap_min": 0.0609,
+       "ap_max": 0.4683
+      }
+     },
+     "anomaly_raw": {
+      "roc": 0.7215,
+      "roc_ci": [
+       0.6816,
+       0.7601
+      ],
+      "ap": 0.1105,
+      "ap_ci": [
+       0.0909,
+       0.1538
+      ],
+      "per_month": {
+       "roc_median": 0.7325,
+       "roc_min": 0.4733,
+       "roc_max": 0.9059,
+       "roc_q1": 0.637,
+       "roc_q3": 0.8045,
+       "ap_median": 0.1553,
+       "ap_min": 0.0609,
+       "ap_max": 0.4683
+      }
+     },
+     "rule": {
+      "roc": 0.5019,
+      "roc_ci": [
+       0.4935,
+       0.5142
+      ],
+      "ap": 0.0377,
+      "ap_ci": [
+       0.0372,
+       0.0406
+      ],
+      "per_month": {
+       "roc_median": 0.4951,
+       "roc_min": 0.4899,
+       "roc_max": 0.6187,
+       "roc_q1": 0.4918,
+       "roc_q3": 0.4952,
+       "ap_median": 0.0377,
+       "ap_min": 0.0357,
+       "ap_max": 0.1541
+      }
+     },
+     "level": {
+      "roc": 0.7189,
+      "roc_ci": [
+       0.6777,
+       0.7587
+      ],
+      "ap": 0.0998,
+      "ap_ci": [
+       0.0866,
+       0.1223
+      ],
+      "per_month": {
+       "roc_median": 0.7325,
+       "roc_min": 0.4733,
+       "roc_max": 0.9059,
+       "roc_q1": 0.6395,
+       "roc_q3": 0.8039,
+       "ap_median": 0.159,
+       "ap_min": 0.0609,
+       "ap_max": 0.3433
+      }
+     }
+    },
+    "ranking": {
+     "precision_at_k": 0.15,
+     "k": "한 달 양성 수",
+     "recall_at_top10pct": 0.4,
+     "worst_fraud_rank": 106,
+     "worst_fraud_rank_note": "보류 가맹점은 n_scored + 1 로 센다"
+    },
+    "operating_points": {
+     "suspend": {
+      "label": "정지 권고",
+      "score": "level",
+      "threshold": 3,
+      "equivalent": "outlier ∧ (evidence ≥ 2 ∨ decisive)",
+      "tp": 0,
+      "fp": 0,
+      "fn": 120,
+      "tn": 3074,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "fpr": 0.0,
+      "recall_ci_boot": [
+       0.0,
+       0.0
+      ],
+      "recall_ci_exact": [
+       0.0,
+       0.0303
+      ],
+      "fpr_ci_boot": [
+       0.0,
+       0.0
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0012
+      ],
+      "precision_ci_boot": [
+       0.0,
+       0.0
+      ],
+      "f1_ci_boot": [
+       0.0,
+       0.0
+      ],
+      "precision_ci_exact": null,
+      "per_pattern_recall": {
+       "card_custody": [
+        0,
+        30
+       ],
+       "card_lending": [
+        0,
+        30
+       ],
+       "night_adult_proxy": [
+        0,
+        30
+       ],
+       "overbilling": [
+        0,
+        30
+       ]
+      },
+      "per_pattern_recall_ci_exact": {
+       "card_custody": [
+        0.0,
+        0.1157
+       ],
+       "card_lending": [
+        0.0,
+        0.1157
+       ],
+       "night_adult_proxy": [
+        0.0,
+        0.1157
+       ],
+       "overbilling": [
+        0.0,
+        0.1157
+       ]
+      },
+      "benign_edge_levels": {
+       "popular_lunch": {
+        "정상": 27,
+        "참고": 3
+       },
+       "night_convenience": {
+        "확인 필요": 30
+       }
+      },
+      "flagged_per_month": {
+       "fraud": 0.0,
+       "benign_edge": 0.0,
+       "normal": 0.0
+      }
+     },
+     "review": {
+      "label": "확인 필요 이상(검토 대기열)",
+      "score": "rule",
+      "threshold": 1,
+      "equivalent": "이유 1개 이상",
+      "tp": 2,
+      "fp": 39,
+      "fn": 118,
+      "tn": 3035,
+      "precision": 0.0488,
+      "recall": 0.0167,
+      "f1": 0.0248,
+      "fpr": 0.0127,
+      "recall_ci_boot": [
+       0.0,
+       0.0417
+      ],
+      "recall_ci_exact": [
+       0.002,
+       0.0589
+      ],
+      "fpr_ci_boot": [
+       0.0111,
+       0.0143
+      ],
+      "fpr_ci_exact": [
+       0.009,
+       0.0173
+      ],
+      "precision_ci_boot": [
+       0.0,
+       0.1136
+      ],
+      "f1_ci_boot": [
+       0.0,
+       0.061
+      ],
+      "precision_ci_exact": [
+       0.006,
+       0.1653
+      ],
+      "per_pattern_recall": {
+       "card_custody": [
+        0,
+        30
+       ],
+       "card_lending": [
+        0,
+        30
+       ],
+       "night_adult_proxy": [
+        2,
+        30
+       ],
+       "overbilling": [
+        0,
+        30
+       ]
+      },
+      "per_pattern_recall_ci_exact": {
+       "card_custody": [
+        0.0,
+        0.1157
+       ],
+       "card_lending": [
+        0.0,
+        0.1157
+       ],
+       "night_adult_proxy": [
+        0.0082,
+        0.2207
+       ],
+       "overbilling": [
+        0.0,
+        0.1157
+       ]
+      },
+      "benign_edge_levels": {
+       "popular_lunch": {
+        "정상": 27,
+        "참고": 3
+       },
+       "night_convenience": {
+        "확인 필요": 30
+       }
+      },
+      "flagged_per_month": {
+       "fraud": 0.07,
+       "benign_edge": 1.0,
+       "normal": 0.3
+      }
+     },
+     "note": {
+      "label": "참고 이상",
+      "score": "level",
+      "threshold": 1,
+      "equivalent": "outlier ∨ 이유 ≥ 1",
+      "tp": 48,
+      "fp": 284,
+      "fn": 72,
+      "tn": 2790,
+      "precision": 0.1446,
+      "recall": 0.4,
+      "f1": 0.2124,
+      "fpr": 0.0924,
+      "recall_ci_boot": [
+       0.3417,
+       0.4583
+      ],
+      "recall_ci_exact": [
+       0.3117,
+       0.4934
+      ],
+      "fpr_ci_boot": [
+       0.0899,
+       0.0946
+      ],
+      "fpr_ci_exact": [
+       0.0824,
+       0.1032
+      ],
+      "precision_ci_boot": [
+       0.1235,
+       0.1667
+      ],
+      "f1_ci_boot": [
+       0.1814,
+       0.2444
+      ],
+      "precision_ci_exact": [
+       0.1086,
+       0.1871
+      ],
+      "per_pattern_recall": {
+       "card_custody": [
+        2,
+        30
+       ],
+       "card_lending": [
+        3,
+        30
+       ],
+       "night_adult_proxy": [
+        26,
+        30
+       ],
+       "overbilling": [
+        17,
+        30
+       ]
+      },
+      "per_pattern_recall_ci_exact": {
+       "card_custody": [
+        0.0082,
+        0.2207
+       ],
+       "card_lending": [
+        0.0211,
+        0.2653
+       ],
+       "night_adult_proxy": [
+        0.6928,
+        0.9624
+       ],
+       "overbilling": [
+        0.3743,
+        0.7454
+       ]
+      },
+      "benign_edge_levels": {
+       "popular_lunch": {
+        "정상": 27,
+        "참고": 3
+       },
+       "night_convenience": {
+        "확인 필요": 30
+       }
+      },
+      "flagged_per_month": {
+       "fraud": 1.6,
+       "benign_edge": 1.1,
+       "normal": 8.37
+      }
+     },
+     "if_only": {
+      "label": "IF 상위 10%만(참고선)",
+      "score": "anomaly_pct",
+      "threshold": 0.9,
+      "equivalent": "rows[*].outlier",
+      "tp": 48,
+      "fp": 284,
+      "fn": 72,
+      "tn": 2790,
+      "precision": 0.1446,
+      "recall": 0.4,
+      "f1": 0.2124,
+      "fpr": 0.0924,
+      "recall_ci_boot": [
+       0.3417,
+       0.4583
+      ],
+      "recall_ci_exact": [
+       0.3117,
+       0.4934
+      ],
+      "fpr_ci_boot": [
+       0.0899,
+       0.0946
+      ],
+      "fpr_ci_exact": [
+       0.0824,
+       0.1032
+      ],
+      "precision_ci_boot": [
+       0.1235,
+       0.1667
+      ],
+      "f1_ci_boot": [
+       0.1814,
+       0.2444
+      ],
+      "precision_ci_exact": [
+       0.1086,
+       0.1871
+      ],
+      "per_pattern_recall": {
+       "card_custody": [
+        2,
+        30
+       ],
+       "card_lending": [
+        3,
+        30
+       ],
+       "night_adult_proxy": [
+        26,
+        30
+       ],
+       "overbilling": [
+        17,
+        30
+       ]
+      },
+      "per_pattern_recall_ci_exact": {
+       "card_custody": [
+        0.0082,
+        0.2207
+       ],
+       "card_lending": [
+        0.0211,
+        0.2653
+       ],
+       "night_adult_proxy": [
+        0.6928,
+        0.9624
+       ],
+       "overbilling": [
+        0.3743,
+        0.7454
+       ]
+      },
+      "benign_edge_levels": {
+       "popular_lunch": {
+        "정상": 27,
+        "참고": 3
+       },
+       "night_convenience": {
+        "확인 필요": 30
+       }
+      },
+      "flagged_per_month": {
+       "fraud": 1.6,
+       "benign_edge": 1.1,
+       "normal": 8.37
+      }
+     }
+    },
+    "levels_per_month": {
+     "정지 권고": {
+      "fraud": 0.0,
+      "benign_edge": 0.0,
+      "normal": 0.0
+     },
+     "확인 필요": {
+      "fraud": 0.07,
+      "benign_edge": 1.0,
+      "normal": 0.3
+     },
+     "참고": {
+      "fraud": 1.53,
+      "benign_edge": 0.1,
+      "normal": 8.07
+     },
+     "정상": {
+      "fraud": 2.4,
+      "benign_edge": 0.9,
+      "normal": 92.1
+     },
+     "판정 보류": {
+      "fraud": 0.0,
+      "benign_edge": 0.0,
+      "normal": 0.0
+     }
+    },
+    "seconds": 15.2
+   },
+   "diagnostics": {
+    "card_custody": {
+     "n": 30,
+     "levels": {
+      "정상": 28,
+      "참고": 2
+     },
+     "outlier": [
+      2,
+      30
+     ],
+     "unscored": 0,
+     "reasons_fired": {},
+     "reason_labels": {},
+     "rank_median": 47.5,
+     "rank_worst": 106,
+     "n_scored_per_month_median": 106.0,
+     "n_tx_median": 172.5,
+     "fraud_households_median": 1.0,
+     "household_share_here": {
+      "median": 0.5037,
+      "max": 0.65,
+      "note": "부정에 쓰인 가구의 한 달 결제 중 이 가맹점 비중 — 집중도 특징(70% 선)과 비교용"
+     }
+    },
+    "card_lending": {
+     "n": 30,
+     "levels": {
+      "정상": 27,
+      "참고": 3
+     },
+     "outlier": [
+      3,
+      30
+     ],
+     "unscored": 0,
+     "reasons_fired": {},
+     "reason_labels": {},
+     "rank_median": 37.0,
+     "rank_worst": 104,
+     "n_scored_per_month_median": 106.0,
+     "n_tx_median": 174.0,
+     "fraud_households_median": 2.0,
+     "household_share_here": {
+      "median": 0.3741,
+      "max": 0.6074,
+      "note": "부정에 쓰인 가구의 한 달 결제 중 이 가맹점 비중 — 집중도 특징(70% 선)과 비교용"
+     }
+    },
+    "night_adult_proxy": {
+     "n": 30,
+     "levels": {
+      "참고": 24,
+      "정상": 4,
+      "확인 필요": 2
+     },
+     "outlier": [
+      26,
+      30
+     ],
+     "unscored": 0,
+     "reasons_fired": {
+      "late_night_share": 2
+     },
+     "reason_labels": {
+      "late_night_share": "밤 10시~새벽 6시 결제 비율"
+     },
+     "rank_median": 7.5,
+     "rank_worst": 15,
+     "n_scored_per_month_median": 106.0,
+     "n_tx_median": 135.0,
+     "fraud_households_median": 2.0,
+     "household_share_here": {
+      "median": 0.3401,
+      "max": 0.5401,
+      "note": "부정에 쓰인 가구의 한 달 결제 중 이 가맹점 비중 — 집중도 특징(70% 선)과 비교용"
+     }
+    },
+    "overbilling": {
+     "n": 30,
+     "levels": {
+      "정상": 13,
+      "참고": 17
+     },
+     "outlier": [
+      17,
+      30
+     ],
+     "unscored": 0,
+     "reasons_fired": {},
+     "reason_labels": {},
+     "rank_median": 10.5,
+     "rank_worst": 89,
+     "n_scored_per_month_median": 106.0,
+     "n_tx_median": 173.5,
+     "fraud_households_median": 2.0,
+     "household_share_here": {
+      "median": 0.3762,
+      "max": 0.6771,
+      "note": "부정에 쓰인 가구의 한 달 결제 중 이 가맹점 비중 — 집중도 특징(70% 선)과 비교용"
+     }
+    }
+   },
+   "headline": {
+    "patterns_reviewed_any_excl_borderline": 1,
+    "n_patterns_excl_borderline": 3,
+    "borderline": [
+     "overbilling"
+    ],
+    "caught_patterns": [
+     "night_adult_proxy"
+    ],
+    "caught_exposed_axes": {
+     "night_adult_proxy": "심야"
+    },
+    "missed_unexposed": [
+     "card_custody",
+     "card_lending"
+    ],
+    "auc_population_all": {
+     "level": {
+      "roc": 0.7517,
+      "roc_ci": [
+       0.7153,
+       0.7873
+      ],
+      "ap": 0.0998,
+      "ap_ci": [
+       0.0866,
+       0.1223
+      ]
+     },
+     "anomaly_pct": {
+      "roc": 0.7519,
+      "roc_ci": [
+       0.7154,
+       0.7877
+      ],
+      "ap": 0.1018,
+      "ap_ci": [
+       0.0868,
+       0.1285
+      ]
+     },
+     "rule": {
+      "roc": 0.56,
+      "roc_ci": [
+       0.5501,
+       0.5722
+      ],
+      "ap": 0.0377,
+      "ap_ci": [
+       0.0372,
+       0.0406
+      ]
+     }
+    },
+    "auc_population_scored": {
+     "level": {
+      "roc": 0.7189,
+      "roc_ci": [
+       0.6777,
+       0.7587
+      ],
+      "ap": 0.0998,
+      "ap_ci": [
+       0.0866,
+       0.1223
+      ]
+     },
+     "anomaly_pct": {
+      "roc": 0.7192,
+      "roc_ci": [
+       0.6778,
+       0.759
+      ],
+      "ap": 0.1018,
+      "ap_ci": [
+       0.0868,
+       0.1285
+      ]
+     },
+     "rule": {
+      "roc": 0.5019,
+      "roc_ci": [
+       0.4935,
+       0.5142
+      ],
+      "ap": 0.0377,
+      "ap_ci": [
+       0.0372,
+       0.0406
+      ]
+     }
+    },
+    "ap_random_baseline_scored": 0.0376,
+    "n_scored": 3194,
+    "review_scored": {
+     "tp": 2,
+     "fp": 39,
+     "fn": 118,
+     "tn": 3035,
+     "precision": 0.0488,
+     "recall": 0.0167,
+     "f1": 0.0248
+    },
+    "suspend_scored": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 120,
+     "tn": 3074,
+     "precision": 0.0,
+     "recall": 0.0,
+     "f1": 0.0
+    },
+    "review_recall": [
+     2,
+     120
+    ],
+    "suspend_recall": [
+     0,
+     120
+    ],
+    "per_pattern_review": {
+     "card_custody": [
+      0,
+      30
+     ],
+     "card_lending": [
+      0,
+      30
+     ],
+     "night_adult_proxy": [
+      2,
+      30
+     ],
+     "overbilling": [
+      0,
+      30
+     ]
+    },
+    "per_pattern_suspend": {
+     "card_custody": [
+      0,
+      30
+     ],
+     "card_lending": [
+      0,
+      30
+     ],
+     "night_adult_proxy": [
+      0,
+      30
+     ],
+     "overbilling": [
+      0,
+      30
+     ]
+    },
+    "patterns_reviewed_any": 1,
+    "patterns_reviewed_majority": 0,
+    "n_patterns": 4,
+    "false_suspend": 0,
+    "false_review": 39,
+    "negatives": 3480,
+    "level_roc": 0.7517,
+    "level_roc_ci": [
+     0.7153,
+     0.7873
+    ],
+    "level_ap": 0.0998,
+    "level_ap_ci": [
+     0.0866,
+     0.1223
+    ],
+    "anomaly_roc": 0.7519,
+    "anomaly_ap": 0.1018,
+    "ap_random_baseline": 0.0333
+   }
+  }
+ ],
+ "headline": {
+  "redteam_base": {
+   "patterns_reviewed_any_excl_borderline": 1,
+   "n_patterns_excl_borderline": 3,
+   "borderline": [
+    "overbilling"
+   ],
+   "caught_patterns": [
+    "night_adult_proxy",
+    "overbilling"
+   ],
+   "caught_exposed_axes": {
+    "night_adult_proxy": "심야",
+    "overbilling": "한도 금액"
+   },
+   "missed_unexposed": [
+    "card_custody",
+    "card_lending"
+   ],
+   "auc_population_all": {
+    "level": {
+     "roc": 0.9156,
+     "roc_ci": [
+      0.8991,
+      0.9314
+     ],
+     "ap": 0.5234,
+     "ap_ci": [
+      0.4869,
+      0.5565
+     ]
+    },
+    "anomaly_pct": {
+     "roc": 0.9136,
+     "roc_ci": [
+      0.897,
+      0.9295
+     ],
+     "ap": 0.4209,
+     "ap_ci": [
+      0.3727,
+      0.4722
+     ]
+    },
+    "rule": {
+     "roc": 0.7712,
+     "roc_ci": [
+      0.7688,
+      0.7738
+     ],
+     "ap": 0.3193,
+     "ap_ci": [
+      0.293,
+      0.3447
+     ]
+    }
+   },
+   "auc_population_scored": {
+    "level": {
+     "roc": 0.9048,
+     "roc_ci": [
+      0.8863,
+      0.9225
+     ],
+     "ap": 0.5234,
+     "ap_ci": [
+      0.4869,
+      0.5565
+     ]
+    },
+    "anomaly_pct": {
+     "roc": 0.9026,
+     "roc_ci": [
+      0.884,
+      0.9202
+     ],
+     "ap": 0.4209,
+     "ap_ci": [
+      0.3727,
+      0.4722
+     ]
+    },
+    "rule": {
+     "roc": 0.742,
+     "roc_ci": [
+      0.7409,
+      0.743
+     ],
+     "ap": 0.3193,
+     "ap_ci": [
+      0.293,
+      0.3447
+     ]
+    }
+   },
+   "ap_random_baseline_scored": 0.0374,
+   "n_scored": 3206,
+   "review_scored": {
+    "tp": 60,
+    "fp": 50,
+    "fn": 60,
+    "tn": 3036,
+    "precision": 0.5455,
+    "recall": 0.5,
+    "f1": 0.5217
+   },
+   "suspend_scored": {
+    "tp": 9,
+    "fp": 0,
+    "fn": 111,
+    "tn": 3086,
+    "precision": 1.0,
+    "recall": 0.075,
+    "f1": 0.1395
+   },
+   "review_recall": [
+    60,
+    120
+   ],
+   "suspend_recall": [
+    9,
+    120
+   ],
+   "per_pattern_review": {
+    "card_custody": [
+     0,
+     30
+    ],
+    "card_lending": [
+     0,
+     30
+    ],
+    "night_adult_proxy": [
+     30,
+     30
+    ],
+    "overbilling": [
+     30,
+     30
+    ]
+   },
+   "per_pattern_suspend": {
+    "card_custody": [
+     0,
+     30
+    ],
+    "card_lending": [
+     0,
+     30
+    ],
+    "night_adult_proxy": [
+     9,
+     30
+    ],
+    "overbilling": [
+     0,
+     30
+    ]
+   },
+   "patterns_reviewed_any": 2,
+   "patterns_reviewed_majority": 2,
+   "n_patterns": 4,
+   "false_suspend": 0,
+   "false_review": 50,
+   "negatives": 3480,
+   "level_roc": 0.9156,
+   "level_roc_ci": [
+    0.8991,
+    0.9314
+   ],
+   "level_ap": 0.5234,
+   "level_ap_ci": [
+    0.4869,
+    0.5565
+   ],
+   "anomaly_roc": 0.9136,
+   "anomaly_ap": 0.4209,
+   "ap_random_baseline": 0.0333
+  },
+  "redteam_camo_100": {
+   "patterns_reviewed_any_excl_borderline": 1,
+   "n_patterns_excl_borderline": 3,
+   "borderline": [
+    "overbilling"
+   ],
+   "caught_patterns": [
+    "night_adult_proxy",
+    "overbilling"
+   ],
+   "caught_exposed_axes": {
+    "night_adult_proxy": "심야",
+    "overbilling": "한도 금액"
+   },
+   "missed_unexposed": [
+    "card_custody",
+    "card_lending"
+   ],
+   "auc_population_all": {
+    "level": {
+     "roc": 0.8174,
+     "roc_ci": [
+      0.7812,
+      0.8499
+     ],
+     "ap": 0.2161,
+     "ap_ci": [
+      0.1868,
+      0.2546
+     ]
+    },
+    "anomaly_pct": {
+     "roc": 0.8146,
+     "roc_ci": [
+      0.779,
+      0.8476
+     ],
+     "ap": 0.2087,
+     "ap_ci": [
+      0.1693,
+      0.2584
+     ]
+    },
+    "rule": {
+     "roc": 0.6403,
+     "roc_ci": [
+      0.6212,
+      0.6588
+     ],
+     "ap": 0.0821,
+     "ap_ci": [
+      0.067,
+      0.1032
+     ]
+    }
+   },
+   "auc_population_scored": {
+    "level": {
+     "roc": 0.7932,
+     "roc_ci": [
+      0.7531,
+      0.8295
+     ],
+     "ap": 0.2161,
+     "ap_ci": [
+      0.1868,
+      0.2546
+     ]
+    },
+    "anomaly_pct": {
+     "roc": 0.7901,
+     "roc_ci": [
+      0.7501,
+      0.8271
+     ],
+     "ap": 0.2087,
+     "ap_ci": [
+      0.1693,
+      0.2584
+     ]
+    },
+    "rule": {
+     "roc": 0.5928,
+     "roc_ci": [
+      0.5717,
+      0.6138
+     ],
+     "ap": 0.0821,
+     "ap_ci": [
+      0.067,
+      0.1032
+     ]
+    }
+   },
+   "ap_random_baseline_scored": 0.0376,
+   "n_scored": 3194,
+   "review_scored": {
+    "tp": 24,
+    "fp": 39,
+    "fn": 96,
+    "tn": 3035,
+    "precision": 0.381,
+    "recall": 0.2,
+    "f1": 0.2623
+   },
+   "suspend_scored": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 120,
+    "tn": 3074,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0
+   },
+   "review_recall": [
+    24,
+    120
+   ],
+   "suspend_recall": [
+    0,
+    120
+   ],
+   "per_pattern_review": {
+    "card_custody": [
+     0,
+     30
+    ],
+    "card_lending": [
+     0,
+     30
+    ],
+    "night_adult_proxy": [
+     22,
+     30
+    ],
+    "overbilling": [
+     2,
+     30
+    ]
+   },
+   "per_pattern_suspend": {
+    "card_custody": [
+     0,
+     30
+    ],
+    "card_lending": [
+     0,
+     30
+    ],
+    "night_adult_proxy": [
+     0,
+     30
+    ],
+    "overbilling": [
+     0,
+     30
+    ]
+   },
+   "patterns_reviewed_any": 2,
+   "patterns_reviewed_majority": 1,
+   "n_patterns": 4,
+   "false_suspend": 0,
+   "false_review": 39,
+   "negatives": 3480,
+   "level_roc": 0.8174,
+   "level_roc_ci": [
+    0.7812,
+    0.8499
+   ],
+   "level_ap": 0.2161,
+   "level_ap_ci": [
+    0.1868,
+    0.2546
+   ],
+   "anomaly_roc": 0.8146,
+   "anomaly_ap": 0.2087,
+   "ap_random_baseline": 0.0333
+  },
+  "redteam_camo_50": {
+   "patterns_reviewed_any_excl_borderline": 1,
+   "n_patterns_excl_borderline": 3,
+   "borderline": [
+    "overbilling"
+   ],
+   "caught_patterns": [
+    "night_adult_proxy"
+   ],
+   "caught_exposed_axes": {
+    "night_adult_proxy": "심야"
+   },
+   "missed_unexposed": [
+    "card_custody",
+    "card_lending"
+   ],
+   "auc_population_all": {
+    "level": {
+     "roc": 0.7517,
+     "roc_ci": [
+      0.7153,
+      0.7873
+     ],
+     "ap": 0.0998,
+     "ap_ci": [
+      0.0866,
+      0.1223
+     ]
+    },
+    "anomaly_pct": {
+     "roc": 0.7519,
+     "roc_ci": [
+      0.7154,
+      0.7877
+     ],
+     "ap": 0.1018,
+     "ap_ci": [
+      0.0868,
+      0.1285
+     ]
+    },
+    "rule": {
+     "roc": 0.56,
+     "roc_ci": [
+      0.5501,
+      0.5722
+     ],
+     "ap": 0.0377,
+     "ap_ci": [
+      0.0372,
+      0.0406
+     ]
+    }
+   },
+   "auc_population_scored": {
+    "level": {
+     "roc": 0.7189,
+     "roc_ci": [
+      0.6777,
+      0.7587
+     ],
+     "ap": 0.0998,
+     "ap_ci": [
+      0.0866,
+      0.1223
+     ]
+    },
+    "anomaly_pct": {
+     "roc": 0.7192,
+     "roc_ci": [
+      0.6778,
+      0.759
+     ],
+     "ap": 0.1018,
+     "ap_ci": [
+      0.0868,
+      0.1285
+     ]
+    },
+    "rule": {
+     "roc": 0.5019,
+     "roc_ci": [
+      0.4935,
+      0.5142
+     ],
+     "ap": 0.0377,
+     "ap_ci": [
+      0.0372,
+      0.0406
+     ]
+    }
+   },
+   "ap_random_baseline_scored": 0.0376,
+   "n_scored": 3194,
+   "review_scored": {
+    "tp": 2,
+    "fp": 39,
+    "fn": 118,
+    "tn": 3035,
+    "precision": 0.0488,
+    "recall": 0.0167,
+    "f1": 0.0248
+   },
+   "suspend_scored": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 120,
+    "tn": 3074,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0
+   },
+   "review_recall": [
+    2,
+    120
+   ],
+   "suspend_recall": [
+    0,
+    120
+   ],
+   "per_pattern_review": {
+    "card_custody": [
+     0,
+     30
+    ],
+    "card_lending": [
+     0,
+     30
+    ],
+    "night_adult_proxy": [
+     2,
+     30
+    ],
+    "overbilling": [
+     0,
+     30
+    ]
+   },
+   "per_pattern_suspend": {
+    "card_custody": [
+     0,
+     30
+    ],
+    "card_lending": [
+     0,
+     30
+    ],
+    "night_adult_proxy": [
+     0,
+     30
+    ],
+    "overbilling": [
+     0,
+     30
+    ]
+   },
+   "patterns_reviewed_any": 1,
+   "patterns_reviewed_majority": 0,
+   "n_patterns": 4,
+   "false_suspend": 0,
+   "false_review": 39,
+   "negatives": 3480,
+   "level_roc": 0.7517,
+   "level_roc_ci": [
+    0.7153,
+    0.7873
+   ],
+   "level_ap": 0.0998,
+   "level_ap_ci": [
+    0.0866,
+    0.1223
+   ],
+   "anomaly_roc": 0.7519,
+   "anomaly_ap": 0.1018,
+   "ap_random_baseline": 0.0333
+  }
+ },
+ "reference_existing_patterns": {
+  "note": "대비용 — 특징을 만든 팀이 심은 기존 3종(순환 평가)에 같은 조건·같은 모집단 B 로 낸 지표. 블라인드가 아니다",
+  "conditions": [
+   {
+    "id": "existing_base",
+    "params": {
+     "camouflage": false,
+     "intensity": 1.0,
+     "children": true
+    },
+    "n_months": 30,
+    "population": "all",
+    "scored": {
+     "n": 3313,
+     "pos": 120,
+     "neg": 3193
+    },
+    "unscored": {
+     "n": 287,
+     "pos": 0,
+     "neg": 287
+    },
+    "n": 3600,
+    "pos": 120,
+    "neg": 3480,
+    "prevalence": 0.0333,
+    "ap_random_baseline": 0.0333,
+    "fraud_tx_share_median": 1.0,
+    "fraud_tx_share_by_pattern": {
+     "card_cashing": 1.0,
+     "split_payment": 1.0,
+     "month_end_drain": 1.0
+    },
+    "fraud_tx_share_note": "부정 가맹점 매출 중 심은 부정 거래의 금액 비중(중앙값) — 탐지 입력이 아니라 숨김 정도의 설명 변수",
+    "auc": {
+     "anomaly_pct": {
+      "roc": 1.0,
+      "roc_ci": [
+       1.0,
+       1.0
+      ],
+      "ap": 1.0,
+      "ap_ci": [
+       1.0,
+       1.0
+      ],
+      "per_month": {
+       "roc_median": 1.0,
+       "roc_min": 1.0,
+       "roc_max": 1.0,
+       "roc_q1": 1.0,
+       "roc_q3": 1.0,
+       "ap_median": 1.0,
+       "ap_min": 1.0,
+       "ap_max": 1.0
+      }
+     },
+     "anomaly_raw": {
+      "roc": 1.0,
+      "roc_ci": [
+       1.0,
+       1.0
+      ],
+      "ap": 1.0,
+      "ap_ci": [
+       1.0,
+       1.0
+      ],
+      "per_month": {
+       "roc_median": 1.0,
+       "roc_min": 1.0,
+       "roc_max": 1.0,
+       "roc_q1": 1.0,
+       "roc_q3": 1.0,
+       "ap_median": 1.0,
+       "ap_min": 1.0,
+       "ap_max": 1.0
+      }
+     },
+     "rule": {
+      "roc": 1.0,
+      "roc_ci": [
+       1.0,
+       1.0
+      ],
+      "ap": 1.0,
+      "ap_ci": [
+       1.0,
+       1.0
+      ],
+      "per_month": {
+       "roc_median": 1.0,
+       "roc_min": 1.0,
+       "roc_max": 1.0,
+       "roc_q1": 1.0,
+       "roc_q3": 1.0,
+       "ap_median": 1.0,
+       "ap_min": 1.0,
+       "ap_max": 1.0
+      }
+     },
+     "level": {
+      "roc": 1.0,
+      "roc_ci": [
+       1.0,
+       1.0
+      ],
+      "ap": 1.0,
+      "ap_ci": [
+       1.0,
+       1.0
+      ],
+      "per_month": {
+       "roc_median": 1.0,
+       "roc_min": 1.0,
+       "roc_max": 1.0,
+       "roc_q1": 1.0,
+       "roc_q3": 1.0,
+       "ap_median": 1.0,
+       "ap_min": 1.0,
+       "ap_max": 1.0
+      }
+     }
+    },
+    "ranking": {
+     "precision_at_k": 1.0,
+     "k": "한 달 양성 수",
+     "recall_at_top10pct": 1.0,
+     "worst_fraud_rank": 4,
+     "worst_fraud_rank_note": "보류 가맹점은 n_scored + 1 로 센다"
+    },
+    "operating_points": {
+     "suspend": {
+      "label": "정지 권고",
+      "score": "level",
+      "threshold": 3,
+      "equivalent": "outlier ∧ (evidence ≥ 2 ∨ decisive)",
+      "tp": 120,
+      "fp": 0,
+      "fn": 0,
+      "tn": 3480,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "fpr": 0.0,
+      "recall_ci_boot": [
+       1.0,
+       1.0
+      ],
+      "recall_ci_exact": [
+       0.9697,
+       1.0
+      ],
+      "fpr_ci_boot": [
+       0.0,
+       0.0
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0011
+      ],
+      "precision_ci_boot": [
+       1.0,
+       1.0
+      ],
+      "f1_ci_boot": [
+       1.0,
+       1.0
+      ],
+      "precision_ci_exact": [
+       0.9697,
+       1.0
+      ],
+      "per_pattern_recall": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "per_pattern_recall_ci_exact": {
+       "card_cashing": [
+        0.9404,
+        1.0
+       ],
+       "split_payment": [
+        0.8843,
+        1.0
+       ],
+       "month_end_drain": [
+        0.8843,
+        1.0
+       ]
+      },
+      "benign_edge_levels": {
+       "popular_lunch": {
+        "정상": 23,
+        "참고": 7
+       },
+       "night_convenience": {
+        "확인 필요": 30
+       }
+      },
+      "flagged_per_month": {
+       "fraud": 4.0,
+       "benign_edge": 0.0,
+       "normal": 0.0
+      }
+     },
+     "review": {
+      "label": "확인 필요 이상(검토 대기열)",
+      "score": "rule",
+      "threshold": 1,
+      "equivalent": "이유 1개 이상",
+      "tp": 120,
+      "fp": 50,
+      "fn": 0,
+      "tn": 3430,
+      "precision": 0.7059,
+      "recall": 1.0,
+      "f1": 0.8276,
+      "fpr": 0.0144,
+      "recall_ci_boot": [
+       1.0,
+       1.0
+      ],
+      "recall_ci_exact": [
+       0.9697,
+       1.0
+      ],
+      "fpr_ci_boot": [
+       0.0126,
+       0.0164
+      ],
+      "fpr_ci_exact": [
+       0.0107,
+       0.0189
+      ],
+      "precision_ci_boot": [
+       0.678,
+       0.7317
+      ],
+      "f1_ci_boot": [
+       0.8081,
+       0.8451
+      ],
+      "precision_ci_exact": [
+       0.6313,
+       0.7732
+      ],
+      "per_pattern_recall": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "per_pattern_recall_ci_exact": {
+       "card_cashing": [
+        0.9404,
+        1.0
+       ],
+       "split_payment": [
+        0.8843,
+        1.0
+       ],
+       "month_end_drain": [
+        0.8843,
+        1.0
+       ]
+      },
+      "benign_edge_levels": {
+       "popular_lunch": {
+        "정상": 23,
+        "참고": 7
+       },
+       "night_convenience": {
+        "확인 필요": 30
+       }
+      },
+      "flagged_per_month": {
+       "fraud": 4.0,
+       "benign_edge": 1.0,
+       "normal": 0.67
+      }
+     },
+     "note": {
+      "label": "참고 이상",
+      "score": "level",
+      "threshold": 1,
+      "equivalent": "outlier ∨ 이유 ≥ 1",
+      "tp": 120,
+      "fp": 227,
+      "fn": 0,
+      "tn": 3253,
+      "precision": 0.3458,
+      "recall": 1.0,
+      "f1": 0.5139,
+      "fpr": 0.0652,
+      "recall_ci_boot": [
+       1.0,
+       1.0
+      ],
+      "recall_ci_exact": [
+       0.9697,
+       1.0
+      ],
+      "fpr_ci_boot": [
+       0.0635,
+       0.067
+      ],
+      "fpr_ci_exact": [
+       0.0573,
+       0.0739
+      ],
+      "precision_ci_boot": [
+       0.3399,
+       0.3519
+      ],
+      "f1_ci_boot": [
+       0.5074,
+       0.5206
+      ],
+      "precision_ci_exact": [
+       0.2958,
+       0.3985
+      ],
+      "per_pattern_recall": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "per_pattern_recall_ci_exact": {
+       "card_cashing": [
+        0.9404,
+        1.0
+       ],
+       "split_payment": [
+        0.8843,
+        1.0
+       ],
+       "month_end_drain": [
+        0.8843,
+        1.0
+       ]
+      },
+      "benign_edge_levels": {
+       "popular_lunch": {
+        "정상": 23,
+        "참고": 7
+       },
+       "night_convenience": {
+        "확인 필요": 30
+       }
+      },
+      "flagged_per_month": {
+       "fraud": 4.0,
+       "benign_edge": 1.23,
+       "normal": 6.33
+      }
+     },
+     "if_only": {
+      "label": "IF 상위 10%만(참고선)",
+      "score": "anomaly_pct",
+      "threshold": 0.9,
+      "equivalent": "rows[*].outlier",
+      "tp": 120,
+      "fp": 226,
+      "fn": 0,
+      "tn": 3254,
+      "precision": 0.3468,
+      "recall": 1.0,
+      "f1": 0.515,
+      "fpr": 0.0649,
+      "recall_ci_boot": [
+       1.0,
+       1.0
+      ],
+      "recall_ci_exact": [
+       0.9697,
+       1.0
+      ],
+      "fpr_ci_boot": [
+       0.0635,
+       0.0664
+      ],
+      "fpr_ci_exact": [
+       0.057,
+       0.0736
+      ],
+      "precision_ci_boot": [
+       0.3419,
+       0.3519
+      ],
+      "f1_ci_boot": [
+       0.5096,
+       0.5206
+      ],
+      "precision_ci_exact": [
+       0.2967,
+       0.3996
+      ],
+      "per_pattern_recall": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "per_pattern_recall_ci_exact": {
+       "card_cashing": [
+        0.9404,
+        1.0
+       ],
+       "split_payment": [
+        0.8843,
+        1.0
+       ],
+       "month_end_drain": [
+        0.8843,
+        1.0
+       ]
+      },
+      "benign_edge_levels": {
+       "popular_lunch": {
+        "정상": 23,
+        "참고": 7
+       },
+       "night_convenience": {
+        "확인 필요": 30
+       }
+      },
+      "flagged_per_month": {
+       "fraud": 4.0,
+       "benign_edge": 1.23,
+       "normal": 6.3
+      }
+     }
+    },
+    "levels_per_month": {
+     "정지 권고": {
+      "fraud": 4.0,
+      "benign_edge": 0.0,
+      "normal": 0.0
+     },
+     "확인 필요": {
+      "fraud": 0.0,
+      "benign_edge": 1.0,
+      "normal": 0.67
+     },
+     "참고": {
+      "fraud": 0.0,
+      "benign_edge": 0.23,
+      "normal": 5.67
+     },
+     "정상": {
+      "fraud": 0.0,
+      "benign_edge": 0.77,
+      "normal": 98.1
+     },
+     "판정 보류": {
+      "fraud": 0.0,
+      "benign_edge": 0.0,
+      "normal": 9.57
+     }
+    },
+    "seconds": 16.0,
+    "seconds_total": 25.9,
+    "headline": {
+     "patterns_reviewed_any_excl_borderline": 3,
+     "n_patterns_excl_borderline": 3,
+     "borderline": [],
+     "caught_patterns": [
+      "card_cashing",
+      "split_payment",
+      "month_end_drain"
+     ],
+     "caught_exposed_axes": {
+      "card_cashing": null,
+      "split_payment": null,
+      "month_end_drain": null
+     },
+     "missed_unexposed": [],
+     "auc_population_all": {
+      "level": {
+       "roc": 1.0,
+       "roc_ci": [
+        1.0,
+        1.0
+       ],
+       "ap": 1.0,
+       "ap_ci": [
+        1.0,
+        1.0
+       ]
+      },
+      "anomaly_pct": {
+       "roc": 1.0,
+       "roc_ci": [
+        1.0,
+        1.0
+       ],
+       "ap": 1.0,
+       "ap_ci": [
+        1.0,
+        1.0
+       ]
+      },
+      "rule": {
+       "roc": 1.0,
+       "roc_ci": [
+        1.0,
+        1.0
+       ],
+       "ap": 1.0,
+       "ap_ci": [
+        1.0,
+        1.0
+       ]
+      }
+     },
+     "auc_population_scored": {
+      "level": {
+       "roc": null,
+       "roc_ci": null,
+       "ap": null,
+       "ap_ci": null
+      },
+      "anomaly_pct": {
+       "roc": null,
+       "roc_ci": null,
+       "ap": null,
+       "ap_ci": null
+      },
+      "rule": {
+       "roc": null,
+       "roc_ci": null,
+       "ap": null,
+       "ap_ci": null
+      }
+     },
+     "ap_random_baseline_scored": null,
+     "n_scored": null,
+     "review_scored": {
+      "tp": null,
+      "fp": null,
+      "fn": null,
+      "tn": null,
+      "precision": null,
+      "recall": null,
+      "f1": null
+     },
+     "suspend_scored": {
+      "tp": null,
+      "fp": null,
+      "fn": null,
+      "tn": null,
+      "precision": null,
+      "recall": null,
+      "f1": null
+     },
+     "review_recall": [
+      120,
+      120
+     ],
+     "suspend_recall": [
+      120,
+      120
+     ],
+     "per_pattern_review": {
+      "card_cashing": [
+       60,
+       60
+      ],
+      "split_payment": [
+       30,
+       30
+      ],
+      "month_end_drain": [
+       30,
+       30
+      ]
+     },
+     "per_pattern_suspend": {
+      "card_cashing": [
+       60,
+       60
+      ],
+      "split_payment": [
+       30,
+       30
+      ],
+      "month_end_drain": [
+       30,
+       30
+      ]
+     },
+     "patterns_reviewed_any": 3,
+     "patterns_reviewed_majority": 3,
+     "n_patterns": 3,
+     "false_suspend": 0,
+     "false_review": 50,
+     "negatives": 3480,
+     "level_roc": 1.0,
+     "level_roc_ci": [
+      1.0,
+      1.0
+     ],
+     "level_ap": 1.0,
+     "level_ap_ci": [
+      1.0,
+      1.0
+     ],
+     "anomaly_roc": 1.0,
+     "anomaly_ap": 1.0,
+     "ap_random_baseline": 0.0333
+    }
+   },
+   {
+    "id": "existing_camo_100",
+    "params": {
+     "camouflage": true,
+     "intensity": 1.0,
+     "children": true
+    },
+    "n_months": 30,
+    "population": "all",
+    "scored": {
+     "n": 3194,
+     "pos": 120,
+     "neg": 3074
+    },
+    "unscored": {
+     "n": 406,
+     "pos": 0,
+     "neg": 406
+    },
+    "n": 3600,
+    "pos": 120,
+    "neg": 3480,
+    "prevalence": 0.0333,
+    "ap_random_baseline": 0.0333,
+    "fraud_tx_share_median": 0.2525,
+    "fraud_tx_share_by_pattern": {
+     "card_cashing": 0.2436,
+     "split_payment": 0.1901,
+     "month_end_drain": 0.8163
+    },
+    "fraud_tx_share_note": "부정 가맹점 매출 중 심은 부정 거래의 금액 비중(중앙값) — 탐지 입력이 아니라 숨김 정도의 설명 변수",
+    "auc": {
+     "anomaly_pct": {
+      "roc": 1.0,
+      "roc_ci": [
+       1.0,
+       1.0
+      ],
+      "ap": 1.0,
+      "ap_ci": [
+       1.0,
+       1.0
+      ],
+      "per_month": {
+       "roc_median": 1.0,
+       "roc_min": 1.0,
+       "roc_max": 1.0,
+       "roc_q1": 1.0,
+       "roc_q3": 1.0,
+       "ap_median": 1.0,
+       "ap_min": 1.0,
+       "ap_max": 1.0
+      }
+     },
+     "anomaly_raw": {
+      "roc": 1.0,
+      "roc_ci": [
+       1.0,
+       1.0
+      ],
+      "ap": 1.0,
+      "ap_ci": [
+       1.0,
+       1.0
+      ],
+      "per_month": {
+       "roc_median": 1.0,
+       "roc_min": 1.0,
+       "roc_max": 1.0,
+       "roc_q1": 1.0,
+       "roc_q3": 1.0,
+       "ap_median": 1.0,
+       "ap_min": 1.0,
+       "ap_max": 1.0
+      }
+     },
+     "rule": {
+      "roc": 0.9999,
+      "roc_ci": [
+       0.9998,
+       1.0
+      ],
+      "ap": 0.9983,
+      "ap_ci": [
+       0.9947,
+       1.0
+      ],
+      "per_month": {
+       "roc_median": 1.0,
+       "roc_min": 0.9978,
+       "roc_max": 1.0,
+       "roc_q1": 1.0,
+       "roc_q3": 1.0,
+       "ap_median": 1.0,
+       "ap_min": 0.95,
+       "ap_max": 1.0
+      }
+     },
+     "level": {
+      "roc": 1.0,
+      "roc_ci": [
+       1.0,
+       1.0
+      ],
+      "ap": 1.0,
+      "ap_ci": [
+       1.0,
+       1.0
+      ],
+      "per_month": {
+       "roc_median": 1.0,
+       "roc_min": 1.0,
+       "roc_max": 1.0,
+       "roc_q1": 1.0,
+       "roc_q3": 1.0,
+       "ap_median": 1.0,
+       "ap_min": 1.0,
+       "ap_max": 1.0
+      }
+     }
+    },
+    "ranking": {
+     "precision_at_k": 1.0,
+     "k": "한 달 양성 수",
+     "recall_at_top10pct": 1.0,
+     "worst_fraud_rank": 4,
+     "worst_fraud_rank_note": "보류 가맹점은 n_scored + 1 로 센다"
+    },
+    "operating_points": {
+     "suspend": {
+      "label": "정지 권고",
+      "score": "level",
+      "threshold": 3,
+      "equivalent": "outlier ∧ (evidence ≥ 2 ∨ decisive)",
+      "tp": 120,
+      "fp": 0,
+      "fn": 0,
+      "tn": 3480,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "fpr": 0.0,
+      "recall_ci_boot": [
+       1.0,
+       1.0
+      ],
+      "recall_ci_exact": [
+       0.9697,
+       1.0
+      ],
+      "fpr_ci_boot": [
+       0.0,
+       0.0
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0011
+      ],
+      "precision_ci_boot": [
+       1.0,
+       1.0
+      ],
+      "f1_ci_boot": [
+       1.0,
+       1.0
+      ],
+      "precision_ci_exact": [
+       0.9697,
+       1.0
+      ],
+      "per_pattern_recall": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "per_pattern_recall_ci_exact": {
+       "card_cashing": [
+        0.9404,
+        1.0
+       ],
+       "split_payment": [
+        0.8843,
+        1.0
+       ],
+       "month_end_drain": [
+        0.8843,
+        1.0
+       ]
+      },
+      "benign_edge_levels": {
+       "popular_lunch": {
+        "정상": 27,
+        "참고": 3
+       },
+       "night_convenience": {
+        "확인 필요": 30
+       }
+      },
+      "flagged_per_month": {
+       "fraud": 4.0,
+       "benign_edge": 0.0,
+       "normal": 0.0
+      }
+     },
+     "review": {
+      "label": "확인 필요 이상(검토 대기열)",
+      "score": "rule",
+      "threshold": 1,
+      "equivalent": "이유 1개 이상",
+      "tp": 120,
+      "fp": 35,
+      "fn": 0,
+      "tn": 3445,
+      "precision": 0.7742,
+      "recall": 1.0,
+      "f1": 0.8727,
+      "fpr": 0.0101,
+      "recall_ci_boot": [
+       1.0,
+       1.0
+      ],
+      "recall_ci_exact": [
+       0.9697,
+       1.0
+      ],
+      "fpr_ci_boot": [
+       0.0089,
+       0.0112
+      ],
+      "fpr_ci_exact": [
+       0.007,
+       0.014
+      ],
+      "precision_ci_boot": [
+       0.7547,
+       0.7947
+      ],
+      "f1_ci_boot": [
+       0.8602,
+       0.8856
+      ],
+      "precision_ci_exact": [
+       0.7002,
+       0.8374
+      ],
+      "per_pattern_recall": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "per_pattern_recall_ci_exact": {
+       "card_cashing": [
+        0.9404,
+        1.0
+       ],
+       "split_payment": [
+        0.8843,
+        1.0
+       ],
+       "month_end_drain": [
+        0.8843,
+        1.0
+       ]
+      },
+      "benign_edge_levels": {
+       "popular_lunch": {
+        "정상": 27,
+        "참고": 3
+       },
+       "night_convenience": {
+        "확인 필요": 30
+       }
+      },
+      "flagged_per_month": {
+       "fraud": 4.0,
+       "benign_edge": 1.0,
+       "normal": 0.17
+      }
+     },
+     "note": {
+      "label": "참고 이상",
+      "score": "level",
+      "threshold": 1,
+      "equivalent": "outlier ∨ 이유 ≥ 1",
+      "tp": 120,
+      "fp": 212,
+      "fn": 0,
+      "tn": 3268,
+      "precision": 0.3614,
+      "recall": 1.0,
+      "f1": 0.531,
+      "fpr": 0.0609,
+      "recall_ci_boot": [
+       1.0,
+       1.0
+      ],
+      "recall_ci_exact": [
+       0.9697,
+       1.0
+      ],
+      "fpr_ci_boot": [
+       0.0603,
+       0.0618
+      ],
+      "fpr_ci_exact": [
+       0.0532,
+       0.0694
+      ],
+      "precision_ci_boot": [
+       0.3582,
+       0.3636
+      ],
+      "f1_ci_boot": [
+       0.5275,
+       0.5333
+      ],
+      "precision_ci_exact": [
+       0.3097,
+       0.4157
+      ],
+      "per_pattern_recall": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "per_pattern_recall_ci_exact": {
+       "card_cashing": [
+        0.9404,
+        1.0
+       ],
+       "split_payment": [
+        0.8843,
+        1.0
+       ],
+       "month_end_drain": [
+        0.8843,
+        1.0
+       ]
+      },
+      "benign_edge_levels": {
+       "popular_lunch": {
+        "정상": 27,
+        "참고": 3
+       },
+       "night_convenience": {
+        "확인 필요": 30
+       }
+      },
+      "flagged_per_month": {
+       "fraud": 4.0,
+       "benign_edge": 1.1,
+       "normal": 5.97
+      }
+     },
+     "if_only": {
+      "label": "IF 상위 10%만(참고선)",
+      "score": "anomaly_pct",
+      "threshold": 0.9,
+      "equivalent": "rows[*].outlier",
+      "tp": 120,
+      "fp": 212,
+      "fn": 0,
+      "tn": 3268,
+      "precision": 0.3614,
+      "recall": 1.0,
+      "f1": 0.531,
+      "fpr": 0.0609,
+      "recall_ci_boot": [
+       1.0,
+       1.0
+      ],
+      "recall_ci_exact": [
+       0.9697,
+       1.0
+      ],
+      "fpr_ci_boot": [
+       0.0603,
+       0.0618
+      ],
+      "fpr_ci_exact": [
+       0.0532,
+       0.0694
+      ],
+      "precision_ci_boot": [
+       0.3582,
+       0.3636
+      ],
+      "f1_ci_boot": [
+       0.5275,
+       0.5333
+      ],
+      "precision_ci_exact": [
+       0.3097,
+       0.4157
+      ],
+      "per_pattern_recall": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "per_pattern_recall_ci_exact": {
+       "card_cashing": [
+        0.9404,
+        1.0
+       ],
+       "split_payment": [
+        0.8843,
+        1.0
+       ],
+       "month_end_drain": [
+        0.8843,
+        1.0
+       ]
+      },
+      "benign_edge_levels": {
+       "popular_lunch": {
+        "정상": 27,
+        "참고": 3
+       },
+       "night_convenience": {
+        "확인 필요": 30
+       }
+      },
+      "flagged_per_month": {
+       "fraud": 4.0,
+       "benign_edge": 1.1,
+       "normal": 5.97
+      }
+     }
+    },
+    "levels_per_month": {
+     "정지 권고": {
+      "fraud": 4.0,
+      "benign_edge": 0.0,
+      "normal": 0.0
+     },
+     "확인 필요": {
+      "fraud": 0.0,
+      "benign_edge": 1.0,
+      "normal": 0.17
+     },
+     "참고": {
+      "fraud": 0.0,
+      "benign_edge": 0.1,
+      "normal": 5.8
+     },
+     "정상": {
+      "fraud": 0.0,
+      "benign_edge": 0.9,
+      "normal": 94.5
+     },
+     "판정 보류": {
+      "fraud": 0.0,
+      "benign_edge": 0.0,
+      "normal": 13.53
+     }
+    },
+    "seconds": 16.0,
+    "seconds_total": 25.9,
+    "headline": {
+     "patterns_reviewed_any_excl_borderline": 3,
+     "n_patterns_excl_borderline": 3,
+     "borderline": [],
+     "caught_patterns": [
+      "card_cashing",
+      "split_payment",
+      "month_end_drain"
+     ],
+     "caught_exposed_axes": {
+      "card_cashing": null,
+      "split_payment": null,
+      "month_end_drain": null
+     },
+     "missed_unexposed": [],
+     "auc_population_all": {
+      "level": {
+       "roc": 1.0,
+       "roc_ci": [
+        1.0,
+        1.0
+       ],
+       "ap": 1.0,
+       "ap_ci": [
+        1.0,
+        1.0
+       ]
+      },
+      "anomaly_pct": {
+       "roc": 1.0,
+       "roc_ci": [
+        1.0,
+        1.0
+       ],
+       "ap": 1.0,
+       "ap_ci": [
+        1.0,
+        1.0
+       ]
+      },
+      "rule": {
+       "roc": 0.9999,
+       "roc_ci": [
+        0.9998,
+        1.0
+       ],
+       "ap": 0.9983,
+       "ap_ci": [
+        0.9947,
+        1.0
+       ]
+      }
+     },
+     "auc_population_scored": {
+      "level": {
+       "roc": null,
+       "roc_ci": null,
+       "ap": null,
+       "ap_ci": null
+      },
+      "anomaly_pct": {
+       "roc": null,
+       "roc_ci": null,
+       "ap": null,
+       "ap_ci": null
+      },
+      "rule": {
+       "roc": null,
+       "roc_ci": null,
+       "ap": null,
+       "ap_ci": null
+      }
+     },
+     "ap_random_baseline_scored": null,
+     "n_scored": null,
+     "review_scored": {
+      "tp": null,
+      "fp": null,
+      "fn": null,
+      "tn": null,
+      "precision": null,
+      "recall": null,
+      "f1": null
+     },
+     "suspend_scored": {
+      "tp": null,
+      "fp": null,
+      "fn": null,
+      "tn": null,
+      "precision": null,
+      "recall": null,
+      "f1": null
+     },
+     "review_recall": [
+      120,
+      120
+     ],
+     "suspend_recall": [
+      120,
+      120
+     ],
+     "per_pattern_review": {
+      "card_cashing": [
+       60,
+       60
+      ],
+      "split_payment": [
+       30,
+       30
+      ],
+      "month_end_drain": [
+       30,
+       30
+      ]
+     },
+     "per_pattern_suspend": {
+      "card_cashing": [
+       60,
+       60
+      ],
+      "split_payment": [
+       30,
+       30
+      ],
+      "month_end_drain": [
+       30,
+       30
+      ]
+     },
+     "patterns_reviewed_any": 3,
+     "patterns_reviewed_majority": 3,
+     "n_patterns": 3,
+     "false_suspend": 0,
+     "false_review": 35,
+     "negatives": 3480,
+     "level_roc": 1.0,
+     "level_roc_ci": [
+      1.0,
+      1.0
+     ],
+     "level_ap": 1.0,
+     "level_ap_ci": [
+      1.0,
+      1.0
+     ],
+     "anomaly_roc": 1.0,
+     "anomaly_ap": 1.0,
+     "ap_random_baseline": 0.0333
+    }
+   },
+   {
+    "id": "existing_camo_50",
+    "params": {
+     "camouflage": true,
+     "intensity": 0.5,
+     "children": true
+    },
+    "n_months": 30,
+    "population": "all",
+    "scored": {
+     "n": 3194,
+     "pos": 120,
+     "neg": 3074
+    },
+    "unscored": {
+     "n": 406,
+     "pos": 0,
+     "neg": 406
+    },
+    "n": 3600,
+    "pos": 120,
+    "neg": 3480,
+    "prevalence": 0.0333,
+    "ap_random_baseline": 0.0333,
+    "fraud_tx_share_median": 0.1435,
+    "fraud_tx_share_by_pattern": {
+     "card_cashing": 0.1421,
+     "split_payment": 0.1132,
+     "month_end_drain": 0.7003
+    },
+    "fraud_tx_share_note": "부정 가맹점 매출 중 심은 부정 거래의 금액 비중(중앙값) — 탐지 입력이 아니라 숨김 정도의 설명 변수",
+    "auc": {
+     "anomaly_pct": {
+      "roc": 1.0,
+      "roc_ci": [
+       1.0,
+       1.0
+      ],
+      "ap": 1.0,
+      "ap_ci": [
+       1.0,
+       1.0
+      ],
+      "per_month": {
+       "roc_median": 1.0,
+       "roc_min": 1.0,
+       "roc_max": 1.0,
+       "roc_q1": 1.0,
+       "roc_q3": 1.0,
+       "ap_median": 1.0,
+       "ap_min": 1.0,
+       "ap_max": 1.0
+      }
+     },
+     "anomaly_raw": {
+      "roc": 1.0,
+      "roc_ci": [
+       0.9999,
+       1.0
+      ],
+      "ap": 0.9995,
+      "ap_ci": [
+       0.9984,
+       1.0
+      ],
+      "per_month": {
+       "roc_median": 1.0,
+       "roc_min": 1.0,
+       "roc_max": 1.0,
+       "roc_q1": 1.0,
+       "roc_q3": 1.0,
+       "ap_median": 1.0,
+       "ap_min": 1.0,
+       "ap_max": 1.0
+      }
+     },
+     "rule": {
+      "roc": 0.9774,
+      "roc_ci": [
+       0.9624,
+       0.9891
+      ],
+      "ap": 0.8151,
+      "ap_ci": [
+       0.7724,
+       0.8532
+      ],
+      "per_month": {
+       "roc_median": 0.9952,
+       "roc_min": 0.8847,
+       "roc_max": 1.0,
+       "roc_q1": 0.9938,
+       "roc_q3": 0.9968,
+       "ap_median": 0.8396,
+       "ap_min": 0.6136,
+       "ap_max": 1.0
+      }
+     },
+     "level": {
+      "roc": 0.9996,
+      "roc_ci": [
+       0.9992,
+       0.9998
+      ],
+      "ap": 0.9901,
+      "ap_ci": [
+       0.9819,
+       0.9963
+      ],
+      "per_month": {
+       "roc_median": 1.0,
+       "roc_min": 0.9957,
+       "roc_max": 1.0,
+       "roc_q1": 1.0,
+       "roc_q3": 1.0,
+       "ap_median": 1.0,
+       "ap_min": 0.9167,
+       "ap_max": 1.0
+      }
+     }
+    },
+    "ranking": {
+     "precision_at_k": 1.0,
+     "k": "한 달 양성 수",
+     "recall_at_top10pct": 1.0,
+     "worst_fraud_rank": 4,
+     "worst_fraud_rank_note": "보류 가맹점은 n_scored + 1 로 센다"
+    },
+    "operating_points": {
+     "suspend": {
+      "label": "정지 권고",
+      "score": "level",
+      "threshold": 3,
+      "equivalent": "outlier ∧ (evidence ≥ 2 ∨ decisive)",
+      "tp": 103,
+      "fp": 0,
+      "fn": 17,
+      "tn": 3480,
+      "precision": 1.0,
+      "recall": 0.8583,
+      "f1": 0.9238,
+      "fpr": 0.0,
+      "recall_ci_boot": [
+       0.8167,
+       0.9
+      ],
+      "recall_ci_exact": [
+       0.7829,
+       0.9153
+      ],
+      "fpr_ci_boot": [
+       0.0,
+       0.0
+      ],
+      "fpr_ci_exact": [
+       0.0,
+       0.0011
+      ],
+      "precision_ci_boot": [
+       1.0,
+       1.0
+      ],
+      "f1_ci_boot": [
+       0.8991,
+       0.9474
+      ],
+      "precision_ci_exact": [
+       0.9648,
+       1.0
+      ],
+      "per_pattern_recall": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        13,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "per_pattern_recall_ci_exact": {
+       "card_cashing": [
+        0.9404,
+        1.0
+       ],
+       "split_payment": [
+        0.2546,
+        0.6257
+       ],
+       "month_end_drain": [
+        0.8843,
+        1.0
+       ]
+      },
+      "benign_edge_levels": {
+       "popular_lunch": {
+        "정상": 27,
+        "참고": 3
+       },
+       "night_convenience": {
+        "확인 필요": 30
+       }
+      },
+      "flagged_per_month": {
+       "fraud": 3.43,
+       "benign_edge": 0.0,
+       "normal": 0.0
+      }
+     },
+     "review": {
+      "label": "확인 필요 이상(검토 대기열)",
+      "score": "rule",
+      "threshold": 1,
+      "equivalent": "이유 1개 이상",
+      "tp": 115,
+      "fp": 37,
+      "fn": 5,
+      "tn": 3443,
+      "precision": 0.7566,
+      "recall": 0.9583,
+      "f1": 0.8456,
+      "fpr": 0.0106,
+      "recall_ci_boot": [
+       0.925,
+       0.9833
+      ],
+      "recall_ci_exact": [
+       0.9054,
+       0.9863
+      ],
+      "fpr_ci_boot": [
+       0.0095,
+       0.0121
+      ],
+      "fpr_ci_exact": [
+       0.0075,
+       0.0146
+      ],
+      "precision_ci_boot": [
+       0.7333,
+       0.78
+      ],
+      "f1_ci_boot": [
+       0.824,
+       0.8657
+      ],
+      "precision_ci_exact": [
+       0.6804,
+       0.8225
+      ],
+      "per_pattern_recall": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        25,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "per_pattern_recall_ci_exact": {
+       "card_cashing": [
+        0.9404,
+        1.0
+       ],
+       "split_payment": [
+        0.6528,
+        0.9436
+       ],
+       "month_end_drain": [
+        0.8843,
+        1.0
+       ]
+      },
+      "benign_edge_levels": {
+       "popular_lunch": {
+        "정상": 27,
+        "참고": 3
+       },
+       "night_convenience": {
+        "확인 필요": 30
+       }
+      },
+      "flagged_per_month": {
+       "fraud": 3.83,
+       "benign_edge": 1.0,
+       "normal": 0.23
+      }
+     },
+     "note": {
+      "label": "참고 이상",
+      "score": "level",
+      "threshold": 1,
+      "equivalent": "outlier ∨ 이유 ≥ 1",
+      "tp": 120,
+      "fp": 212,
+      "fn": 0,
+      "tn": 3268,
+      "precision": 0.3614,
+      "recall": 1.0,
+      "f1": 0.531,
+      "fpr": 0.0609,
+      "recall_ci_boot": [
+       1.0,
+       1.0
+      ],
+      "recall_ci_exact": [
+       0.9697,
+       1.0
+      ],
+      "fpr_ci_boot": [
+       0.0603,
+       0.0618
+      ],
+      "fpr_ci_exact": [
+       0.0532,
+       0.0694
+      ],
+      "precision_ci_boot": [
+       0.3582,
+       0.3636
+      ],
+      "f1_ci_boot": [
+       0.5275,
+       0.5333
+      ],
+      "precision_ci_exact": [
+       0.3097,
+       0.4157
+      ],
+      "per_pattern_recall": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "per_pattern_recall_ci_exact": {
+       "card_cashing": [
+        0.9404,
+        1.0
+       ],
+       "split_payment": [
+        0.8843,
+        1.0
+       ],
+       "month_end_drain": [
+        0.8843,
+        1.0
+       ]
+      },
+      "benign_edge_levels": {
+       "popular_lunch": {
+        "정상": 27,
+        "참고": 3
+       },
+       "night_convenience": {
+        "확인 필요": 30
+       }
+      },
+      "flagged_per_month": {
+       "fraud": 4.0,
+       "benign_edge": 1.1,
+       "normal": 5.97
+      }
+     },
+     "if_only": {
+      "label": "IF 상위 10%만(참고선)",
+      "score": "anomaly_pct",
+      "threshold": 0.9,
+      "equivalent": "rows[*].outlier",
+      "tp": 120,
+      "fp": 212,
+      "fn": 0,
+      "tn": 3268,
+      "precision": 0.3614,
+      "recall": 1.0,
+      "f1": 0.531,
+      "fpr": 0.0609,
+      "recall_ci_boot": [
+       1.0,
+       1.0
+      ],
+      "recall_ci_exact": [
+       0.9697,
+       1.0
+      ],
+      "fpr_ci_boot": [
+       0.0603,
+       0.0618
+      ],
+      "fpr_ci_exact": [
+       0.0532,
+       0.0694
+      ],
+      "precision_ci_boot": [
+       0.3582,
+       0.3636
+      ],
+      "f1_ci_boot": [
+       0.5275,
+       0.5333
+      ],
+      "precision_ci_exact": [
+       0.3097,
+       0.4157
+      ],
+      "per_pattern_recall": {
+       "card_cashing": [
+        60,
+        60
+       ],
+       "split_payment": [
+        30,
+        30
+       ],
+       "month_end_drain": [
+        30,
+        30
+       ]
+      },
+      "per_pattern_recall_ci_exact": {
+       "card_cashing": [
+        0.9404,
+        1.0
+       ],
+       "split_payment": [
+        0.8843,
+        1.0
+       ],
+       "month_end_drain": [
+        0.8843,
+        1.0
+       ]
+      },
+      "benign_edge_levels": {
+       "popular_lunch": {
+        "정상": 27,
+        "참고": 3
+       },
+       "night_convenience": {
+        "확인 필요": 30
+       }
+      },
+      "flagged_per_month": {
+       "fraud": 4.0,
+       "benign_edge": 1.1,
+       "normal": 5.97
+      }
+     }
+    },
+    "levels_per_month": {
+     "정지 권고": {
+      "fraud": 3.43,
+      "benign_edge": 0.0,
+      "normal": 0.0
+     },
+     "확인 필요": {
+      "fraud": 0.4,
+      "benign_edge": 1.0,
+      "normal": 0.23
+     },
+     "참고": {
+      "fraud": 0.17,
+      "benign_edge": 0.1,
+      "normal": 5.73
+     },
+     "정상": {
+      "fraud": 0.0,
+      "benign_edge": 0.9,
+      "normal": 94.5
+     },
+     "판정 보류": {
+      "fraud": 0.0,
+      "benign_edge": 0.0,
+      "normal": 13.53
+     }
+    },
+    "seconds": 16.5,
+    "seconds_total": 25.7,
+    "headline": {
+     "patterns_reviewed_any_excl_borderline": 3,
+     "n_patterns_excl_borderline": 3,
+     "borderline": [],
+     "caught_patterns": [
+      "card_cashing",
+      "split_payment",
+      "month_end_drain"
+     ],
+     "caught_exposed_axes": {
+      "card_cashing": null,
+      "split_payment": null,
+      "month_end_drain": null
+     },
+     "missed_unexposed": [],
+     "auc_population_all": {
+      "level": {
+       "roc": 0.9996,
+       "roc_ci": [
+        0.9992,
+        0.9998
+       ],
+       "ap": 0.9901,
+       "ap_ci": [
+        0.9819,
+        0.9963
+       ]
+      },
+      "anomaly_pct": {
+       "roc": 1.0,
+       "roc_ci": [
+        1.0,
+        1.0
+       ],
+       "ap": 1.0,
+       "ap_ci": [
+        1.0,
+        1.0
+       ]
+      },
+      "rule": {
+       "roc": 0.9774,
+       "roc_ci": [
+        0.9624,
+        0.9891
+       ],
+       "ap": 0.8151,
+       "ap_ci": [
+        0.7724,
+        0.8532
+       ]
+      }
+     },
+     "auc_population_scored": {
+      "level": {
+       "roc": null,
+       "roc_ci": null,
+       "ap": null,
+       "ap_ci": null
+      },
+      "anomaly_pct": {
+       "roc": null,
+       "roc_ci": null,
+       "ap": null,
+       "ap_ci": null
+      },
+      "rule": {
+       "roc": null,
+       "roc_ci": null,
+       "ap": null,
+       "ap_ci": null
+      }
+     },
+     "ap_random_baseline_scored": null,
+     "n_scored": null,
+     "review_scored": {
+      "tp": null,
+      "fp": null,
+      "fn": null,
+      "tn": null,
+      "precision": null,
+      "recall": null,
+      "f1": null
+     },
+     "suspend_scored": {
+      "tp": null,
+      "fp": null,
+      "fn": null,
+      "tn": null,
+      "precision": null,
+      "recall": null,
+      "f1": null
+     },
+     "review_recall": [
+      115,
+      120
+     ],
+     "suspend_recall": [
+      103,
+      120
+     ],
+     "per_pattern_review": {
+      "card_cashing": [
+       60,
+       60
+      ],
+      "split_payment": [
+       25,
+       30
+      ],
+      "month_end_drain": [
+       30,
+       30
+      ]
+     },
+     "per_pattern_suspend": {
+      "card_cashing": [
+       60,
+       60
+      ],
+      "split_payment": [
+       13,
+       30
+      ],
+      "month_end_drain": [
+       30,
+       30
+      ]
+     },
+     "patterns_reviewed_any": 3,
+     "patterns_reviewed_majority": 3,
+     "n_patterns": 3,
+     "false_suspend": 0,
+     "false_review": 37,
+     "negatives": 3480,
+     "level_roc": 0.9996,
+     "level_roc_ci": [
+      0.9992,
+      0.9998
+     ],
+     "level_ap": 0.9901,
+     "level_ap_ci": [
+      0.9819,
+      0.9963
+     ],
+     "anomaly_roc": 1.0,
+     "anomaly_ap": 1.0,
+     "ap_random_baseline": 0.0333
+    }
+   }
+  ]
+ },
+ "postmortem": "블라인드 레드팀 라운드 1 — 사후 분석 (눈가림 해제 후 탐지기 담당 작성 · 합성 데이터 기준)\n\n이 글에는 숫자를 적지 않는다. 재현율·AUC·등급 분포·이유(특징) 횟수는 모두 redteam.json 의 conditions[*].headline · operating_points · diagnostics 에서 읽는다. 탐지기(app/fraud.py detect)는 결과를 본 뒤에도 고치지 않았다.\n\n1) 심야 보호자 대리 사용(night_adult_proxy) — 잡힘. 기본 조건에서 모두 검토 대기열(확인 필요 이상)에 올랐고 일부는 정지 권고까지 갔다. 잡은 것은 비율 특징 '밤 10시~새벽 6시 결제 비율'이고, 일부는 '식사 시간대가 아닌 결제 비율'이 함께 잡았다(diagnostics.reasons_fired). 한계: 비율 특징이라 손님 많은 가맹점에 숨기면(위장) 희석되어 위장 50%에서는 대부분 '참고'로 내려간다. 같은 특징이 정상 24시 편의점(BENIGN_EDGE)도 '확인 필요'로 올리므로, 이 특징만으로는 둘을 가르지 못한다 — 사람이 확인하는 등급에 두는 것이 맞다.\n\n2) 결제액 부풀리기(overbilling) — 검토 대기열까지만. 기본 조건에서 모두 '확인 필요'(이유: 1회 한도 금액 결제 비율)였고 정지 권고는 없었다. 이유가 한 가지뿐이고 건수형 결정적 증거(한도 쪼개기·카드깡 연속·월말 반복)가 없어 정지 권고 규칙(outlier 이면서 증거 2개 이상 또는 결정적 1개)을 넘지 못했다 — 영업 정지를 쉽게 권고하지 않으려는 설계가 의도대로 작동한 결과이자, 이 수법에는 정지 근거를 만들지 못한다는 한계다. 위장하면 비율이 희석되어 규칙 이유가 사라지지만, 모델 점수(Isolation Forest) 순위는 위장 100%에서도 위쪽에 남는다(diagnostics.rank_median) — 규칙이 놓친 것을 모델이 순위로는 보고 있다는 뜻이며, '참고' 등급을 검토 대기열에 넣지 않는 현재 운영 규칙 때문에 놓친 것이다.\n\n3) 카드 맡기기(card_custody) — 놓침. 금액은 한도 아래, 식사 시간대, 하루 한 건이고 수분 내 연속·월말 몰림이 없다. 이 탐지기의 특징 가운데 '같은 가명 주소가 매일 거의 같은 시각·같은 금액으로 같은 가맹점에서 결제한다'는 규칙성을 보는 것이 없다. 가장 가까운 집중도 특징은 수급자의 한 달 결제 중 70% 이상이 한 가맹점에 몰린 경우만 세는데, 이 수법의 가구는 다른 가맹점의 정상 결제가 그대로 남아 있어(작성자 보고: 정상 결제를 지우지 않고 추가만 함) 대부분 그 선에 닿지 않는다(diagnostics.household_share_here — 넘는 가구도 일부 있지만 이유로 잡히지 않았다).\n\n4) 카드 대여·양도(card_lending) — 놓침. 금액·시각은 정상이고 '누가 어디서'만 다르다(평소 동네에서 먼 가맹점). 이 탐지기는 가맹점 단위 특징만 쓰고 수급자의 평소 동네를 입력으로 받지 않으므로 원리상 볼 수 없다. 일부가 '참고'(모델 상위 10%)에 오르는 것은 이 수법을 알아본 것이라기보다 가맹점 결제 수가 늘어난 효과로 추정한다(검증하지 않음).\n\n종합. 같은 조건·같은 모집단에서 기존 3종(특징을 만든 팀이 심은 것)은 거의 모두 잡히지만(reference_existing_patterns), 출제자를 분리하자 새 수법 가운데 절반만 검토 대기열에 오르고 정지 권고는 드물다. 게다가 잡힌 두 수법은 모두 부록 A(작성자에게 준 유일한 설계 문서)에 이미 드러난 행동 축을 썼다 — 심야(정상 주의 사례 '24시 편의점'과 공식 심야 근거)와 한도 금액(카드깡·쪼개기 설명). 그중 결제액 부풀리기는 평가자 판정으로 기존 한도액 수법의 변형일 수 있는 경계 사례다(redteam.json adjudication — 결과를 본 뒤에 한 판정). 부록 A 에 드러나지 않은 축(같은 지갑의 기계적 규칙성, 평소 동네 이탈)을 쓴 수법은 하나도 잡지 못했다. 그러니 출제자 분리의 효과는 머리기사 숫자보다 작게 읽어야 하고, 작성자가 같은 계열 모델의 별도 세션이었고 지시문에 결제 건수 힌트가 있었다는 점(blind_protocol.prompt_caveats)도 함께 적는다. 정상 가맹점에 대한 정지 권고(오권고)는 레드팀 조건에서도 늘지 않았다 — 모르는 수법 앞에서 탐지기는 '조용해질' 뿐 거짓 경보를 늘리지는 않았다. 이 차이가 순환 평가의 크기이며, 기본 조건의 포화된 지표보다 이 결과가 탐지기의 실제 범위를 더 정직하게 보여 준다.\n\n라운드 2 후보 (구현·평가하지 않음 — 고친다면 라운드 1 결과는 그대로 두고, 새 작성자의 새 패턴으로 다시 블라인드 평가한다):\n- 수급자 단위 규칙성: 같은 가명 주소·같은 가맹점 결제의 시각·금액 분산이 비정상적으로 작은 정도(카드 맡기기).\n- 수급자의 평소 결제 동네 대비 거리: 동(洞) 단위까지만, 가명 주소의 결제 이력에서만 계산(카드 대여). 개인정보 최소화 원칙과 충돌하지 않는지 먼저 검토.\n- 심야 결제 '건수'형 특징: 위장 희석을 막는 용도. 24시 편의점 정상 사례와의 구분은 여전히 사람 몫.\n- 같은 수급자의 한도 금액 결제 반복 건수: 부풀리기를 건수형 증거로 만드는 용도. 다자녀 가구의 정상 한도 결제와 겹치지 않게 아동 수 정보와 함께.",
+ "postmortem_source": "docs/ai/redteam_postmortem.md",
+ "seconds": 206.7
+}

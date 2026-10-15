@@ -810,5 +810,323 @@ window.TESTNET_EVIDENCE = {
    "kind": "재발급 증명에 잔액 연결",
    "label": "재발급 증명에 잔액 연결"
   }
- ]
+ ],
+ "reinforce": {
+  "summary": {
+   "status": "complete",
+   "network": "amoy",
+   "chain_id": 80002,
+   "registry": "0xC2a1c1Cb0875Bd75F7A9118CDe7e63B393A66344",
+   "voucher": "0x9dc9568c72F8295cD8D09710FF4d7470ad4aD1d2",
+   "explorer": "https://amoy.polygonscan.com",
+   "issuer_controller_before": "0xDd90aA944f38474F7729F037B5BEFd949C0d3761",
+   "issuer_controller_after": "0x1AB3864317e82915deAb927DFcc9F3ecf5189022",
+   "tx_count": 9,
+   "succeeded": 7,
+   "reverted": 2,
+   "total_gas": 795649,
+   "fee_pol": "0.023869470050125887",
+   "from_block": 49699601,
+   "to_block": 49699617,
+   "first_timestamp": 1791522076,
+   "last_timestamp": 1791522092,
+   "privacy_passed": 9,
+   "stopped": null,
+   "source": "testnet_reinforce.json",
+   "generated_at": 1791522154
+  },
+  "rows": [
+   {
+    "n": 1,
+    "key": "fund_controller",
+    "kind": "가스비 송금",
+    "label": "서구청 관리 계정에 가스비 송금",
+    "actor": "운영 계정(대구시·iM뱅크 역할 겸)",
+    "from": "0xDd90aA944f38474F7729F037B5BEFd949C0d3761",
+    "hash": "0xe358135fc0d5e24b6258e80ea2c3cc49e2bd475405170e611b4cf0f4cd9edc56",
+    "block": 49699601,
+    "timestamp": 1791522076,
+    "status": 1,
+    "outcome": "as_expected",
+    "error": null,
+    "error_message": null,
+    "gas_used": 21000,
+    "gas_limit": 21000,
+    "fee_pol": "0.000630000001323",
+    "events": [],
+    "counts": {},
+    "privacy_check": true,
+    "explorer": "https://amoy.polygonscan.com/tx/0xe358135fc0d5e24b6258e80ea2c3cc49e2bd475405170e611b4cf0f4cd9edc56"
+   },
+   {
+    "n": 2,
+    "key": "set_controller",
+    "kind": "발급기관 관리 계정 교체",
+    "label": "서구청 관리 계정 교체(대구시)",
+    "actor": "대구시 역할(governor) · 운영 계정",
+    "from": "0xDd90aA944f38474F7729F037B5BEFd949C0d3761",
+    "hash": "0x5e719615f26db5bddafd88b95264295f4411dbfea912715aa2ec4753f957daff",
+    "block": 49699603,
+    "timestamp": 1791522078,
+    "status": 1,
+    "outcome": "as_expected",
+    "error": null,
+    "error_message": null,
+    "gas_used": 32009,
+    "gas_limit": 47071,
+    "fee_pol": "0.000960270002016567",
+    "events": [
+     "IssuerControllerChanged"
+    ],
+    "counts": {
+     "IssuerControllerChanged": 1
+    },
+    "privacy_check": true,
+    "explorer": "https://amoy.polygonscan.com/tx/0x5e719615f26db5bddafd88b95264295f4411dbfea912715aa2ec4753f957daff"
+   },
+   {
+    "n": 3,
+    "key": "grant_a",
+    "kind": "지원금 지급",
+    "label": "지원금 지급 — 합성 수급자 A",
+    "actor": "iM뱅크 집행 역할(operator) · 운영 계정",
+    "from": "0xDd90aA944f38474F7729F037B5BEFd949C0d3761",
+    "hash": "0xecde8b785fb168e486677e7971790813733524472a9502dcf3c81f5d5ce17296",
+    "block": 49699605,
+    "timestamp": 1791522080,
+    "status": 1,
+    "outcome": "as_expected",
+    "error": null,
+    "error_message": null,
+    "gas_used": 203182,
+    "gas_limit": 272750,
+    "fee_pol": "0.006095460012800466",
+    "events": [
+     "Granted",
+     "Transfer"
+    ],
+    "counts": {
+     "Granted": 1,
+     "Transfer": 1
+    },
+    "privacy_check": true,
+    "explorer": "https://amoy.polygonscan.com/tx/0xecde8b785fb168e486677e7971790813733524472a9502dcf3c81f5d5ce17296"
+   },
+   {
+    "n": 4,
+    "key": "grant_b",
+    "kind": "지원금 지급",
+    "label": "지원금 지급 — 합성 수급자 B",
+    "actor": "iM뱅크 집행 역할(operator) · 운영 계정",
+    "from": "0xDd90aA944f38474F7729F037B5BEFd949C0d3761",
+    "hash": "0x6ce862477cfe25f6ff22d3c3a03590339e6a1edc1c2c149ca1f42ed6fa8b0f95",
+    "block": 49699607,
+    "timestamp": 1791522082,
+    "status": 1,
+    "outcome": "as_expected",
+    "error": null,
+    "error_message": null,
+    "gas_used": 203182,
+    "gas_limit": 272750,
+    "fee_pol": "0.006095460012800466",
+    "events": [
+     "Granted",
+     "Transfer"
+    ],
+    "counts": {
+     "Granted": 1,
+     "Transfer": 1
+    },
+    "privacy_check": true,
+    "explorer": "https://amoy.polygonscan.com/tx/0x6ce862477cfe25f6ff22d3c3a03590339e6a1edc1c2c149ca1f42ed6fa8b0f95"
+   },
+   {
+    "n": 5,
+    "key": "revoke_a",
+    "kind": "증명 폐기",
+    "label": "증명 폐기 — 새 서구청 관리 계정",
+    "actor": "서구청 관리 계정(새로 분리)",
+    "from": "0x1AB3864317e82915deAb927DFcc9F3ecf5189022",
+    "hash": "0x233e13e046ec9331d1b0377bd6b20ad64c383ada80c232ffb164afc54f1c08c1",
+    "block": 49699609,
+    "timestamp": 1791522084,
+    "status": 1,
+    "outcome": "as_expected",
+    "error": null,
+    "error_message": null,
+    "gas_used": 60478,
+    "gas_limit": 84691,
+    "fee_pol": "0.001814340003810114",
+    "events": [
+     "CredentialRevoked"
+    ],
+    "counts": {
+     "CredentialRevoked": 1
+    },
+    "privacy_check": true,
+    "explorer": "https://amoy.polygonscan.com/tx/0x233e13e046ec9331d1b0377bd6b20ad64c383ada80c232ffb164afc54f1c08c1"
+   },
+   {
+    "n": 6,
+    "key": "pay_revoked",
+    "kind": "결제 거절",
+    "label": "폐기된 증명으로 결제 → 장부 거절",
+    "actor": "제출: 운영 계정(가스 대납) · 서명: 합성 수급자 A",
+    "from": "0xDd90aA944f38474F7729F037B5BEFd949C0d3761",
+    "hash": "0xd78f7a7c5d639df158a2b614d1630c28881f10bae25217783df7dfdca8c974d9",
+    "block": 49699611,
+    "timestamp": 1791522086,
+    "status": 0,
+    "outcome": "as_expected",
+    "error": "CredentialRevoked",
+    "error_message": "폐기된 자격증명입니다. 컨트랙트가 거부했습니다.",
+    "gas_used": 65741,
+    "gas_limit": 150000,
+    "fee_pol": "0.001972230004141683",
+    "events": [],
+    "counts": {},
+    "privacy_check": true,
+    "explorer": "https://amoy.polygonscan.com/tx/0xd78f7a7c5d639df158a2b614d1630c28881f10bae25217783df7dfdca8c974d9"
+   },
+   {
+    "n": 7,
+    "key": "pay_suspended",
+    "kind": "결제 거절",
+    "label": "정지된 가게로 결제 → 장부 거절",
+    "actor": "제출: 운영 계정(가스 대납) · 서명: 합성 수급자 B",
+    "from": "0xDd90aA944f38474F7729F037B5BEFd949C0d3761",
+    "hash": "0x112db0f94f03222cdab3cc7bdf7a15e77a950e338e1887b3acf110ae942adf51",
+    "block": 49699613,
+    "timestamp": 1791522088,
+    "status": 0,
+    "outcome": "as_expected",
+    "error": "MerchantNotAllowed",
+    "error_message": "지정 가맹점이 아니거나 이용이 정지된 가맹점입니다.",
+    "gas_used": 40117,
+    "gas_limit": 150000,
+    "fee_pol": "0.001203510002527371",
+    "events": [],
+    "counts": {},
+    "privacy_check": true,
+    "explorer": "https://amoy.polygonscan.com/tx/0x112db0f94f03222cdab3cc7bdf7a15e77a950e338e1887b3acf110ae942adf51"
+   },
+   {
+    "n": 8,
+    "key": "pay_ok",
+    "kind": "결제",
+    "label": "같은 수급자 B 가 정상 가게에 결제",
+    "actor": "제출: 운영 계정(가스 대납) · 서명: 합성 수급자 B",
+    "from": "0xDd90aA944f38474F7729F037B5BEFd949C0d3761",
+    "hash": "0x8bc87b6cd70c0c8db0df703073d019ebaf1dee3eaed196e8e04268898c1645f4",
+    "block": 49699615,
+    "timestamp": 1791522090,
+    "status": 1,
+    "outcome": "as_expected",
+    "error": null,
+    "error_message": null,
+    "gas_used": 142848,
+    "gas_limit": 192197,
+    "fee_pol": "0.004285440008999424",
+    "events": [
+     "Paid",
+     "Transfer"
+    ],
+    "counts": {
+     "Paid": 1,
+     "Transfer": 1
+    },
+    "privacy_check": true,
+    "explorer": "https://amoy.polygonscan.com/tx/0x8bc87b6cd70c0c8db0df703073d019ebaf1dee3eaed196e8e04268898c1645f4"
+   },
+   {
+    "n": 9,
+    "key": "settle",
+    "kind": "가맹점 정산",
+    "label": "가맹점 정산",
+    "actor": "iM뱅크 집행 역할(operator) · 운영 계정",
+    "from": "0xDd90aA944f38474F7729F037B5BEFd949C0d3761",
+    "hash": "0xbd7d7dfde238abaeb1e4ebe18da869aca1bf527f94a0b4f47311aff04cc1f0a7",
+    "block": 49699617,
+    "timestamp": 1791522092,
+    "status": 1,
+    "outcome": "as_expected",
+    "error": null,
+    "error_message": null,
+    "gas_used": 27092,
+    "gas_limit": 45734,
+    "fee_pol": "0.000812760001706796",
+    "events": [
+     "Settled"
+    ],
+    "counts": {
+     "Settled": 1
+    },
+    "privacy_check": true,
+    "explorer": "https://amoy.polygonscan.com/tx/0xbd7d7dfde238abaeb1e4ebe18da869aca1bf527f94a0b4f47311aff04cc1f0a7"
+   }
+  ],
+  "checks": [
+   {
+    "key": "operator_cannot_revoke",
+    "label": "관리 계정 교체 뒤 운영 계정(은행·대구시 겸)이 폐기를 시도하면",
+    "how": "eth_call 시뮬레이션(거래 없음)",
+    "at_block": 49699603,
+    "expected": "NotIssuerController",
+    "result": "NotIssuerController",
+    "message": "이 발급기관의 폐기 권한이 없습니다.",
+    "as_expected": true
+   }
+  ],
+  "accounts": {
+   "operator": {
+    "address": "0xDd90aA944f38474F7729F037B5BEFd949C0d3761",
+    "role": "운영 계정(대구시·iM뱅크 역할 겸)"
+   },
+   "issuer_controller": {
+    "address": "0x1AB3864317e82915deAb927DFcc9F3ecf5189022",
+    "role": "서구청 관리 계정(새로 분리)"
+   },
+   "beneficiary_a": {
+    "address": "0x35fE4680584D9dB8a2CE46F81BF2aC77481059e8",
+    "role": "합성 수급자 A — 증명이 폐기된다"
+   },
+   "beneficiary_b": {
+    "address": "0x2B0c22601d8782BFf9D20e2848Eb2db6711a5a51",
+    "role": "합성 수급자 B — 증명이 유효하다"
+   }
+  },
+  "merchants": {
+   "active": {
+    "address": "0x94ff97c102d57f625B2bE37A64936943088947dC",
+    "shop_id": "22110008",
+    "note": "화이트리스트에 있고 이용 가능, 정산 대기액 0원이던 가게"
+   },
+   "suspended": {
+    "address": "0x64949870511f501000455A861447a03C7298c7D9",
+    "shop_id": null,
+    "suspended_by_tx": "0x08e42ee665f196c98a314d2ee4fa86f821bcb32f96ab9366a72678648472573f",
+    "note": "기존 시험망 기록에서 이용 정지된 가게 — 배포 화이트리스트(deployments) 밖, 시연 중 체인에 등록된 가게"
+   }
+  },
+  "final_state": {
+   "at_block": 49699617,
+   "issuer_controller": "0x1AB3864317e82915deAb927DFcc9F3ecf5189022",
+   "a_revoked": true,
+   "b_revoked": false,
+   "a_balance": 18000,
+   "a_nonce": 0,
+   "b_balance": 10000,
+   "b_nonce": 1,
+   "merchant_ok_receivable": 0,
+   "merchant_suspended_active": false,
+   "controller_balance_pol": "0.008185659996189886",
+   "operator_balance_pol": "0.62998921699262415"
+  },
+  "limits": [
+   "Polygon Amoy 테스트넷 기록이다 — 실제 자산·실제 수급자 없음. 수급자 A·B 는 운영 키에서 유도한 합성 주소다.",
+   "서구청 관리 계정의 키는 운영 키에서 유도했다 — 장부 위의 권한(주소)은 나뉘었지만 키 보관은 나뉘지 않았다. 실제 운영에서는 서구청이 자기 키를 따로 보관한다.",
+   "대구시(governor)와 iM뱅크 집행(operator)은 여전히 같은 계정이다. 이번 보강이 나눈 것은 서구청 폐기 권한뿐이다.",
+   "합의 전 설계다. 은행 단독 재연결(rebind) 구멍은 이 보강으로 막히지 않는다 — 계약을 고쳐야 한다."
+  ]
+ }
 };

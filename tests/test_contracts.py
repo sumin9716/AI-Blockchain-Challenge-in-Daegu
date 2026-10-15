@@ -514,3 +514,94 @@ def test_eip712_domain_matches_domain_separator(env):
     typed = chain.payment_typed_data(Account.create().address, merchant_address("x"), 1, int(time.time()) + 60, b"\0" * 32)
     assert (typed["domain"]["name"], typed["domain"]["version"], typed["domain"]["chainId"], typed["domain"]["verifyingContract"]) \
         == (name, version, chain_id, verifying)
+
+
+# ── 은행 단독 권한 구멍 — 고칠 설계는 docs/presentation/design_bank_hole.json ──
+# 아래 두 시험은 '고친 뒤에 맞아야 할 동작'(은행 열쇠 하나로는 장부가 거절)을 적었다. 지금 계약은 은행(operator) 열쇠 하나로
+# 공격이 끝까지 통과하므로 xfail 로 기록된다. 계약을 고쳐 공격이 거절되면 XPASS 가 나고, strict 라 실패로 잡힌다 —
+# 그때 이 표시를 지우고, 승인 서명을 넣은 정상 경로 시험(test_rebind_* · 지급 시험들)을 함께 고친다.
+# xfail 로 인정하는 실패는 마지막 assert(공격이 통과했다) 하나뿐이다(raises=AssertionError). 준비·관찰 단계가 어긋나면
+# step() 이 pytest.fail 로, 고친 뒤 rebind·grant 인자가 늘어 생기는 ABI 불일치는 web3 예외로 그대로 실패한다 —
+# 그 경우 아래 호출을 '구청 승인 서명 없이(빈 서명)' 보내는 형태로 고친다.
+
+BANK_ONLY_HOLE = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="은행 단독 권한 구멍 — 고칠 설계는 docs/presentation/design_bank_hole.json"
+           "(지급·재연결은 은행 + 구청 EIP-712 승인 서명 둘 다 · 재연결 전 이전 증명 폐기 확인 · 가맹점 목록은 대구시 권한)",
+)
+
+
+def step(ok, what):
+    """구멍 재현의 준비·관찰 단계 확인. AssertionError 가 아니라 pytest.fail 로 내서 xfail 로 숨지 않게 한다."""
+    if not ok:
+        pytest.fail(f"구멍 재현 단계가 예상과 다르다: {what}", pytrace=False)
+
+
+def bank_alone(chain, label, fn):
+    """은행(operator) 열쇠 하나로 보낸 거래가 장부를 통과했으면 True, 이름 있는 사유로 거절되면 False."""
+    try:
+        chain.transact(label, fn, "operator")
+    except ChainError:
+        return False
+    return True
+
+
+def refused(fn):
+    """거절 사유 코드(통과하면 None)."""
+    try:
+        fn()
+    except ChainError as e:
+        return e.code
+    return None
+
+
+@BANK_ONLY_HOLE
+def test_bank_alone_cannot_revive_revoked_credential_by_rebind(env):
+    """구청이 폐기한 증명 → 은행 혼자 rebind 로 새 지갑에 재연결 → 결제 성공.
+
+    새 상태 번호 777 은 구청이 발급한 적이 없다. 장부에는 발급대장이 없어 777 이 진짜 재발급분인지 모르고,
+    재연결에 구청이 끼지 않는다(PurposeVoucher.sol rebind — '이전 증명 폐기 확인은 집행기관 절차' 주석).
+    영상 ③ 의 재연결은 구청이 새로 발급한 증명으로 한 정상 경로였지만, 장부는 같은 호출을 이 경우와 구분하지 못한다."""
+    chain, shop, kid = env
+    r, v = chain.registry.functions, chain.voucher.functions
+    gu_tx_before = chain.w3.eth.get_transaction_count(chain.roles["issuer"])
+    chain.transact("지급", v.grant(kid.address, 50_000, ISSUER, 42, NULL1, THUMB), "operator")
+    pay(chain, kid, shop, 5_000)
+    chain.transact("구청 폐기(자격 상실)", r.revoke(ISSUER, 42), "issuer")
+    step(refused(lambda: pay(chain, kid, shop, 1_000)) == "CredentialRevoked", "폐기 직후 결제는 장부가 거절")
+
+    new_wallet = Account.create()
+    step(not r.isRevoked(ISSUER, 777).call(), "발급된 적 없는 777 번은 폐기 비트가 꺼져 있다")
+    rebound = bank_alone(chain, "은행 단독 재연결", v.rebind(NULL1, new_wallet.address, 777, THUMB))
+    if rebound:  # 지금 계약: 끝까지 통과한다 — 아래는 그 결과를 그대로 적은 것
+        pay(chain, new_wallet, shop, 9_000)
+        step(v.balanceOf(new_wallet.address).call() == 36_000 and v.receivable(shop).call() == 14_000,
+             "새 지갑에서 9,000원 결제 — 남은 잔액 36,000원, 가맹점 정산 대기 14,000원")
+        step(v.totalSupply().call() == 36_000, "새 돈은 안 찍혔다 — 끝난 자격의 잔액이 되살아났을 뿐")
+        step(chain.w3.eth.get_transaction_count(chain.roles["issuer"]) == gu_tx_before + 1, "구청이 한 일은 폐기 1건뿐")
+    assert not rebound, "은행 열쇠 하나로 구청이 폐기한 자격의 잔액을 새 지갑에 다시 연결했고, 그 지갑에서 결제까지 됐다"
+
+
+@BANK_ONLY_HOLE
+def test_bank_alone_cannot_grant_with_made_up_nullifier(env):
+    """구청 발급 없이 은행이 지어낸 가명 번호로 grant — 번호만 바꾸면 상한 없이 발행되고 결제·정산 대상이 된다.
+
+    AlreadyGranted 는 같은 가명 번호의 두 번째 지급만 막는다. 상태 번호·서명키 지문은 공개 기록(IssuerRegistered)에서
+    얻을 수 있어, 장부가 보는 조건(발급기관 활성 · 키 신뢰 · 폐기 비트 꺼짐)을 은행 혼자 모두 맞출 수 있다."""
+    chain, shop, _ = env
+    v = chain.voucher.functions
+    gu_tx_before = chain.w3.eth.get_transaction_count(chain.roles["issuer"])
+    bank_wallet = Account.create()  # 은행이 쥔 주소 — 어느 가구의 지갑도 아니다
+    holders = [bank_wallet] + [Account.create() for _ in range(2)]
+    granted = [
+        bank_alone(chain, f"은행 단독 지급 {i + 1}",
+                   v.grant(h.address, 50_000, ISSUER, 900_000 + i, to_bytes32(f"은행이 지어낸 번호|{i}"), THUMB))
+        for i, h in enumerate(holders)
+    ]
+    if granted[0]:  # 지금 계약: 세 번 모두 통과한다 — 아래는 그 결과를 그대로 적은 것
+        step(v.totalSupply().call() == 50_000 * sum(granted), "지어낸 번호마다 50,000원씩 발행")
+        pay(chain, bank_wallet, shop, 9_000)
+        step(v.receivable(shop).call() == 9_000, "지정 가맹점의 정산(원화 지급) 대상이 됐다")
+        step(chain.w3.eth.get_transaction_count(chain.roles["issuer"]) == gu_tx_before, "구청 거래 0건")
+    assert not any(granted), f"구청이 발급하지 않은 가명 번호 {sum(granted)}개로 {50_000 * sum(granted):,}원이 발행됐다"

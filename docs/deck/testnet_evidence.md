@@ -37,3 +37,29 @@
 | 증명 폐기 | 1 | 60,478 |
 | 재발급 증명에 잔액 연결 | 2 | 380,660 |
 | 가맹점 이용 정지 | 1 | 32,000 |
+
+## 보강 회차 — 구청 폐기를 장부가 직접 거절 (2026-10-09)
+
+- 상태: complete · 거래 9건(성공 7 · 거절 2) · 총 가스 795,649 · 수수료 0.0239 POL · 개인정보 검사 9/9 통과
+- 서구청 관리 계정: `0xDd90aA944f38474F7729F037B5BEFd949C0d3761` → `0x1AB3864317e82915deAb927DFcc9F3ecf5189022`
+- 기간: 2026-10-09 14:01:16 → 2026-10-09 14:01:32 (블록 49699601 → 49699617)
+- 출처: scripts/amoy_reinforce.py 기록(docs/deck/testnet_reinforce.json). 위 기본 기록 표는 그대로다.
+- 확인 — eth_call 시뮬레이션(거래 없음): 관리 계정 교체 뒤 운영 계정(은행·대구시 겸)이 폐기를 시도하면 → NotIssuerController
+
+| 순서 | 단계 | 보낸 계정 | 결과 | 블록 | 시각(KST) | 가스 | Polygonscan 링크 |
+|---|---|---|---|---|---|---|---|
+| 1 | 서구청 관리 계정에 가스비 송금<br>`0xe358135fc0d5e24b6258e80ea2c3cc49e2bd475405170e611b4cf0f4cd9edc56` | `0xDd90aA944f38474F7729F037B5BEFd949C0d3761`<br>운영 계정(대구시·iM뱅크 역할 겸) | 성공 | 49699601 | 2026-10-09 14:01:16 | 21,000 | [0xe358135f…9edc56](https://amoy.polygonscan.com/tx/0xe358135fc0d5e24b6258e80ea2c3cc49e2bd475405170e611b4cf0f4cd9edc56) |
+| 2 | 서구청 관리 계정 교체(대구시)<br>`0x5e719615f26db5bddafd88b95264295f4411dbfea912715aa2ec4753f957daff` | `0xDd90aA944f38474F7729F037B5BEFd949C0d3761`<br>대구시 역할(governor) · 운영 계정 | 성공 (IssuerControllerChanged) | 49699603 | 2026-10-09 14:01:18 | 32,009 | [0x5e719615…57daff](https://amoy.polygonscan.com/tx/0x5e719615f26db5bddafd88b95264295f4411dbfea912715aa2ec4753f957daff) |
+| 3 | 지원금 지급 — 합성 수급자 A<br>`0xecde8b785fb168e486677e7971790813733524472a9502dcf3c81f5d5ce17296` | `0xDd90aA944f38474F7729F037B5BEFd949C0d3761`<br>iM뱅크 집행 역할(operator) · 운영 계정 | 성공 (Granted, Transfer) | 49699605 | 2026-10-09 14:01:20 | 203,182 | [0xecde8b78…e17296](https://amoy.polygonscan.com/tx/0xecde8b785fb168e486677e7971790813733524472a9502dcf3c81f5d5ce17296) |
+| 4 | 지원금 지급 — 합성 수급자 B<br>`0x6ce862477cfe25f6ff22d3c3a03590339e6a1edc1c2c149ca1f42ed6fa8b0f95` | `0xDd90aA944f38474F7729F037B5BEFd949C0d3761`<br>iM뱅크 집행 역할(operator) · 운영 계정 | 성공 (Granted, Transfer) | 49699607 | 2026-10-09 14:01:22 | 203,182 | [0x6ce86247…8b0f95](https://amoy.polygonscan.com/tx/0x6ce862477cfe25f6ff22d3c3a03590339e6a1edc1c2c149ca1f42ed6fa8b0f95) |
+| 5 | 증명 폐기 — 새 서구청 관리 계정<br>`0x233e13e046ec9331d1b0377bd6b20ad64c383ada80c232ffb164afc54f1c08c1` | `0x1AB3864317e82915deAb927DFcc9F3ecf5189022`<br>서구청 관리 계정(새로 분리) | 성공 (CredentialRevoked) | 49699609 | 2026-10-09 14:01:24 | 60,478 | [0x233e13e0…1c08c1](https://amoy.polygonscan.com/tx/0x233e13e046ec9331d1b0377bd6b20ad64c383ada80c232ffb164afc54f1c08c1) |
+| 6 | 폐기된 증명으로 결제 → 장부 거절<br>`0xd78f7a7c5d639df158a2b614d1630c28881f10bae25217783df7dfdca8c974d9` | `0xDd90aA944f38474F7729F037B5BEFd949C0d3761`<br>제출: 운영 계정(가스 대납) · 서명: 합성 수급자 A | 거절 — CredentialRevoked | 49699611 | 2026-10-09 14:01:26 | 65,741 | [0xd78f7a7c…c974d9](https://amoy.polygonscan.com/tx/0xd78f7a7c5d639df158a2b614d1630c28881f10bae25217783df7dfdca8c974d9) |
+| 7 | 정지된 가게로 결제 → 장부 거절<br>`0x112db0f94f03222cdab3cc7bdf7a15e77a950e338e1887b3acf110ae942adf51` | `0xDd90aA944f38474F7729F037B5BEFd949C0d3761`<br>제출: 운영 계정(가스 대납) · 서명: 합성 수급자 B | 거절 — MerchantNotAllowed | 49699613 | 2026-10-09 14:01:28 | 40,117 | [0x112db0f9…2adf51](https://amoy.polygonscan.com/tx/0x112db0f94f03222cdab3cc7bdf7a15e77a950e338e1887b3acf110ae942adf51) |
+| 8 | 같은 수급자 B 가 정상 가게에 결제<br>`0x8bc87b6cd70c0c8db0df703073d019ebaf1dee3eaed196e8e04268898c1645f4` | `0xDd90aA944f38474F7729F037B5BEFd949C0d3761`<br>제출: 운영 계정(가스 대납) · 서명: 합성 수급자 B | 성공 (Paid, Transfer) | 49699615 | 2026-10-09 14:01:30 | 142,848 | [0x8bc87b6c…1645f4](https://amoy.polygonscan.com/tx/0x8bc87b6cd70c0c8db0df703073d019ebaf1dee3eaed196e8e04268898c1645f4) |
+| 9 | 가맹점 정산<br>`0xbd7d7dfde238abaeb1e4ebe18da869aca1bf527f94a0b4f47311aff04cc1f0a7` | `0xDd90aA944f38474F7729F037B5BEFd949C0d3761`<br>iM뱅크 집행 역할(operator) · 운영 계정 | 성공 (Settled) | 49699617 | 2026-10-09 14:01:32 | 27,092 | [0xbd7d7dfd…c1f0a7](https://amoy.polygonscan.com/tx/0xbd7d7dfde238abaeb1e4ebe18da869aca1bf527f94a0b4f47311aff04cc1f0a7) |
+
+한계
+- Polygon Amoy 테스트넷 기록이다 — 실제 자산·실제 수급자 없음. 수급자 A·B 는 운영 키에서 유도한 합성 주소다.
+- 서구청 관리 계정의 키는 운영 키에서 유도했다 — 장부 위의 권한(주소)은 나뉘었지만 키 보관은 나뉘지 않았다. 실제 운영에서는 서구청이 자기 키를 따로 보관한다.
+- 대구시(governor)와 iM뱅크 집행(operator)은 여전히 같은 계정이다. 이번 보강이 나눈 것은 서구청 폐기 권한뿐이다.
+- 합의 전 설계다. 은행 단독 재연결(rebind) 구멍은 이 보강으로 막히지 않는다 — 계약을 고쳐야 한다.

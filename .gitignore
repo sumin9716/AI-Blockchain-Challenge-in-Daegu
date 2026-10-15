@@ -17,3 +17,17 @@ docs/proposal/.render.html
 docs/forms/*
 !docs/forms/원본_붙임1-4_참가제출서류.hwpx
 !docs/forms/붙임1-3_참가신청서류_작성본.hwpx
+
+# 발표 15분판 산출물: 형식이 '발표 10분 + 질의응답 5분'으로 확정돼 저장소에 두지 않는다 (DECK_MINUTES=15 node docs/presentation/build_deck.js 로 다시 만든다)
+docs/presentation/대구증명지갑_발표_15분.pptx
+docs/presentation/대구증명지갑_발표_15분.pdf
+docs/presentation/발표대본_15분.md
+
+# 외부 라벨 벤치마크 데이터(scripts/eval_external.py --data-dir / EXTDATA_DIR) — 저장소에 넣지 않는다
+extdata/
+
+# LLM 레드팀 생성기 자가 점검 중의 임시 후보 파일 (scripts/llm_redteam_gen.py 가 통과하면 이름을 바꾸고, 실패하면 지운다)
+docs/ai/llm/patterns/_cand_*
+
+# 앱(AI 복지 매칭)의 Claude 사용량 원장 — 연구 원장(docs/ai/llm/usage_ledger.jsonl)과 따로 둔다(app/llm_client.app_ledger_path)
+var/

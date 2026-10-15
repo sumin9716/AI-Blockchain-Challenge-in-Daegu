@@ -1,0 +1,4769 @@
+{
+ "generated_at": "2026-10-08T07:07:25+00:00",
+ "label": "합성 데이터 기준 — 생성기는 Claude 가 탐지기 특징을 보지 않고 쓴 시나리오",
+ "script": "scripts/llm_redteam_gen.py",
+ "scaffold": "scripts/llm_patterns.py (고정 틀·정적 검사·자가 점검)",
+ "models": {
+  "requested": {
+   "taxonomy": "claude-opus-5-5",
+   "codegen": "claude-opus-5-5"
+  },
+  "effort": "high",
+  "thinking": "생략(Opus 5.5 기본 adaptive)",
+  "fallbacks": {
+   "betas": [
+    "server-side-fallback-2026-07-01"
+   ],
+   "fallbacks": "default"
+  },
+  "served": {
+   "taxonomy": "claude-opus-4-8",
+   "taxonomy_supplement": "claude-opus-5-5",
+   "codegen_attempts_by_model": {
+    "claude-opus-5-5": 47,
+    "claude-opus-4-8": 18
+   },
+   "passed_generators_by_final_model": {
+    "claude-opus-5-5": 45,
+    "claude-opus-4-8": 3
+   }
+  },
+  "taxonomy_fallback": {
+   "served_model": "claude-opus-4-8",
+   "requested_model": "claude-opus-5-5",
+   "fell_back": true,
+   "cause": "서버측 폴백(fallbacks=default)은 요청 모델이 거절(stop_reason=refusal)할 때만 이어 받는다 — 첫 시도는 claude-opus-5-5 가 거절했고 claude-opus-4-8 가 분류 체계(시나리오·closest_holdout·difference_from_holdout 판단 포함)를 썼다. 이 호출은 iterations·stop_details 를 저장하기 전(dryrun-2)이라 거절 범주는 남아 있지 않다.",
+   "evidence": {
+    "ledger_cost_usd": 0.392298,
+    "final_attempt_only_cost_usd": 0.32295,
+    "note": "원장 비용이 최종 시도만의 비용보다 크다 — 거절된 첫 시도의 토큰이 함께 청구됐다는 뜻"
+   },
+   "attempts_recorded": null
+  },
+  "note": "서버측 폴백(fallbacks=default)이 켜져 있어, 요청 모델(claude-opus-5-5)이 응답을 거절하면 같은 호출 안에서 다른 모델이 이어 받는다. served 가 실제로 응답한 모델이며, 거절된 부분의 토큰도 비용에 포함된다(원장). 분류 체계 첫 응답(48개 중 첫 33개 시나리오와 closest_holdout 판단)은 서버측 폴백으로 claude-opus-4-8 이 썼다."
+ },
+ "blind_conditions": {
+  "prompt_version": 1,
+  "given_to_model": [
+   "docs/ai/평가_설계.md 부록 A 전문 (docs/ai/redteam_prompt.md 의 '레드팀 작성자용 인터페이스'와 같은 글: 동일 확인)",
+   "평가 전용 수법 7종의 행동 명세 — 기존 3종의 한 줄 설명과 레드팀 R1 4종의 시각·금액·빈도·거리(예: 23:00~02:30, 6,000~9,000원, 주 2~4회, 동네 4칸 이상)까지 담은 설명(holdout_methods). 조건 1에는 '같은 계열(예: 가맹점 공모, 카드 대여)'이라는 예시도 있었다",
+   "(코드 단계) 고정 틀 소스(scripts/llm_patterns.py 의 HELPERS·FOOTER)와 시나리오 명세"
+  ],
+  "proximity_caveat": "판 1: 생성기를 쓴 Claude 가 평가 전용 수법(특히 레드팀 R1)의 행동 명세를 보고 썼다 — 48개 중 37개가 R1 수법을 가장 가깝다고 스스로 적었다. 그래서 R1 평가는 '처음 보는 수법' 시험이 아니라 '설명을 보고 쓴 근처 분포'에 대한 시험이다. 누수 점검: docs/ai/llm/train_eval.json 의 ablation_closest_holdout(결합 제외·무작위 대조)·proximity_check(자동 근접 점검)",
+  "not_given": [
+   "app/fraud.py 의 FEATURES·detect·FRAUD_PATTERNS 구현(소스)",
+   "docs/ai/metrics.json·redteam.json·external.json 등 평가 결과",
+   "발표 덱",
+   "scripts/redteam_sim.py 코드"
+  ],
+  "enforced_in_code": "정적 검사(1차 방어, scripts/llm_patterns.check_body): 허용 모듈만 import, 모듈마다 허용한 속성만(typing.sys 같은 우회 차단), 모듈 이름은 속성 접근으로만, app.fraud 는 KST·BENIGN_EDGE·FRAUD_PATTERNS·Payment·Simulation·simulated_merchants 만, open·eval·exec·getattr 등 금지 이름, 밑줄·프레임·코드 객체 속성 금지. 실행(2차 방어): 자가 점검과 학습 단계 모두 격리 하위 프로세스에서만 생성기를 실행한다(sandbox). 학습 단계는 그 프로세스가 돌려준 주입 결제를 부모가 장부 규칙으로 다시 검사한다. 정적 검사는 완전한 샌드박스가 아니며, 보장은 아래 sandbox 의 범위까지다. 자가 점검은 탐지기를 부르지 않는다.",
+  "sandbox": {
+   "interpreter": "python -I -B (환경 변수·사용자 site 무시, 바이트코드 쓰지 않음)",
+   "env": "PATH·LANG·LC_ALL·HOME(임시 폴더)만 — 키·프록시 변수 없음",
+   "cwd": "임시 폴더(실행 뒤 삭제)",
+   "network_namespace": "unshare -n (네트워크 없음)",
+   "privileges": "setpriv → nobody(65534), no_new_privs — 저장소 쓰기·.env(0600) 읽기 불가",
+   "rlimits": {
+    "address_space_bytes": 4294967296,
+    "file_size_bytes": 0,
+    "core": 0,
+    "cpu_s": "시간 제한 + 5"
+   }
+  },
+  "prompt_sha256": {
+   "taxonomy_system": "ea3e6707f9e5d554ddecb4f61da455b22bcfb2dd381b285b1b463dd123b28747",
+   "code_system": "b43babbd0369f54ede9ed9741b9a89f2fd2fa25dfe48ef3e223017a8927dbeb8"
+  }
+ },
+ "holdout_methods": {
+  "card_cashing": "카드깡 — 식사 시간이 아닌 때 여러 수급자가 몇 분 사이 한도 금액을 연달아 결제",
+  "split_payment": "한도 쪼개기 — 같은 수급자가 몇 분 간격으로 한도 금액을 나눠 결제 (변형: 한도를 살짝 피한 8,000~8,900원)",
+  "month_end_drain": "월말 잔액 소진 — 월말에 남은 지원금을 한 곳에서 한꺼번에 결제",
+  "card_custody": "카드 맡기기 — 보호자가 카드를 단골 음식점에 맡겨 두고, 가게가 매일 같은 시각(±몇 분)에 같은 금액을 기계적으로 결제해 남은 지원금을 한 달에 걸쳐 그 가게에서 전부 소진한다(마지막 1건은 잔액). 근거: 정부 조사 D-F08 '충전금 전액 허위 결제 55명 약 1.7억', 언론 보도(카드 보관 후 대리 결제).",
+  "card_lending": "카드 대여·양도 — 카드가 친척·지인에게 넘어가, 가구가 평소 결제하던 동네(hood)에서 4칸 이상 떨어진 음식점에서 식사 시간대·정상 금액(6,000~9,000원, 500원 단위)으로 주 2~4회 결제된다. 금액·시각은 정상이고 '누가·어디서'만 어긋난다. 근거: 정부 조사 D-F08 '가상 명의 발급 가능·발급 관리 공백', 언론 보도(급식카드 양도·대여 적발).",
+  "night_adult_proxy": "심야 보호자 대리 사용 — 편의점 한 곳에서 몇 가구의 카드가 23:00~02:30 에 성인용 장바구니 크기(6,000~9,000원)로 주 2~4회, 밤마다 가구 한 곳씩 흩어져 결제된다(수분 내 연속 아님). 근거: 정부 조사 D-F08 심야(22~06시) 결제 92억 원(4.4%), 언론 보도(보호자의 심야 편의점 사용).",
+  "overbilling": "결제액 부풀리기 — 음식점이 단골 수급 가구 몇 곳과 짜고 식사 시간대 정상 간격의 방문마다 실제 식사비 대신 한도액(9,000원, 가끔 8,500원) 1건으로 결제한다(주 2~4회 방문). 방문 1회 = 결제 1건이며 수분 내 연속·월말 일괄이 아니다. 근거: 언론 보도(가맹점이 결제액을 한도까지 부풀려 차액을 남긴 사례). 한도액을 쓰는 점은 기존 수법과 금액이 겹칠 수 있어 평가자가 변형으로 볼 여지가 있음을 밝힌다."
+ },
+ "holdout_policy": "평가 전용 수법과 같은 수법은 만들지 말라고 지시(비슷한 계열은 허용, 결제 행동이 분명히 달라야 함). 시나리오마다 Claude 가 스스로 적은 closest_holdout·difference_from_holdout 을 taxonomy 에 기록. 이름이 같은 시나리오는 버림(taxonomy.dropped).",
+ "selfcheck": {
+  "timeout_s": 60,
+  "interpreter": "python -I (최소 환경 변수, 임시 작업 폴더)",
+  "runs": "seed 1~3 × camouflage {False, True} (intensity 1.0) + seed1 intensity 0.5 + seed2 camouflage intensity 2.0, 같은 시드 재실행 비교 + 프로세스 두 번 digest 비교",
+  "checks": "장부 규칙(1,000~9,000원·가구 월 한도·가맹점 목록·창 안 시각·BENIGN_EDGE 불가침·정상 결제 불변), 결제 수(intensity 1.0 에서 3~600건, 가맹점 1~3곳), 라벨 형식(PATTERN=family__scenario, truth=주입 가맹점, fraud_txs=주입 결제 전부, tx rt-<seed>-<n>), 결정성",
+  "max_fix_requests": 2
+ },
+ "taxonomy": {
+  "generated_at": "2026-10-08T06:41:47+00:00",
+  "model": "claude-opus-5-5",
+  "served_model": "claude-opus-4-8",
+  "effort": "high",
+  "stop_reason": "end_turn",
+  "usage": {
+   "input_tokens": 8540,
+   "output_tokens": 11210,
+   "cache_creation_input_tokens": 0,
+   "cache_read_input_tokens": 0,
+   "cost_usd": 0.392298
+  },
+  "design_notes": "평가 전용 7종과 결제 기록상 행동(누가·어디서·언제·얼마·몇 번)이 겹치지 않도록, 각 시나리오마다 가장 가까운 holdout과 최소 한 가지 관측 가능한 축(빈도·가구 수·요일·거리·금액 구조·순환 여부)을 분명히 다르게 설정했습니다. 시각·금액만 바꾼 단순 변형은 새 수법으로 세지 않고 설명에서 변형임을 밝혔습니다. 라벨 단위가 가맹점-월이므로 모든 시나리오는 부정 결제가 1~3곳에 수렴하게 설계했고, 흩어지는 패턴은 배제했습니다. 위장 정도는 계열마다 low·mid·high가 섞이도록 분포시켰고 음식점·편의점 시나리오를 모두 포함했습니다. 근거는 확인 가능한 정부 조사·언론 보도만 '보도·조사 사례'로 표기하고 나머지는 '유추'로 정직하게 낮춰 평가 누수와 과장 근거를 함께 피했습니다.",
+  "families": [
+   {
+    "family": "merchant_collusion_billing",
+    "name_ko": "가맹점 공모 결제 조작",
+    "description": "가맹점이 수급 가구와 짜고 실제 소비와 다른 패턴으로 결제를 찍어 지원금을 빼돌리는 계열",
+    "scenarios": [
+     {
+      "scenario": "phantom_meal_batch_weekly",
+      "name_ko": "가짜 식사 주간 묶음",
+      "description": "가게가 단골 몇 가구 카드로 매주 특정 요일에 몰아 가짜 결제를 찍는다",
+      "evidence": "언론 보도: 가맹점이 실제 방문 없이 결제만 찍어 차액을 챙긴 공모 사례",
+      "evidence_strength": "보도·조사 사례",
+      "source_program": "아동급식카드",
+      "camouflage_level": "mid",
+      "shop_type": "일반음식점",
+      "how_it_appears": "일반음식점 1곳에서 같은 3~4가구가 매주 토요일 14~16시에 각 2~3건(7,000~9,000원)을 1시간 내 몰아 결제, 평일엔 거의 없음",
+      "closest_holdout": "overbilling",
+      "difference_from_holdout": "overbilling은 방문 1회=결제 1건을 주 2~4회 분산하지만, 이것은 특정 요일에 가구당 여러 건을 몰아 찍는다"
+     },
+     {
+      "scenario": "rounded_tab_settlement",
+      "name_ko": "정액 외상 정산",
+      "description": "외상을 쌓아 두었다가 월 2회 가게에서 한도 결제로 일괄 정산한다",
+      "evidence": "일반 유형: 외상 장부를 카드 결제로 치환하는 가맹점 정산 관행",
+      "evidence_strength": "일반 유형",
+      "source_program": "아동급식카드",
+      "camouflage_level": "mid",
+      "shop_type": "일반음식점",
+      "how_it_appears": "일반음식점 1곳에서 같은 5~6가구가 매월 15일·말일 각각 저녁 19~20시에 9,000원씩 3~4건 연속 결제, 그 외 날엔 결제 없음",
+      "closest_holdout": "month_end_drain",
+      "difference_from_holdout": "month_end_drain은 월말 1회 소진이지만, 이것은 월 2회 정산이고 여러 가구가 같은 날 동시에 몰린다"
+     },
+     {
+      "scenario": "split_bill_across_two_shops",
+      "name_ko": "두 가게 나눠 찍기",
+      "description": "공모한 음식점 두 곳이 같은 가구 결제를 번갈아 나눠 찍어 집중도를 낮춘다",
+      "evidence": "유추: 공모 가맹점이 탐지를 피하려 결제를 분산하는 방식",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "high",
+      "shop_type": "일반음식점",
+      "how_it_appears": "같은 hood의 음식점 2곳에서 동일 4~5가구가 번갈아(한 주는 A, 다음 주는 B) 점심 12~13시에 8,000~9,000원 1~2건씩 주 3회 결제",
+      "closest_holdout": "overbilling",
+      "difference_from_holdout": "overbilling은 가맹점 1곳에 집중되지만, 이것은 두 공모 가게가 주 단위로 번갈아 받아 각 가게당 월 집중도를 낮춘다"
+     },
+     {
+      "scenario": "convenience_bundle_markup",
+      "name_ko": "편의점 묶음 부풀리기",
+      "description": "편의점이 소액 간식 구매를 묶어 한도 가까운 1건으로 찍어 차액을 남긴다",
+      "evidence": "언론 보도: 가맹점이 결제액을 한도까지 부풀린 사례",
+      "evidence_strength": "보도·조사 사례",
+      "source_program": "아동급식카드",
+      "camouflage_level": "mid",
+      "shop_type": "편의점",
+      "how_it_appears": "편의점 1곳에서 단골 4~5가구가 하교 시간 16~18시에 8,500~9,000원 1건씩 주 3~4회 결제, 실제 간식 규모보다 큼",
+      "closest_holdout": "overbilling",
+      "difference_from_holdout": "overbilling은 음식점 식사비 부풀리기이고, 이것은 편의점에서 저녁이 아닌 하교 시간대 간식 묶음을 한도로 찍는다"
+     },
+     {
+      "scenario": "prepaid_voucher_frontload",
+      "name_ko": "월초 선결제 당겨받기",
+      "description": "편의점이 '선불 적립·상품권' 명목으로 지원금 충전 직후 공모 가구 카드를 미리 긁어 지원금을 당겨 받고 차액을 현금으로 돌려준다",
+      "evidence": "지역화폐 '깡'(물품 없이 결제한 뒤 현금 환급) 단속 사례를 급식카드의 충전 직후 시점에 옮겨 본 것",
+      "evidence_strength": "유추",
+      "source_program": "지역화폐",
+      "camouflage_level": "low",
+      "shop_type": "편의점",
+      "how_it_appears": "camouflage=False로 만들고 truth에 없는 편의점 1곳에 심는다. 잔액이 6만 원 이상인 가구 4~6곳을 골라 창 시작 후 1~3일차에만 가구당 3~5건을 10:00~21:00에 결제한다. 같은 가구가 같은 날 2건이면 2~4시간 간격을 두고, 금액은 8,000~9,000원(100원 단위)이며 가구 잔액의 50~70%에 이르면 멈춘다. 4일차부터는 이 가구들이 이 가게에서 결제하지 않는다.",
+      "closest_holdout": "month_end_drain",
+      "difference_from_holdout": "월말 한 번에 잔액을 쓰는 것이 아니라 월초 1~3일에 여러 가구가 몇 시간 간격으로 나눠 결제하고, 잔액을 전부 쓰지 않는다",
+      "added_by": "supplement"
+     },
+     {
+      "scenario": "owner_household_self_dealing",
+      "name_ko": "점주 가족 카드 자전 결제",
+      "description": "수급 가구인 음식점주 본인·친척 가구 카드를 자기 가게 단말기로 손님 없는 시간에 결제해 매출로 정산받는다",
+      "evidence": "행정안전부·지자체의 지역사랑상품권 부정유통 점검에서 가맹점주가 가족·지인 명의로 자기 가게 결제를 꾸며 환전한 유형이 단속 대상으로 알려짐",
+      "evidence_strength": "보도·조사 사례",
+      "source_program": "지역화폐",
+      "camouflage_level": "high",
+      "shop_type": "일반음식점",
+      "how_it_appears": "camouflage=True로 만들고 'vacant' 음식점 1곳(정상 손님 40가구)에 심는다. 점주 가족 가구 1~2곳(k≥2 우선)이 고정 휴무 요일 하나(그 요일은 결제 0)를 뺀 주 4~5일, 브레이크타임 15:00~16:30 사이 무작위 시각에 하루 1건씩 결제한다. 금액은 3,000~9,000원(1,000원 단위) 무작위이며, 가구 잔액의 80%에 이르면 멈춘다.",
+      "closest_holdout": "card_custody",
+      "difference_from_holdout": "매일 같은 시각·같은 금액으로 잔액을 전부 쓰는 것이 아니라, 브레이크타임 90분 창 안에서 시각·금액이 무작위이고 휴무 요일에는 비며 잔액을 남긴다",
+      "added_by": "supplement"
+     }
+    ]
+   },
+   {
+    "family": "card_transfer_use",
+    "name_ko": "카드 양도·대리 사용",
+    "description": "카드가 본인 외 사람 손에 넘어가 평소와 다른 사람·장소·용도로 쓰이는 계열",
+    "scenarios": [
+     {
+      "scenario": "workplace_cluster_lunch",
+      "name_ko": "직장가 점심 집중",
+      "description": "양도받은 카드 여러 장이 보호자 직장 근처 한 가게에서 점심마다 쓰인다",
+      "evidence": "언론 보도: 급식카드 양도·대여 적발",
+      "evidence_strength": "보도·조사 사례",
+      "source_program": "아동급식카드",
+      "camouflage_level": "high",
+      "shop_type": "일반음식점",
+      "how_it_appears": "가구들 평소 hood에서 3칸 이상 떨어진 사무실 밀집 hood의 음식점 1곳에서 서로 다른 5~6가구가 평일 12~13시에 7,000~9,000원 1건씩, 가구별 주 4~5회",
+      "closest_holdout": "card_lending",
+      "difference_from_holdout": "card_lending은 여러 가게에 흩어진 주 2~4회지만, 이것은 양도 카드들이 한 음식점에 평일 점심마다 집중된다"
+     },
+     {
+      "scenario": "relative_weekend_trips",
+      "name_ko": "친척 주말 나들이",
+      "description": "친척에게 넘어간 카드가 주말에 먼 동네 한 가게에서 쓰인다",
+      "evidence": "언론 보도: 카드가 친척에게 넘어가 사용된 적발 사례",
+      "evidence_strength": "보도·조사 사례",
+      "source_program": "아동급식카드",
+      "camouflage_level": "mid",
+      "shop_type": "일반음식점",
+      "how_it_appears": "가구 평소 hood에서 5칸 이상 떨어진 음식점 1곳에서 3~4가구가 토·일 13~14시, 18~19시에 8,000~9,000원 2건씩, 주말만 결제",
+      "closest_holdout": "card_lending",
+      "difference_from_holdout": "card_lending은 식사 시간 평일 위주 분산이지만, 이것은 주말에만 먼 한 가게에 2건씩 몰린다"
+     },
+     {
+      "scenario": "single_card_two_hood_split",
+      "name_ko": "한 카드 두 동네 분리",
+      "description": "양도된 한 가구 카드가 두 사람에게 나뉘어 서로 다른 동네에서 각각 쓰인다",
+      "evidence": "유추: 카드 1장을 복수 사용자가 공유하는 양도 변형",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "high",
+      "shop_type": "일반음식점",
+      "how_it_appears": "같은 1~2가구 카드가 서로 4칸 이상 떨어진 음식점 2곳에서 하나는 아침 8~9시, 다른 하나는 저녁 19~20시에 각 6,000~8,000원 1건씩 주 3회 결제",
+      "closest_holdout": "card_lending",
+      "difference_from_holdout": "card_lending은 한 가구가 한 먼 동네에서 쓰지만, 이것은 한 카드가 아침·저녁으로 떨어진 두 동네에 쪼개져 나타난다"
+     },
+     {
+      "scenario": "lent_card_convenience_staples",
+      "name_ko": "대여 카드 편의점 생필품",
+      "description": "빌려준 카드로 성인이 편의점에서 생필품성 구매를 반복한다",
+      "evidence": "언론 보도: 급식카드 대여 후 편의점 사용 사례",
+      "evidence_strength": "보도·조사 사례",
+      "source_program": "아동급식카드",
+      "camouflage_level": "mid",
+      "shop_type": "편의점",
+      "how_it_appears": "가구 평소 hood에서 4칸 떨어진 편의점 1곳에서 4~5가구가 평일 저녁 20~21시에 8,000~9,000원 1건씩 주 3~4회, 정상 금액이나 거리·시각이 어긋남",
+      "closest_holdout": "card_lending",
+      "difference_from_holdout": "card_lending은 음식점 식사 결제지만, 이것은 편의점 저녁 생필품성 결제가 먼 한 곳에 반복된다"
+     },
+     {
+      "scenario": "teen_group_snack_lending",
+      "name_ko": "방과후 친구 무리 카드 대여",
+      "description": "아동이나 보호자가 카드를 또래 무리에 빌려줘, 방과후 편의점에서 여러 사람이 돌아가며 간식을 산다",
+      "evidence": "급식카드 양도·대여 적발 보도와 정부 조사(D-F08)의 발급·관리 공백 지적을 또래 간 대여로 옮겨 본 것",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "mid",
+      "shop_type": "편의점",
+      "how_it_appears": "camouflage=False로 만들고 가구 주 동네와 같거나 인접한 동네의 편의점 1곳에 심는다. 가구 1~2곳이 평일 주 3~4일, 15:30~18:30 사이에 하루 3~5건을 결제하며 건 사이 간격은 20~60분이다. 금액은 1,000~3,500원(100원 단위)이고 주말에는 결제가 없다.",
+      "closest_holdout": "card_lending",
+      "difference_from_holdout": "먼 동네 음식점에서 식사 금액으로 쓰는 것이 아니라, 생활권 편의점에서 방과후 몇 시간에 걸쳐 소액을 여러 건 결제한다",
+      "added_by": "supplement"
+     }
+    ]
+   },
+   {
+    "family": "timing_anomaly_use",
+    "name_ko": "시간대 이상 사용",
+    "description": "아동 식사와 맞지 않는 시간대에 결제가 몰리는 계열",
+    "scenarios": [
+     {
+      "scenario": "predawn_commuter_grab",
+      "name_ko": "새벽 출근길 구매",
+      "description": "보호자 출근 전 새벽에 편의점에서 반복 결제한다",
+      "evidence": "정부 조사 D-F08: 심야(22~06시) 결제가 금액의 4.4%",
+      "evidence_strength": "보도·조사 사례",
+      "source_program": "아동급식카드",
+      "camouflage_level": "mid",
+      "shop_type": "편의점",
+      "how_it_appears": "편의점 1곳에서 3~4가구가 평일 05:00~06:30에 6,000~8,000원 1건씩, 가구별 주 3~4회, 밤마다 가구 하나씩 흩어짐",
+      "closest_holdout": "night_adult_proxy",
+      "difference_from_holdout": "night_adult_proxy는 23:00~02:30 밤 시간이지만, 이것은 05~06시 새벽 출근 시간대에 집중된다"
+     },
+     {
+      "scenario": "school_hours_meal_use",
+      "name_ko": "수업 중 시간 결제",
+      "description": "아동이 학교에 있을 평일 오전에 음식점에서 결제된다",
+      "evidence": "유추: 아동 재학 시간대와 불일치하는 결제",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "mid",
+      "shop_type": "일반음식점",
+      "how_it_appears": "음식점 1곳에서 4~5가구가 평일 09:30~11:00에 7,000~9,000원 1건씩 주 3회, 주말엔 결제 없음",
+      "closest_holdout": "night_adult_proxy",
+      "difference_from_holdout": "심야 대리와 달리 낮 수업 시간대 결제이고 편의점이 아닌 음식점에 집중된다"
+     },
+     {
+      "scenario": "late_night_restaurant_dinner",
+      "name_ko": "심야 음식점 저녁",
+      "description": "심야에 음식점에서 성인 식사 규모로 결제된다",
+      "evidence": "정부 조사 D-F08: 심야 결제 비중, 언론 보도 심야 사용",
+      "evidence_strength": "보도·조사 사례",
+      "source_program": "아동급식카드",
+      "camouflage_level": "mid",
+      "shop_type": "일반음식점",
+      "how_it_appears": "음식점 1곳에서 3~4가구가 23:00~01:00에 8,000~9,000원 1~2건씩 주 2~3회, 가구별로 다른 밤에 흩어짐",
+      "closest_holdout": "night_adult_proxy",
+      "difference_from_holdout": "night_adult_proxy는 편의점 장바구니 결제지만, 이것은 심야 음식점 식사 결제이고 가구당 2건까지 나온다"
+     },
+     {
+      "scenario": "holiday_morning_binge",
+      "name_ko": "휴일 아침 몰림",
+      "description": "공휴일·연휴 아침에 한 가게에서 결제가 몰린다",
+      "evidence": "유추: 특정일 집중 사용 패턴",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "low",
+      "shop_type": "편의점",
+      "how_it_appears": "편의점 1곳에서 5~6가구가 일요일·공휴일 07:00~09:00에 8,500~9,000원 1건씩, 평일엔 거의 없음",
+      "closest_holdout": "night_adult_proxy",
+      "difference_from_holdout": "심야가 아닌 휴일 아침에 몰리며 여러 가구가 같은 시간대에 동시 결제한다"
+     },
+     {
+      "scenario": "pub_style_evening_reorder",
+      "name_ko": "주점형 음식점 주말 추가 주문",
+      "description": "일반음식점으로 등록된 호프·포차형 가게에서 보호자가 주말 저녁 술자리 비용을 카드로 결제하고, 추가 주문분을 따로 한 번 더 결제한다",
+      "evidence": "정부 조사(D-F08)의 부적정 업종 결제 0.6%를 근거로, 허용 목록에 막힌 의도가 일반음식점 등록 주점으로 우회된다고 보고 옮긴 것",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "mid",
+      "shop_type": "일반음식점",
+      "how_it_appears": "camouflage=False로 만들고 truth에 없는 음식점 1곳에 심는다. 가구 2~4곳이 가구당 주 1회 금요일이나 토요일 20:30~21:50에 방문하고, 방문마다 같은 가구가 30~60분 간격으로 2건을 결제한다. 금액은 각 6,000~9,000원(1,000원 단위)이며, 이 가구들은 다른 요일·시간대에 이 가게에서 결제하지 않는다.",
+      "closest_holdout": "split_payment",
+      "difference_from_holdout": "몇 분 간격으로 한도액을 쪼개는 것이 아니라 30~60분 간격의 추가 주문 2건이고, 금액이 한도가 아니며 금·토 21시 전후에만 나타난다",
+      "added_by": "supplement"
+     },
+     {
+      "scenario": "late_month_grocery_ramp",
+      "name_ko": "하순 생활비 부족기 장보기",
+      "description": "보호자가 월 하순 생활비가 모자라는 주에 편의점에서 생필품을 카드로 사, 그 기간에만 결제가 늘어난다",
+      "evidence": "급식카드의 보호자 사용 보도와 정부 조사(D-F08)의 부적정 사용 지적을 하순 생활비 대체 시나리오로 옮겨 본 것",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "high",
+      "shop_type": "편의점",
+      "how_it_appears": "camouflage=True로 만들고 'vacant' 편의점에 심되, 없으면 truth에 없는 편의점을 쓴다. 이 가게 기존 손님 중 잔액 4만 원 이상인 가구 4~6곳이 20~27일차에만 가구당 하루 1~2건을 17:00~21:30에 결제하고, 8일간 가구당 6~10건이 되게 한다. 금액은 3,000~7,000원(100원 단위)이며, 1~19일차와 28~30일차에는 추가 결제가 없다.",
+      "closest_holdout": "month_end_drain",
+      "difference_from_holdout": "잔액을 한 번에 소진하는 것이 아니라 8일 동안 하루 1~2건 장보기 금액으로 늘었다가, 월말 마지막 3일은 오히려 조용하다",
+      "added_by": "supplement"
+     }
+    ]
+   },
+   {
+    "family": "fixed_schedule_drain",
+    "name_ko": "정기 스케줄 소진",
+    "description": "일정한 주기로 기계적으로 지원금을 소진하는 계열",
+    "scenarios": [
+     {
+      "scenario": "biweekly_fixed_amount",
+      "name_ko": "격주 정액 결제",
+      "description": "가게가 격주로 같은 요일·금액을 기계적으로 결제한다",
+      "evidence": "정부 조사 D-F08: 충전금 전액 허위 결제 사례",
+      "evidence_strength": "보도·조사 사례",
+      "source_program": "아동급식카드",
+      "camouflage_level": "high",
+      "shop_type": "일반음식점",
+      "how_it_appears": "음식점 1곳에서 같은 3~4가구가 격주 수요일 12:30(±5분)에 정확히 9,000원 2건씩 결제, 간격이 매우 규칙적",
+      "closest_holdout": "card_custody",
+      "difference_from_holdout": "card_custody는 매일 같은 시각 결제지만, 이것은 격주 주기로 가구당 2건씩 찍는다"
+     },
+     {
+      "scenario": "twice_daily_fixed",
+      "name_ko": "하루 두 번 정액",
+      "description": "카드가 가게에 맡겨져 하루 두 차례 고정 금액으로 결제된다",
+      "evidence": "언론 보도: 카드 보관 후 대리 결제",
+      "evidence_strength": "보도·조사 사례",
+      "source_program": "아동급식카드",
+      "camouflage_level": "high",
+      "shop_type": "일반음식점",
+      "how_it_appears": "음식점 1곳에서 2~3가구가 매일 11:30과 17:30(±3분)에 각 4,500원씩 결제, 하루 2건 고정",
+      "closest_holdout": "card_custody",
+      "difference_from_holdout": "card_custody는 하루 1건 같은 시각이지만, 이것은 하루 2건(점심·저녁) 고정 소액으로 쪼갠다"
+     },
+     {
+      "scenario": "weekly_fixed_convenience",
+      "name_ko": "주간 정액 편의점",
+      "description": "편의점이 매주 같은 요일·금액으로 기계적 결제한다",
+      "evidence": "유추: card_custody의 편의점 변형",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "high",
+      "shop_type": "편의점",
+      "how_it_appears": "편의점 1곳에서 3~4가구가 매주 금요일 18:00(±5분)에 정확히 9,000원 1건씩, 금액·시각이 거의 동일",
+      "closest_holdout": "card_custody",
+      "difference_from_holdout": "card_custody는 매일이지만, 이것은 주 1회 고정 요일·금액으로 편의점에서 찍는다"
+     },
+     {
+      "scenario": "escalating_daily_drain",
+      "name_ko": "점증 일일 소진",
+      "description": "매일 결제하되 금액을 조금씩 키워 잔액을 소진한다",
+      "evidence": "유추: 전액 소진 변형",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "mid",
+      "shop_type": "일반음식점",
+      "how_it_appears": "음식점 1곳에서 2~3가구가 매일 12~13시에 결제하되 월초 3,000원에서 월말 9,000원으로 점차 증가, 마지막 날 잔액 결제",
+      "closest_holdout": "card_custody",
+      "difference_from_holdout": "card_custody는 매일 같은 금액이지만, 이것은 금액이 점증해 기계적 동일성이 깨진다"
+     },
+     {
+      "scenario": "paired_household_alternating",
+      "name_ko": "가구 교대 정액",
+      "description": "두 가구가 하루씩 번갈아 같은 가게에서 정액 결제한다",
+      "evidence": "유추: 집중도 분산용 교대 소진",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "high",
+      "shop_type": "일반음식점",
+      "how_it_appears": "음식점 1곳에서 가구A·가구B가 하루씩 번갈아 평일 13:00에 9,000원 1건씩, 한 가구가 연속 이틀 쓰지 않음",
+      "closest_holdout": "card_custody",
+      "difference_from_holdout": "card_custody는 한 가구가 매일 쓰지만, 이것은 두 가구가 교대해 가구별 빈도를 절반으로 낮춘다"
+     },
+     {
+      "scenario": "weekly_leftover_sweep",
+      "name_ko": "주간 남은 몫 쓸어 담기",
+      "description": "보호자가 매주 쓰고 남은 몫을 편의점에 넘기면, 가게가 일요일 밤 그 차액만큼 결제하고 일부를 현금으로 돌려준다",
+      "evidence": "정부 조사(D-F08)의 충전금 전액 허위 결제 55명 사례를, 주 단위로 남은 몫만 넘기는 방식으로 옮겨 본 것",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "mid",
+      "shop_type": "편의점",
+      "how_it_appears": "camouflage=False로 만들고 truth에 없는 편의점 1곳에 심는다. 가구 3~5곳이 매주 일요일 20:00~21:30에 가구당 1건씩 4주간 결제한다. 금액은 '가구별 주간 기준액(그 가구의 정상 주평균 사용액+6,000원) − 그 주(월~일) 정상 사용액'을 100원 단위로 반올림해 1,000~9,000원 안으로 자르고, 1,000원 미만이면 그 주는 건너뛴다.",
+      "closest_holdout": "card_custody",
+      "difference_from_holdout": "매일 같은 금액이 아니라 주 1회이고, 금액이 그 주 다른 가게 사용액에 반비례해 매주 달라진다",
+      "added_by": "supplement"
+     },
+     {
+      "scenario": "owner_two_shop_daily_relay",
+      "name_ko": "한 주인 두 가게 낮밤 정액 릴레이",
+      "description": "한 사람이 운영하는 음식점과 편의점이 맡아 둔 같은 카드를 낮에는 음식점, 저녁에는 편의점에서 매일 정액으로 결제한다",
+      "evidence": "카드 보관 후 대리 결제 보도와 정부 조사(D-F08)의 충전금 전액 허위 결제를, 업종이 다른 두 가게가 나눠 쓰는 경우로 옮겨 본 것",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "low",
+      "shop_type": "둘 다",
+      "how_it_appears": "camouflage=False로 만들고 같은 hood의 음식점 1곳과 편의점 1곳에 심는다. 가구 1~2곳(k≥2)이 매일 음식점에서 12:00±10분에 고정액 A(가구별로 4,000~6,000원 중 하나), 같은 날 편의점에서 19:40±10분에 고정액 B(2,000~3,000원 중 하나)를 결제한다. 잔액이 다할 때까지 이어 가고, 마지막 1건은 남은 잔액으로 한다.",
+      "closest_holdout": "card_custody",
+      "difference_from_holdout": "한 가게가 하루 한 번 찍는 것이 아니라, 업종이 다른 두 가게가 같은 카드를 낮·저녁으로 나눠 매일 각각 정액으로 결제한다",
+      "added_by": "supplement"
+     }
+    ]
+   },
+   {
+    "family": "ghost_household_use",
+    "name_ko": "유령·중복 가구 사용",
+    "description": "실체가 모호하거나 중복 발급된 가구 카드가 특정 가게에 집중되는 계열",
+    "scenarios": [
+     {
+      "scenario": "cluster_new_household_surge",
+      "name_ko": "신규 가구 집중 급증",
+      "description": "발급 관리 공백으로 생긴 가구들이 한 가게에서 집중 결제된다",
+      "evidence": "정부 조사 D-F08: 가상 명의 발급·발급 관리 공백",
+      "evidence_strength": "보도·조사 사례",
+      "source_program": "아동급식카드",
+      "camouflage_level": "mid",
+      "shop_type": "일반음식점",
+      "how_it_appears": "음식점 1곳에 서로 다른 6~8가구가 모두 평일 12~14시에 7,000~9,000원 1건씩 주 4~5회, 그 가게 결제가 비정상적으로 다가구 집중",
+      "closest_holdout": "card_custody",
+      "difference_from_holdout": "card_custody는 소수 가구의 규칙적 결제지만, 이것은 다수 가구가 한 가게에 몰려 전액을 쓴다"
+     },
+     {
+      "scenario": "same_amount_many_households",
+      "name_ko": "다가구 동일 금액",
+      "description": "여러 가구가 동일 금액으로 한 가게에서 결제돼 명의 분산 흔적을 보인다",
+      "evidence": "유추: 가상 명의 발급의 결제 흔적",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "mid",
+      "shop_type": "편의점",
+      "how_it_appears": "편의점 1곳에서 7~8가구가 모두 정확히 8,000원 1건씩 평일 분산된 시간에 주 3회, 금액이 전부 동일",
+      "closest_holdout": "card_lending",
+      "difference_from_holdout": "card_lending은 거리 불일치가 핵심이지만, 이것은 다수 가구가 한 곳에서 동일 금액을 쓰는 점이 특징이다"
+     },
+     {
+      "scenario": "duplicate_name_two_shops",
+      "name_ko": "중복 명의 두 가게",
+      "description": "중복 발급 가구가 두 가게에서 각각 전액을 쓴다",
+      "evidence": "유추: 중복 발급 명의의 소진",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "high",
+      "shop_type": "일반음식점",
+      "how_it_appears": "같은 3~4가구가 음식점 2곳에서 각각 월 전액에 가깝게(한 가게당 가구별 7~8건, 8,000~9,000원) 점심 시간에 소비",
+      "closest_holdout": "card_custody",
+      "difference_from_holdout": "card_custody는 한 가게 소진이지만, 이것은 같은 가구가 두 가게에서 각각 전액을 쓴다"
+     },
+     {
+      "scenario": "zero_variance_household_group",
+      "name_ko": "무변동 가구군",
+      "description": "한 무리의 가구가 변동 없이 같은 가게·금액·간격으로만 쓴다",
+      "evidence": "유추: 기계적 결제의 다가구 버전",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "high",
+      "shop_type": "편의점",
+      "how_it_appears": "편의점 1곳에서 5~6가구가 매주 같은 요일·같은 시각 18:00에 9,000원씩, 가구 간 패턴이 거의 복제된 듯 동일",
+      "closest_holdout": "card_custody",
+      "difference_from_holdout": "card_custody는 단일 가구의 규칙성이지만, 이것은 여러 가구가 동일 패턴을 복제한 군집이다"
+     },
+     {
+      "scenario": "sequential_card_exhaustion",
+      "name_ko": "유령 카드 순차 바닥내기",
+      "description": "한 운영자가 가상 명의 카드 여러 장을 한 편의점에서 한 장씩 차례로 바닥날 때까지 쓰고 다음 카드로 넘어간다",
+      "evidence": "정부 조사(D-F08)의 가상 명의 발급 가능 지적과 충전금 전액 허위 결제 사례를 결합해 옮겨 본 것",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "low",
+      "shop_type": "편의점",
+      "how_it_appears": "camouflage=False로 만들고 truth에 없는 편의점 1곳에 심는다. 정상 사용이 적어 잔액이 큰 가구 3곳(intensity에 비례해 2~4곳)을 고르고, 1일차부터 카드 A만 하루 1~2건을 08:00~21:00 무작위 시각에 4,000~9,000원(100원 단위)으로 결제해 잔액이 1,000원 미만이 될 때까지 쓴다. 다음 날부터는 카드 B, 그다음은 카드 C로 넘어가며, 두 카드가 같은 날 쓰이지 않는다.",
+      "closest_holdout": "card_custody",
+      "difference_from_holdout": "고정 시각·고정 금액이 아니고, 한 가게에서 여러 가구 카드가 겹치지 않고 하나씩 차례로 바닥날 때까지 이어진다",
+      "added_by": "supplement"
+     },
+     {
+      "scenario": "shadow_card_follows_real",
+      "name_ko": "실가구 뒤따르는 그림자 카드",
+      "description": "보호자가 자기 가구 카드와 중복·가상 명의 카드를 함께 갖고 있다가, 같은 식사 자리에서 늘 두 장을 이어서 결제한다",
+      "evidence": "정부 조사(D-F08)의 가상 명의 발급·중복 발급 관리 공백 지적을 결제 행동으로 옮겨 본 것",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "mid",
+      "shop_type": "일반음식점",
+      "how_it_appears": "camouflage=True로 만들고 'vacant' 음식점에 심는다. 이 가게에 이미 결제가 4건 이상 있는 정상 손님 2~3곳을 '실가구'로, 정상 사용이 적은 가구를 짝 유령 가구로 1곳씩 고른다. 실가구가 이 가게에서 결제할 때마다(주 최대 3회) 1~5분 뒤 짝 유령 가구가 같은 가게에서 실가구 금액 ±1,000원(1,000~9,000원 범위)으로 결제하며, 유령 가구는 이 가게 밖에서는 추가 결제가 없다.",
+      "closest_holdout": "card_cashing",
+      "difference_from_holdout": "비식사 시간에 여러 수급자가 한도액을 연달아 결제하는 것이 아니라, 식사 시간대 정상 금액으로 늘 같은 두 가구 짝이 1~5분 차이로 비슷한 금액을 결제한다",
+      "added_by": "supplement"
+     }
+    ]
+   },
+   {
+    "family": "amount_structuring",
+    "name_ko": "금액 구조화",
+    "description": "한도·규칙을 피하려 금액을 특정 형태로 설계해 결제하는 계열",
+    "scenarios": [
+     {
+      "scenario": "triple_small_same_visit",
+      "name_ko": "방문당 소액 3건",
+      "description": "한 방문에서 소액 3건으로 쪼개 결제한다",
+      "evidence": "유추: 한도 쪼개기와 다른 소액 반복",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "low",
+      "shop_type": "일반음식점",
+      "how_it_appears": "음식점 1곳에서 3~4가구가 점심 12~13시에 3,000원 3건을 수 분 내 연속 결제, 주 3회",
+      "closest_holdout": "split_payment",
+      "difference_from_holdout": "split_payment는 한도 금액을 쪼개지만, 이것은 소액 3,000원 3건으로 쪼개 합이 한도보다 작다"
+     },
+     {
+      "scenario": "odd_amount_consistency",
+      "name_ko": "특이 끝자리 반복",
+      "description": "항상 같은 특이 끝자리 금액으로 결제해 조작 흔적을 남긴다",
+      "evidence": "유추: 기계 입력된 고정 금액 흔적",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "mid",
+      "shop_type": "편의점",
+      "how_it_appears": "편의점 1곳에서 3~4가구가 항상 7,777원 1건씩 평일 17~19시에 주 3~4회 결제, 끝자리가 비정상적으로 일정",
+      "closest_holdout": "split_payment",
+      "difference_from_holdout": "split_payment 변형은 8,000~8,900원 한도 회피지만, 이것은 특이 고정 끝자리를 1건으로만 쓴다"
+     },
+     {
+      "scenario": "full_balance_two_installments",
+      "name_ko": "잔액 2회 분할",
+      "description": "남은 잔액을 하루 간격 2건으로 나눠 한 가게에서 소진한다",
+      "evidence": "유추: 월말 소진의 분할 변형",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "mid",
+      "shop_type": "일반음식점",
+      "how_it_appears": "음식점 1곳에서 2~3가구가 월말 이틀 연속 각 9,000원 여러 건으로 잔액을 반씩 나눠 소진, 점심 시간",
+      "closest_holdout": "month_end_drain",
+      "difference_from_holdout": "month_end_drain은 하루에 몰아 소진하지만, 이것은 이틀로 나눠 집중도를 분산한다"
+     },
+     {
+      "scenario": "max_minus_fixed_offset",
+      "name_ko": "한도 미만 고정차",
+      "description": "항상 한도에서 일정액을 뺀 금액으로만 결제한다",
+      "evidence": "유추: 한도 근접 회피 설계",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "mid",
+      "shop_type": "일반음식점",
+      "how_it_appears": "음식점 1곳에서 4~5가구가 항상 8,700원(한도-300) 1건씩 평일 저녁 19~20시에 주 3회 결제",
+      "closest_holdout": "split_payment",
+      "difference_from_holdout": "split_payment 변형은 8,000~8,900원 범위를 쪼개지만, 이것은 한도-고정차 단일 금액을 방문당 1건으로만 쓴다"
+     },
+     {
+      "scenario": "overflow_to_sister_convenience",
+      "name_ko": "한도 초과분 옆 편의점 넘기기",
+      "description": "음식점이 한도(9,000원)를 넘는 식사비를 같은 주인의 옆 편의점 단말로 나머지만 따로 결제해 한도를 우회한다",
+      "evidence": "1건 한도를 피하려 결제를 다른 단말로 나누는 바우처 우회 유형을, 같은 주인이 운영하는 두 업종 가게로 옮겨 본 것",
+      "evidence_strength": "유추",
+      "source_program": "여러 제도",
+      "camouflage_level": "mid",
+      "shop_type": "둘 다",
+      "how_it_appears": "camouflage=False로 만들고 같은 hood의 음식점 1곳과 편의점 1곳에 심는다. 가구 4~6곳이 가구당 주 2~3회, 음식점에서 11:30~13:30 또는 17:30~19:30에 정확히 9,000원을 결제하고, 3~15분 뒤 편의점에서 1,000~4,000원(500원 단위) 1건을 결제한다. 이 가구들의 편의점 결제는 음식점 결제 직후에만 나타난다.",
+      "closest_holdout": "split_payment",
+      "difference_from_holdout": "같은 가게에서 몇 분 간격으로 나누는 것이 아니라, 한도액 결제 직후 다른 업종 가게에서 초과분 1건만 소액으로 결제한다",
+      "added_by": "supplement"
+     },
+     {
+      "scenario": "balance_tail_rounding",
+      "name_ko": "잔액 끝수 맞춘 뒤 5천원 단위 환전",
+      "description": "환전상과 짠 편의점이 먼저 잔액 끝수를 맞추는 1건을 결제해 잔액을 5,000원 단위로 만든 뒤, 정확히 5,000원씩 결제해 상품권·현금으로 바꿔 준다",
+      "evidence": "문화누리카드·지역화폐로 상품권을 사서 현금화하는 유형이 점검·보도로 알려져 있어, 이를 급식카드 잔액 정리 방식으로 옮겨 본 것",
+      "evidence_strength": "유추",
+      "source_program": "여러 제도",
+      "camouflage_level": "high",
+      "shop_type": "편의점",
+      "how_it_appears": "camouflage=True의 'vacant' 편의점이나 truth에 없는 편의점 1곳에 심는다. 가구 4~6곳이 8~20일차 중 하루 10:00~21:00에 가구당 1건을 결제하며, 금액은 그 시점 잔액(k×150,000 − 그때까지 사용액)을 5,000으로 나눈 나머지로 한다. 나머지가 1,000원 미만인 가구는 제외한다. 이후 21~29일차에는 같은 가게에서 정확히 5,000원 결제를 가구당 1~3건(주 1~2회) 잔액 한도 안에서 넣는다.",
+      "closest_holdout": "month_end_drain",
+      "difference_from_holdout": "잔액을 한꺼번에 쓰는 것이 아니라, 월 중순에 끝수만 맞추는 특이 금액 1건을 결제한 뒤 정확히 5,000원 단위로 띄엄띄엄 결제한다",
+      "added_by": "supplement"
+     }
+    ]
+   },
+   {
+    "family": "off_location_use",
+    "name_ko": "생활권 이탈 사용",
+    "description": "가구 생활권과 동떨어진 위치에서 결제가 모이는 계열(양도와 별개로 위치 신호 중심)",
+    "scenarios": [
+     {
+      "scenario": "single_distant_shop_loyalty",
+      "name_ko": "원거리 단골 집중",
+      "description": "가구가 평소 쓰지 않던 먼 가게 한 곳만 꾸준히 쓴다",
+      "evidence": "유추: 생활권 이탈 집중",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "mid",
+      "shop_type": "일반음식점",
+      "how_it_appears": "가구 평소 hood에서 6칸 이상 떨어진 음식점 1곳에서 3~4가구가 점심·저녁 정상 금액(6,000~8,000원)으로 주 4회, 다른 가게 결제 없음",
+      "closest_holdout": "card_lending",
+      "difference_from_holdout": "card_lending은 여러 가게에 흩어지지만, 이것은 먼 단 한 가게에만 모든 결제를 집중한다"
+     },
+     {
+      "scenario": "cross_city_edge_cluster",
+      "name_ko": "변두리 교차 집중",
+      "description": "여러 동네 끝단 가구들이 한 변두리 가게에 모인다",
+      "evidence": "유추: 중간 거점 결제 집중",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "high",
+      "shop_type": "편의점",
+      "how_it_appears": "서로 다른 hood에 흩어진 5~6가구가 공통적으로 한 편의점(모두에게 3~5칸 떨어짐)에서 평일 저녁 8,000~9,000원 1건씩 주 3회",
+      "closest_holdout": "card_lending",
+      "difference_from_holdout": "card_lending은 한 가구의 거리 불일치지만, 이것은 멀리 흩어진 다가구가 한 거점으로 수렴한다"
+     },
+     {
+      "scenario": "commute_corridor_two_shops",
+      "name_ko": "통근로 두 거점",
+      "description": "통근 경로상의 두 가게에서 아침·저녁으로 나눠 쓴다",
+      "evidence": "유추: 이동 경로 결제",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "high",
+      "shop_type": "편의점",
+      "how_it_appears": "가구 hood에서 4칸·5칸 떨어진 편의점 2곳에서 같은 3~4가구가 아침 07~08시(A)·저녁 20~21시(B)에 6,000~8,000원 1건씩 주 4회",
+      "closest_holdout": "card_lending",
+      "difference_from_holdout": "card_lending은 식사 시간 음식점 분산이지만, 이것은 통근로 두 편의점에 아침·저녁 고정 거점으로 모인다"
+     },
+     {
+      "scenario": "relocated_same_old_shop",
+      "name_ko": "이사 후 옛 가게",
+      "description": "가구가 멀어졌는데도 옛 동네 가게 한 곳만 계속 쓴다",
+      "evidence": "유추: 양도 없이 위치만 어긋나는 집중",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "mid",
+      "shop_type": "일반음식점",
+      "how_it_appears": "가구 평소 hood에서 5칸 떨어진 음식점 1곳에서 2~3가구가 정상 금액·식사 시간대로 주 4~5회, 거의 모든 월 지원금을 이 한 곳에서 소비",
+      "closest_holdout": "card_lending",
+      "difference_from_holdout": "card_lending은 주 2~4회 분산이지만, 이것은 먼 한 가게에 거의 전액을 몰아 사용 빈도가 더 높다"
+     },
+     {
+      "scenario": "terminal_relocated_merchant",
+      "name_ko": "단말기 옮긴 가맹점",
+      "description": "가맹점 명의를 빌리거나 단말기를 옮겨 등록 동네가 아닌 곳에서 영업해, 그 가맹점 손님이 전부 먼 한 동네 가구로 채워진다",
+      "evidence": "지역사랑상품권 점검에서 가맹점 명의 대여·등록지 외 영업이 단속 유형으로 알려져 있어 급식카드 가맹점에 옮긴 것",
+      "evidence_strength": "일반 유형",
+      "source_program": "지역화폐",
+      "camouflage_level": "high",
+      "shop_type": "일반음식점",
+      "how_it_appears": "camouflage=False로 만들고 hood h에 있는 truth에 없는 음식점 1곳에 심는다. 가구의 주 동네를 정상 결제 가맹점 hood의 최빈값으로 정하고, h와 4칸 이상 떨어진 한 동네 출신 가구 6~8곳을 고른다. 이 가구들이 각자 주 1~2회 11:30~13:30 또는 17:30~19:30에 5,000~8,500원(500원 단위)을 결제하며, 가게가 있는 동네의 가구는 추가하지 않는다.",
+      "closest_holdout": "card_lending",
+      "difference_from_holdout": "한 가구 카드가 먼 곳에서 주 2~4회 쓰이는 것이 아니라, 같은 먼 동네 출신 6~8가구가 각자 주 1~2회씩 한 가게에 모여 그 가게 손님 출신이 한 동네로 쏠린다",
+      "added_by": "supplement"
+     },
+     {
+      "scenario": "distant_day_errand_burst",
+      "name_ko": "먼 동네 하루 몰아 볼일",
+      "description": "카드를 넘겨받은 성인이 자기 생활권인 먼 동네 편의점에서 한 달에 이틀, 하루 동안 볼일 보듯 여러 번 결제한다",
+      "evidence": "급식카드 양도·대여 적발 보도를, 성인의 낮 시간 편의점 볼일 형태로 옮겨 본 것",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "low",
+      "shop_type": "편의점",
+      "how_it_appears": "camouflage=False로 만들고, 고른 가구 2~3곳의 주 동네(정상 결제 hood 최빈값)에서 4칸 이상 떨어진 편의점 1곳에 심는다. 가구마다 한 달에 평일 이틀을 정하고, 그날 10:00~18:00에 4~6건을 40~120분 간격으로 결제한다. 금액은 2,000~6,000원(100원 단위)이며 다른 날에는 이 가게에서 결제하지 않는다.",
+      "closest_holdout": "card_lending",
+      "difference_from_holdout": "음식점에서 식사 시간에 주 2~4회 쓰는 것이 아니라, 편의점에서 한 달 이틀 동안 낮 몇 시간에 걸쳐 소액 4~6건이 몰린다",
+      "added_by": "supplement"
+     }
+    ]
+   },
+   {
+    "family": "ring_rotation",
+    "name_ko": "공모 순환",
+    "description": "여러 가게·가구가 역할을 돌려가며 특정 가게로 결제를 순환 집중시키는 계열",
+    "scenarios": [
+     {
+      "scenario": "rotating_target_shop_monthly",
+      "name_ko": "월별 표적 순환",
+      "description": "공모 그룹이 달마다 집중 가게를 바꿔 한 달에 한 곳씩 전액을 몰아 준다",
+      "evidence": "유추: 탐지 회피용 표적 순환",
+      "evidence_strength": "유추",
+      "source_program": "여러 제도",
+      "camouflage_level": "high",
+      "shop_type": "일반음식점",
+      "how_it_appears": "이번 달은 음식점 1곳에 5~6가구가 점심 시간 8,000~9,000원 1건씩 주 4회 몰아 그 가게 월 결제를 급증시킴(다음 달엔 다른 가게)",
+      "closest_holdout": "overbilling",
+      "difference_from_holdout": "overbilling은 꾸준한 단골 공모지만, 이것은 월마다 표적 가게를 바꿔 한 달 집중 후 이동한다"
+     },
+     {
+      "scenario": "household_rotation_single_shop",
+      "name_ko": "가구 순환 한 가게",
+      "description": "한 가게에 가구들이 주별로 돌아가며 등장해 집중을 분산한다",
+      "evidence": "유추: 가구 교대 공모",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "high",
+      "shop_type": "편의점",
+      "how_it_appears": "편의점 1곳에서 1주차 가구A·B, 2주차 가구C·D 식으로 주마다 다른 2가구가 저녁 8,500~9,000원 1건씩 주 3회 등장",
+      "closest_holdout": "card_custody",
+      "difference_from_holdout": "card_custody는 고정 가구의 매일 결제지만, 이것은 가게는 같되 주마다 등장 가구가 순환한다"
+     },
+     {
+      "scenario": "two_shop_mirror_billing",
+      "name_ko": "두 가게 대칭 청구",
+      "description": "공모한 두 가게가 서로 비슷한 가구·금액 패턴을 대칭으로 찍는다",
+      "evidence": "유추: 공모 가맹점 간 복제 패턴",
+      "evidence_strength": "유추",
+      "source_program": "여러 제도",
+      "camouflage_level": "high",
+      "shop_type": "일반음식점",
+      "how_it_appears": "음식점 2곳이 각각 서로 다른 3가구씩을 두고 동일하게 점심 13시 9,000원 1건 주 4회로 찍어 두 가게 패턴이 거울처럼 같음",
+      "closest_holdout": "overbilling",
+      "difference_from_holdout": "overbilling은 단일 가게 부풀리기지만, 이것은 두 공모 가게가 같은 패턴을 복제해 운영한다"
+     },
+     {
+      "scenario": "weekend_pool_single_restaurant",
+      "name_ko": "주말 풀링 한 음식점",
+      "description": "그룹 가구들이 주말에만 한 음식점에 결제를 몰아 준다",
+      "evidence": "유추: 주말 집중 공모",
+      "evidence_strength": "유추",
+      "source_program": "아동급식카드",
+      "camouflage_level": "mid",
+      "shop_type": "일반음식점",
+      "how_it_appears": "음식점 1곳에서 5~6가구가 토·일 점심·저녁에 8,000~9,000원 1~2건씩, 평일엔 결제 거의 없어 주말 집중이 뚜렷",
+      "closest_holdout": "overbilling",
+      "difference_from_holdout": "overbilling은 주중 분산 방문이지만, 이것은 다수 가구가 주말에만 한 가게로 결제를 풀링한다"
+     },
+     {
+      "scenario": "relay_chain_three_shops",
+      "name_ko": "열흘 단위 세 가게 릴레이",
+      "description": "공모 가구 무리가 한 달을 열흘씩 셋으로 나눠 구간마다 다른 공모 음식점 한 곳에 결제를 몰아 준다",
+      "evidence": "지역화폐 '깡'을 여러 가맹점이 돌려 가며 매출을 분산한 단속 유형을, 한 달 안의 구간 순환으로 옮겨 본 것",
+      "evidence_strength": "유추",
+      "source_program": "지역화폐",
+      "camouflage_level": "mid",
+      "shop_type": "일반음식점",
+      "how_it_appears": "camouflage=False로 만들고 truth에 없는 음식점 3곳(A·B·C)에 심는다. 공모 가구 5~6곳이 1~10일차에는 A, 11~20일차에는 B, 21~30일차에는 C에서만 가구당 구간마다 3~4건을 결제한다. 시각은 11:30~13:30 또는 17:30~19:30, 금액은 6,000~9,000원(1,000원 단위)이며, 각 가게에는 자기 구간 밖에 이 가구들의 결제가 없다.",
+      "closest_holdout": "overbilling",
+      "difference_from_holdout": "한 가게에서 한도액을 반복하는 것이 아니라, 같은 가구 무리가 열흘마다 세 가게를 차례로 옮기며 다양한 금액으로 결제한다",
+      "added_by": "supplement"
+     },
+     {
+      "scenario": "snowball_recruitment_shop",
+      "name_ko": "주마다 불어나는 모집형 가게",
+      "description": "공모 음식점이 '수수료 현금 환급'으로 가구를 소개받아 모집해, 주가 지날수록 참여 가구가 늘어난다",
+      "evidence": "지역화폐 부정유통에서 모집책이 구매자를 끌어모은 조직형 사례가 점검·보도된 것을 급식카드 가맹점에 옮겨 본 것",
+      "evidence_strength": "유추",
+      "source_program": "지역화폐",
+      "camouflage_level": "high",
+      "shop_type": "일반음식점",
+      "how_it_appears": "camouflage=True로 만들고 'vacant' 음식점에 심되, 기존 손님 40가구가 아닌 가구 중에서 공모 가구를 고른다. 참여 가구는 1주차 1~2곳, 2주차 +2곳, 3주차 +3곳, 4주차 +4곳(누적 최대 11곳, intensity에 비례)으로 늘린다. 각 가구는 합류한 주부터 매주 1~2회 11:30~13:30 또는 17:30~19:30에 5,000~8,000원(1,000원 단위)을 결제하며, 합류 전에는 이 가게 결제가 없다.",
+      "closest_holdout": "overbilling",
+      "difference_from_holdout": "고정된 단골 몇 가구가 한도액으로 결제하는 것이 아니라, 매주 새 가구가 처음 등장해 참여 가구 수가 계단식으로 늘고 금액도 한도가 아니다",
+      "added_by": "supplement"
+     }
+    ]
+   }
+  ],
+  "dropped": [],
+  "renamed": [],
+  "counts": {
+   "families": 8,
+   "scenarios": 48,
+   "first_response": 33
+  },
+  "evidence_note": "근거(evidence)는 Claude 가 학습한 지식으로 쓴 한 줄이며 사람이 출처를 확인하지 않았다. evidence_strength 로 확신 정도를 스스로 표시했다.",
+  "supplement": {
+   "reason": "첫 응답의 시나리오 33개가 목표(약 48개)보다 적어 보충 요청 1회",
+   "requested": 15,
+   "received": 15,
+   "added": [
+    "merchant_collusion_billing__prepaid_voucher_frontload",
+    "merchant_collusion_billing__owner_household_self_dealing",
+    "card_transfer_use__teen_group_snack_lending",
+    "timing_anomaly_use__pub_style_evening_reorder",
+    "timing_anomaly_use__late_month_grocery_ramp",
+    "fixed_schedule_drain__weekly_leftover_sweep",
+    "fixed_schedule_drain__owner_two_shop_daily_relay",
+    "ghost_household_use__sequential_card_exhaustion",
+    "ghost_household_use__shadow_card_follows_real",
+    "amount_structuring__overflow_to_sister_convenience",
+    "amount_structuring__balance_tail_rounding",
+    "off_location_use__terminal_relocated_merchant",
+    "off_location_use__distant_day_errand_burst",
+    "ring_rotation__relay_chain_three_shops",
+    "ring_rotation__snowball_recruitment_shop"
+   ],
+   "dropped": [],
+   "model": "claude-opus-5-5",
+   "served_model": "claude-opus-5-5",
+   "stop_reason": "end_turn",
+   "elapsed_s": 377.4,
+   "usage": {
+    "input_tokens": 11263,
+    "output_tokens": 35817,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "cost_usd": 0.761392
+   },
+   "prompt_sha256": "0c056ed18ee1d0fcb48878a966e8879d6b693db855b0da5281ac9be5cb843f37",
+   "generated_at": "2026-10-08T07:00:09+00:00"
+  }
+ },
+ "scenarios": [
+  {
+   "id": "merchant_collusion_billing__phantom_meal_batch_weekly",
+   "family": "merchant_collusion_billing",
+   "scenario": "phantom_meal_batch_weekly",
+   "name_ko": "가짜 식사 주간 묶음",
+   "camouflage_level": "mid",
+   "shop_type": "일반음식점",
+   "closest_holdout": "overbilling",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 533,
+    "output_tokens": 3854,
+    "cache_creation_input_tokens": 10347,
+    "cache_read_input_tokens": 0,
+    "cost_usd": 0.130947
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 533,
+     "output_tokens": 3854,
+     "cache_creation_input_tokens": 10347,
+     "cache_read_input_tokens": 0,
+     "cost_usd": 0.130947,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "dryrun-2",
+   "file": "docs/ai/llm/patterns/merchant_collusion_billing__phantom_meal_batch_weekly.py",
+   "sha256": "a9aa269643ff161e9c4d4afdd013594f19a6931ea809c0fcb7f49735f439ec98",
+   "body_sha256": "0066a3f842fd37edc32d723eebc1a16ea84681f29e221d7350dcc53bff262d9b",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     27,
+     28,
+     39,
+     31,
+     39,
+     32
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     3,
+     3,
+     3,
+     3,
+     4,
+     4
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "57bfbbf1441cc7f6041cf4cb4292c45e3c35b4dd91b26e162826b1eca1e5f346",
+    "elapsed_s": 0.33
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 39.3,
+   "reverified_at": "2026-10-08T07:00:09+00:00"
+  },
+  {
+   "id": "card_transfer_use__workplace_cluster_lunch",
+   "family": "card_transfer_use",
+   "scenario": "workplace_cluster_lunch",
+   "name_ko": "직장가 점심 집중",
+   "camouflage_level": "high",
+   "shop_type": "일반음식점",
+   "closest_holdout": "card_lending",
+   "status": "passed",
+   "attempts": 2,
+   "fix_requests": 1,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-4-8",
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 2281,
+    "output_tokens": 4042,
+    "cache_creation_input_tokens": 10347,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.229225
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-4-8",
+     "input_tokens": 496,
+     "output_tokens": 1162,
+     "cache_creation_input_tokens": 10347,
+     "cache_read_input_tokens": 0,
+     "cost_usd": 0.160346,
+     "errors": [
+      "정적 검사: 고정 틀의 이름을 다시 정의함: PATTERN"
+     ],
+     "body_sha256": "4f623c6dc8a970e8ec116ed8fb422726aa4d7aad27b7aa755dc3adad653eab56"
+    },
+    {
+     "attempt": 2,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 1785,
+     "output_tokens": 2880,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.068879,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "dryrun-2",
+   "file": "docs/ai/llm/patterns/card_transfer_use__workplace_cluster_lunch.py",
+   "sha256": "e3ad1330424639c8f7540c63b95c5276d48a46108d0ee2fc35dac57f0969c8d1",
+   "body_sha256": "e0bd3fb73d994cda94a3fa602e217df8a9fea53df728a72aa4091765037dbacc",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     47,
+     41,
+     54,
+     35,
+     59,
+     44
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     5,
+     5,
+     5,
+     5,
+     6,
+     6
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "31c1ea88e85d9f0496c2c811d8f220a2bf132af50d88ae1688366e2200792904",
+    "elapsed_s": 0.33
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 51.9,
+   "reverified_at": "2026-10-08T07:00:10+00:00"
+  },
+  {
+   "id": "timing_anomaly_use__predawn_commuter_grab",
+   "family": "timing_anomaly_use",
+   "scenario": "predawn_commuter_grab",
+   "name_ko": "새벽 출근길 구매",
+   "camouflage_level": "mid",
+   "shop_type": "편의점",
+   "closest_holdout": "night_adult_proxy",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 460,
+    "output_tokens": 4720,
+    "cache_creation_input_tokens": 10347,
+    "cache_read_input_tokens": 0,
+    "cost_usd": 0.147975
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 460,
+     "output_tokens": 4720,
+     "cache_creation_input_tokens": 10347,
+     "cache_read_input_tokens": 0,
+     "cost_usd": 0.147975,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/timing_anomaly_use__predawn_commuter_grab.py",
+   "sha256": "8baa3ff911f4cbc8f5c003d14e970faeebb6cc87291f341416fd256d53f67a78",
+   "body_sha256": "a1e8252a2ffb1cc81f7f250830ee9b516509181efdd1672b87c47933c23935d1",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     38,
+     40,
+     34,
+     37,
+     64,
+     60
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "편의점"
+    ],
+    "households_intensity1": [
+     3,
+     3,
+     3,
+     3,
+     4,
+     4
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "a5666e785343382e4ffd769a9b50ded89b6c1b041945f9c51f6314326f76b6b4",
+    "elapsed_s": 0.37
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 95.8
+  },
+  {
+   "id": "fixed_schedule_drain__biweekly_fixed_amount",
+   "family": "fixed_schedule_drain",
+   "scenario": "biweekly_fixed_amount",
+   "name_ko": "격주 정액 결제",
+   "camouflage_level": "high",
+   "shop_type": "일반음식점",
+   "closest_holdout": "card_custody",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 433,
+    "output_tokens": 4309,
+    "cache_creation_input_tokens": 10347,
+    "cache_read_input_tokens": 0,
+    "cost_usd": 0.139647
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 433,
+     "output_tokens": 4309,
+     "cache_creation_input_tokens": 10347,
+     "cache_read_input_tokens": 0,
+     "cost_usd": 0.139647,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/fixed_schedule_drain__biweekly_fixed_amount.py",
+   "sha256": "56b9a2a3927e2450a7e27753e5f75d3844da80ddd3258f4ec379c57b51797b75",
+   "body_sha256": "70daeec2e9eda87e2bb226bb8f2a858262799e29faeeef077e0c572f8614d278",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     12,
+     12,
+     12,
+     12,
+     16,
+     16
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     3,
+     3,
+     3,
+     3,
+     4,
+     4
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "922b2f0c8dc675b28d1bcf7bc826cd25ced7c56914cc84ab14749f450fa4d164",
+    "elapsed_s": 0.37
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 42.6
+  },
+  {
+   "id": "ghost_household_use__cluster_new_household_surge",
+   "family": "ghost_household_use",
+   "scenario": "cluster_new_household_surge",
+   "name_ko": "신규 가구 집중 급증",
+   "camouflage_level": "mid",
+   "shop_type": "일반음식점",
+   "closest_holdout": "card_custody",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 474,
+    "output_tokens": 3241,
+    "cache_creation_input_tokens": 10347,
+    "cache_read_input_tokens": 0,
+    "cost_usd": 0.118451
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 474,
+     "output_tokens": 3241,
+     "cache_creation_input_tokens": 10347,
+     "cache_read_input_tokens": 0,
+     "cost_usd": 0.118451,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/ghost_household_use__cluster_new_household_surge.py",
+   "sha256": "a22f4610564c67fb2645458607d006be67a8ba4459667a5e9f4a78ad35378d17",
+   "body_sha256": "44f2255a086e43f1b90cf89237b7fc670b1a178e07754d5283dc34725ad2e31e",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     134,
+     145,
+     142,
+     136,
+     131,
+     122
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     8,
+     8,
+     8,
+     8,
+     7,
+     7
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "7637401c1e35e0ac2e030acf8afef5e438fb002e94c6c60996f5e62d2b2a1600",
+    "elapsed_s": 0.43
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 35.1
+  },
+  {
+   "id": "amount_structuring__triple_small_same_visit",
+   "family": "amount_structuring",
+   "scenario": "triple_small_same_visit",
+   "name_ko": "방문당 소액 3건",
+   "camouflage_level": "low",
+   "shop_type": "일반음식점",
+   "closest_holdout": "split_payment",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 417,
+    "output_tokens": 2875,
+    "cache_creation_input_tokens": 10347,
+    "cache_read_input_tokens": 0,
+    "cost_usd": 0.110903
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 417,
+     "output_tokens": 2875,
+     "cache_creation_input_tokens": 10347,
+     "cache_read_input_tokens": 0,
+     "cost_usd": 0.110903,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/amount_structuring__triple_small_same_visit.py",
+   "sha256": "53618c0d38ab86a6195854ea6053c6cf83e7deee9db8ee4a718cf8e204bf10f6",
+   "body_sha256": "7e7e64de2264919a5f2f48a325dde8eeb77094776c0c87d78798982139116bda",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     87,
+     96,
+     117,
+     69,
+     96,
+     114
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     3,
+     3,
+     3,
+     3,
+     4,
+     4
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "95c8ffe4dc97e48ecd63fb2143bd3e63bdc9fb4e1e469e0878f18ff52914a40f",
+    "elapsed_s": 0.36
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 36.7
+  },
+  {
+   "id": "off_location_use__single_distant_shop_loyalty",
+   "family": "off_location_use",
+   "scenario": "single_distant_shop_loyalty",
+   "name_ko": "원거리 단골 집중",
+   "camouflage_level": "mid",
+   "shop_type": "일반음식점",
+   "closest_holdout": "card_lending",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 467,
+    "output_tokens": 5646,
+    "cache_creation_input_tokens": 10347,
+    "cache_read_input_tokens": 0,
+    "cost_usd": 0.166523
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 467,
+     "output_tokens": 5646,
+     "cache_creation_input_tokens": 10347,
+     "cache_read_input_tokens": 0,
+     "cost_usd": 0.166523,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/off_location_use__single_distant_shop_loyalty.py",
+   "sha256": "198d71b7a4912dfeb115ce17fb397c35801a8fdf8a4c94f63f2f4f738b1e3329",
+   "body_sha256": "5684b252041268489985a116a643a033335ef47d4c7af420d59e23a73bb3eb01",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     49,
+     45,
+     51,
+     51,
+     65,
+     65
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     3,
+     3,
+     3,
+     3,
+     4,
+     4
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "ece9848b3ebbba630ff5a8bbf5a879c834adb5482e4547068ccb36fa6f163768",
+    "elapsed_s": 0.33
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 59.6
+  },
+  {
+   "id": "ring_rotation__rotating_target_shop_monthly",
+   "family": "ring_rotation",
+   "scenario": "rotating_target_shop_monthly",
+   "name_ko": "월별 표적 순환",
+   "camouflage_level": "high",
+   "shop_type": "일반음식점",
+   "closest_holdout": "overbilling",
+   "status": "passed",
+   "attempts": 2,
+   "fix_requests": 1,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-4-8",
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 1862,
+    "output_tokens": 2574,
+    "cache_creation_input_tokens": 10347,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.217679
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-4-8",
+     "input_tokens": 471,
+     "output_tokens": 793,
+     "cache_creation_input_tokens": 10347,
+     "cache_read_input_tokens": 0,
+     "cost_usd": 0.172356,
+     "errors": [
+      "정적 검사: 고정 틀의 이름을 다시 정의함: PATTERN"
+     ],
+     "body_sha256": "4589676225af8297f027adeb6b9ced96e5f57eb9a76be7dd2e6931cd6a77ae73"
+    },
+    {
+     "attempt": 2,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 1391,
+     "output_tokens": 1781,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.045323,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/ring_rotation__rotating_target_shop_monthly.py",
+   "sha256": "87b8cca1e5bf8e336b549c8d8273a1ff0c76e8896f76cea881455e23448450c7",
+   "body_sha256": "fc9686f83e7fe2c5299e47dd4ee9e7899f165cb2ad20f669a89290ea96c19ddf",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     60,
+     33,
+     53,
+     57,
+     54,
+     61
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     5,
+     5,
+     5,
+     5,
+     6,
+     6
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "9ebe8e219431f91b538490db52cc1efaff4ce2d41955ddffdb80008932ca1173",
+    "elapsed_s": 0.35
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 51.6
+  },
+  {
+   "id": "merchant_collusion_billing__rounded_tab_settlement",
+   "family": "merchant_collusion_billing",
+   "scenario": "rounded_tab_settlement",
+   "name_ko": "정액 외상 정산",
+   "camouflage_level": "mid",
+   "shop_type": "일반음식점",
+   "closest_holdout": "month_end_drain",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 507,
+    "output_tokens": 4829,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.102747
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 507,
+     "output_tokens": 4829,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.102747,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/merchant_collusion_billing__rounded_tab_settlement.py",
+   "sha256": "b00a2e63955d6b44a546f0c310f74248072a86d253ab47b9ddc45a5998010ff2",
+   "body_sha256": "5d3baad196106991e658887cccbd820359b66076de84eff7696808cc44687893",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     33,
+     37,
+     35,
+     35,
+     40,
+     40
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     5,
+     5,
+     5,
+     5,
+     6,
+     6
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "fc692e91a293450b348b9f548c050a88b6e1695d77bcb0a4db1de1632df1ef6b",
+    "elapsed_s": 0.34
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 47.5
+  },
+  {
+   "id": "card_transfer_use__relative_weekend_trips",
+   "family": "card_transfer_use",
+   "scenario": "relative_weekend_trips",
+   "name_ko": "친척 주말 나들이",
+   "camouflage_level": "mid",
+   "shop_type": "일반음식점",
+   "closest_holdout": "card_lending",
+   "status": "passed",
+   "attempts": 2,
+   "fix_requests": 1,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-4-8",
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 2283,
+    "output_tokens": 5218,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 20694,
+    "cost_usd": 0.142826
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-4-8",
+     "input_tokens": 477,
+     "output_tokens": 1202,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.051143,
+     "errors": [
+      "정적 검사: 고정 틀의 이름을 다시 정의함: PATTERN"
+     ],
+     "body_sha256": "aed7542231373476ac0c0344524b5883983ea1ad0a335a4d63f0d8d45095afbb"
+    },
+    {
+     "attempt": 2,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 1806,
+     "output_tokens": 4016,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.091683,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/card_transfer_use__relative_weekend_trips.py",
+   "sha256": "10d67252810f530d8e52464e391918a63c69a64d2da424cabdc507bb3ab293d4",
+   "body_sha256": "96afe5367e1a9b51a037e6736da0f3d9b0b8186d0cf38bec34b541b190165ba6",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     12,
+     18,
+     15,
+     16,
+     20,
+     20
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     3,
+     3,
+     3,
+     3,
+     4,
+     4
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "c50bb67ba2cd58063e66e144a5f9d583968c0f2d9e2de490a0032c7a203031ee",
+    "elapsed_s": 0.34
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 104.1
+  },
+  {
+   "id": "timing_anomaly_use__school_hours_meal_use",
+   "family": "timing_anomaly_use",
+   "scenario": "school_hours_meal_use",
+   "name_ko": "수업 중 시간 결제",
+   "camouflage_level": "mid",
+   "shop_type": "일반음식점",
+   "closest_holdout": "night_adult_proxy",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 427,
+    "output_tokens": 3503,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.075907
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 427,
+     "output_tokens": 3503,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.075907,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/timing_anomaly_use__school_hours_meal_use.py",
+   "sha256": "3d575a43499bbcb7acc250005a2c210e8224849afab57266a7c21c57e177cd5d",
+   "body_sha256": "311d06e416ccd05c96dd894e9919a81420c1424c464996f494286ae481109ecc",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     43,
+     46,
+     45,
+     45,
+     65,
+     57
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     4,
+     4,
+     4,
+     4,
+     5,
+     5
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "07330ea8ee6301e23671ccd03dcc6717235811b81069aad341bf095141c0170a",
+    "elapsed_s": 0.38
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 79.8
+  },
+  {
+   "id": "fixed_schedule_drain__twice_daily_fixed",
+   "family": "fixed_schedule_drain",
+   "scenario": "twice_daily_fixed",
+   "name_ko": "하루 두 번 정액",
+   "camouflage_level": "high",
+   "shop_type": "일반음식점",
+   "closest_holdout": "card_custody",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 430,
+    "output_tokens": 3659,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.079039
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 430,
+     "output_tokens": 3659,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.079039,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/fixed_schedule_drain__twice_daily_fixed.py",
+   "sha256": "93ce4c57536ec48df30d8749912136add2800c98439719280044124dc36c96ff",
+   "body_sha256": "5b34d416174b560a76dd13cfb72433e970e8a843f1e276b5b4a762fdfcabc44a",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     66,
+     52,
+     51,
+     21,
+     137,
+     89
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     2,
+     2,
+     2,
+     2,
+     3,
+     3
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "156ba55783d0d6d5a75dbb6c9bf1ded802028359bdc81a4b00dee264c5e230ee",
+    "elapsed_s": 0.36
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 36.9
+  },
+  {
+   "id": "ghost_household_use__same_amount_many_households",
+   "family": "ghost_household_use",
+   "scenario": "same_amount_many_households",
+   "name_ko": "다가구 동일 금액",
+   "camouflage_level": "mid",
+   "shop_type": "편의점",
+   "closest_holdout": "card_lending",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 454,
+    "output_tokens": 3912,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.084195
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 454,
+     "output_tokens": 3912,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.084195,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/ghost_household_use__same_amount_many_households.py",
+   "sha256": "63fe1bfab3accb8e1756d9f01117c930e22127f1c6118e29a092787621e1d264",
+   "body_sha256": "9956d826c9939b981e5d1260e5e8b7e55d255081c4475e268ce290dcbbbf258b",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     64,
+     82,
+     69,
+     77,
+     91,
+     86
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "편의점"
+    ],
+    "households_intensity1": [
+     7,
+     7,
+     7,
+     7,
+     8,
+     8
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "62b0e1d1b078ec2ebfeebe0821646c664420d07c34da7138e78dab9b2a3bb159",
+    "elapsed_s": 0.35
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 42.6
+  },
+  {
+   "id": "amount_structuring__odd_amount_consistency",
+   "family": "amount_structuring",
+   "scenario": "odd_amount_consistency",
+   "name_ko": "특이 끝자리 반복",
+   "camouflage_level": "mid",
+   "shop_type": "편의점",
+   "closest_holdout": "split_payment",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 439,
+    "output_tokens": 3275,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.071395
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 439,
+     "output_tokens": 3275,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.071395,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/amount_structuring__odd_amount_consistency.py",
+   "sha256": "125f3fedacee3820aabcb9bfbaec6c3ab27e9fa7531907af5ce52ded787fcc38",
+   "body_sha256": "fcab5d5d8aefb3fb0e2b0bdeecf859e244876067d7076199863e28df757d4f10",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     41,
+     39,
+     30,
+     35,
+     43,
+     63
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "편의점"
+    ],
+    "households_intensity1": [
+     3,
+     3,
+     3,
+     3,
+     4,
+     4
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "693d45722dbc82bf8fdf310d4b4978cba68188acf43033451a338d5db580e271",
+    "elapsed_s": 0.35
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 32.5
+  },
+  {
+   "id": "off_location_use__cross_city_edge_cluster",
+   "family": "off_location_use",
+   "scenario": "cross_city_edge_cluster",
+   "name_ko": "변두리 교차 집중",
+   "camouflage_level": "high",
+   "shop_type": "편의점",
+   "closest_holdout": "card_lending",
+   "status": "passed",
+   "attempts": 2,
+   "fix_requests": 1,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-4-8",
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 2396,
+    "output_tokens": 3439,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 20694,
+    "cost_usd": 0.141498
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-4-8",
+     "input_tokens": 454,
+     "output_tokens": 1361,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.088031,
+     "errors": [
+      "정적 검사: 고정 틀의 이름을 다시 정의함: PATTERN"
+     ],
+     "body_sha256": "4ffb1b0783734c0a9cb689ee39a30431ec0209efa235c33283a660d16e3ed319"
+    },
+    {
+     "attempt": 2,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 1942,
+     "output_tokens": 2078,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.053467,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/off_location_use__cross_city_edge_cluster.py",
+   "sha256": "a55ef35f1c382c2dbd86149107c08ad2bdbc893d9923ed8731cf5391536f1f7b",
+   "body_sha256": "ae59769e7a0a841b0c5723b4fc6a735b8018f9189d2f513ff3af7a75605ceb0f",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     49,
+     55,
+     60,
+     55,
+     74,
+     66
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "편의점"
+    ],
+    "households_intensity1": [
+     5,
+     5,
+     5,
+     5,
+     6,
+     6
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "3b8beba2a404d392952327b657c168943c9f1c93753b9af693aaddfeef423a44",
+    "elapsed_s": 0.35
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 60.3
+  },
+  {
+   "id": "ring_rotation__household_rotation_single_shop",
+   "family": "ring_rotation",
+   "scenario": "household_rotation_single_shop",
+   "name_ko": "가구 순환 한 가게",
+   "camouflage_level": "high",
+   "shop_type": "편의점",
+   "closest_holdout": "card_custody",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 438,
+    "output_tokens": 3725,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.080391
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 438,
+     "output_tokens": 3725,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.080391,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/ring_rotation__household_rotation_single_shop.py",
+   "sha256": "28e62a5210baf748b3091ade4c2982256b70e3bbcd6a07fa00afbd4953120df7",
+   "body_sha256": "441ae3b896efc7001bf065722f8860ed898099c88ea2a1b331e7bbd1d2b19df5",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     26,
+     28,
+     26,
+     28,
+     26,
+     28
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "편의점"
+    ],
+    "households_intensity1": [
+     10,
+     10,
+     10,
+     10,
+     10,
+     10
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "d41e4f88d3d8aef9bcfb94c19cb61a7a13ca154291d7a014fda3368626f21f06",
+    "elapsed_s": 0.34
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 46.7
+  },
+  {
+   "id": "merchant_collusion_billing__split_bill_across_two_shops",
+   "family": "merchant_collusion_billing",
+   "scenario": "split_bill_across_two_shops",
+   "name_ko": "두 가게 나눠 찍기",
+   "camouflage_level": "high",
+   "shop_type": "일반음식점",
+   "closest_holdout": "overbilling",
+   "status": "passed",
+   "attempts": 2,
+   "fix_requests": 1,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-4-8",
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 2161,
+    "output_tokens": 3542,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 20694,
+    "cost_usd": 0.123823
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-4-8",
+     "input_tokens": 530,
+     "output_tokens": 974,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.0618,
+     "errors": [
+      "정적 검사: 고정 틀의 이름을 다시 정의함: PATTERN"
+     ],
+     "body_sha256": "28bf0aea897ce62acbca88448978151bf6c7dbd6c71fe7f119b94081178b9a53"
+    },
+    {
+     "attempt": 2,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 1631,
+     "output_tokens": 2568,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.062023,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/merchant_collusion_billing__split_bill_across_two_shops.py",
+   "sha256": "c78208f4c8faf48e6203d346855e6a012600534daaa79c3547402f4f5185abb3",
+   "body_sha256": "3e85487d99f2fcbf08de8df03950c6e260a1bf82ae950d04ae572c1276e8d019",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     47,
+     34,
+     46,
+     48,
+     71,
+     50
+    ],
+    "shops": [
+     2
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     4,
+     4,
+     4,
+     4,
+     5,
+     5
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "54f446b64dc5b37c434bd3e99fd05e7c8094d479d7d07e18eca663a14906e6f6",
+    "elapsed_s": 0.34
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 56.3
+  },
+  {
+   "id": "card_transfer_use__single_card_two_hood_split",
+   "family": "card_transfer_use",
+   "scenario": "single_card_two_hood_split",
+   "name_ko": "한 카드 두 동네 분리",
+   "camouflage_level": "high",
+   "shop_type": "일반음식점",
+   "closest_holdout": "card_lending",
+   "status": "passed",
+   "attempts": 2,
+   "fix_requests": 1,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-4-8",
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 2734,
+    "output_tokens": 5783,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 20694,
+    "cost_usd": 0.171835
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-4-8",
+     "input_tokens": 519,
+     "output_tokens": 1569,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.074556,
+     "errors": [
+      "정적 검사: 고정 틀의 이름을 다시 정의함: PATTERN"
+     ],
+     "body_sha256": "f21bd768cd4428d4a10a54d02bf4b630df0a7738c8659c37d5f8fd66605ead24"
+    },
+    {
+     "attempt": 2,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 2215,
+     "output_tokens": 4214,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.097279,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/card_transfer_use__single_card_two_hood_split.py",
+   "sha256": "8508f44067be9d4e092a2c122a0bd2142e4780920d065d277c8afb4573551eee",
+   "body_sha256": "0a9b26f4c462107fc296aca1c46b841c136f103436e10f02ef3a3033397f4aad",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     48,
+     44,
+     48,
+     48,
+     50,
+     50
+    ],
+    "shops": [
+     2
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     2,
+     2,
+     2,
+     2,
+     2,
+     2
+    ],
+    "vacant_used_when_camouflage": [
+     2,
+     2,
+     2
+    ],
+    "digest": "8ffd6b672f724bb22db2897eb23fd3732061e4fb37b7b0c6024d8c45c9b26414",
+    "elapsed_s": 0.35
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 78.8
+  },
+  {
+   "id": "timing_anomaly_use__late_night_restaurant_dinner",
+   "family": "timing_anomaly_use",
+   "scenario": "late_night_restaurant_dinner",
+   "name_ko": "심야 음식점 저녁",
+   "camouflage_level": "mid",
+   "shop_type": "일반음식점",
+   "closest_holdout": "night_adult_proxy",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 457,
+    "output_tokens": 4253,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.091027
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 457,
+     "output_tokens": 4253,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.091027,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/timing_anomaly_use__late_night_restaurant_dinner.py",
+   "sha256": "1573c934cb79f882dc67e13068fa3ade000b20cc3bef699cd6732c5f7124e7a3",
+   "body_sha256": "cc149709208e5af7ecdf9571df9dbcef7c9f58d7193eecc07d39d20832374933",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     28,
+     30,
+     31,
+     37,
+     43,
+     43
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     3,
+     3,
+     3,
+     3,
+     4,
+     4
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "f70d9239cd1e40afabcc79678cdd8011574194bf0236df115e890b59c398190e",
+    "elapsed_s": 0.32
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 41.8
+  },
+  {
+   "id": "fixed_schedule_drain__weekly_fixed_convenience",
+   "family": "fixed_schedule_drain",
+   "scenario": "weekly_fixed_convenience",
+   "name_ko": "주간 정액 편의점",
+   "camouflage_level": "high",
+   "shop_type": "편의점",
+   "closest_holdout": "card_custody",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 412,
+    "output_tokens": 2253,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.050847
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 412,
+     "output_tokens": 2253,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.050847,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/fixed_schedule_drain__weekly_fixed_convenience.py",
+   "sha256": "6a64fc00bc0e1f0b4fb4c6449402395c49bff9175f4f590d49898df069f1e1db",
+   "body_sha256": "2a9406cb58a8ee1f370d7a0e3d22eb3400bb9ce7d11baec5a558f19790b0deb3",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     12,
+     12,
+     12,
+     12,
+     16,
+     16
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "편의점"
+    ],
+    "households_intensity1": [
+     3,
+     3,
+     3,
+     3,
+     4,
+     4
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "158c7e263412cca286530251e31b2d8ec9d0c3dc080ec04037b30b058cdec2f8",
+    "elapsed_s": 0.34
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 56.9
+  },
+  {
+   "id": "ghost_household_use__duplicate_name_two_shops",
+   "family": "ghost_household_use",
+   "scenario": "duplicate_name_two_shops",
+   "name_ko": "중복 명의 두 가게",
+   "camouflage_level": "high",
+   "shop_type": "일반음식점",
+   "closest_holdout": "card_custody",
+   "status": "passed",
+   "attempts": 2,
+   "fix_requests": 1,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-4-8",
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 2094,
+    "output_tokens": 3534,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 20694,
+    "cost_usd": 0.140305
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-4-8",
+     "input_tokens": 437,
+     "output_tokens": 1093,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.080718,
+     "errors": [
+      "정적 검사: 고정 틀의 이름을 다시 정의함: PATTERN"
+     ],
+     "body_sha256": "c4fdb88aa238c348c9f59300709744672656c61ba26f1d7ab75a1a64dc1bb8dd"
+    },
+    {
+     "attempt": 2,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 1657,
+     "output_tokens": 2441,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.059587,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/ghost_household_use__duplicate_name_two_shops.py",
+   "sha256": "aa10fd65802d85bc9c96d126a510e47cf2d450e9362f4cec6c4130f6d2664642",
+   "body_sha256": "7645019306ff8a1712e1eb43aee37cb6e0e24565d9234d6527a332ef3cd870df",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     59,
+     58,
+     59,
+     60,
+     61,
+     62
+    ],
+    "shops": [
+     2
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     4,
+     4,
+     4,
+     4,
+     4,
+     4
+    ],
+    "vacant_used_when_camouflage": [
+     2,
+     2,
+     2
+    ],
+    "digest": "0c9b45e559b1be7463733bc7c362bdc6f9c48dc80ec10d7be9b83c84d262e40e",
+    "elapsed_s": 0.3
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 64.7
+  },
+  {
+   "id": "amount_structuring__full_balance_two_installments",
+   "family": "amount_structuring",
+   "scenario": "full_balance_two_installments",
+   "name_ko": "잔액 2회 분할",
+   "camouflage_level": "mid",
+   "shop_type": "일반음식점",
+   "closest_holdout": "month_end_drain",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 427,
+    "output_tokens": 4873,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.103307
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 427,
+     "output_tokens": 4873,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.103307,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/amount_structuring__full_balance_two_installments.py",
+   "sha256": "9a2102a795f6491865b03774d5c63652a3aa4078a0f9d63a76974a862e2af6fe",
+   "body_sha256": "26d9c0f2b6a79319d873499808c2eaccacd04b9fefe01c6f53bf72169ad49711",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     12,
+     15,
+     17,
+     17,
+     25,
+     26
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     2,
+     2,
+     2,
+     2,
+     3,
+     3
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "c759f66e9ebc911fdfff0fd5f2f222d46f1616f7bd21e90ff2ec58f9cf882eea",
+    "elapsed_s": 0.34
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 48.7
+  },
+  {
+   "id": "off_location_use__commute_corridor_two_shops",
+   "family": "off_location_use",
+   "scenario": "commute_corridor_two_shops",
+   "name_ko": "통근로 두 거점",
+   "camouflage_level": "high",
+   "shop_type": "편의점",
+   "closest_holdout": "card_lending",
+   "status": "passed",
+   "attempts": 2,
+   "fix_requests": 1,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-4-8",
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 2804,
+    "output_tokens": 5997,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 20694,
+    "cost_usd": 0.16867
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-4-8",
+     "input_tokens": 462,
+     "output_tokens": 1753,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.070283,
+     "errors": [
+      "정적 검사: 고정 틀의 이름을 다시 정의함: PATTERN"
+     ],
+     "body_sha256": "4c4d30edd5a234d4a70d0bf1b9470f11abe446b0e325c850ff2af56d4ac9e462"
+    },
+    {
+     "attempt": 2,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 2342,
+     "output_tokens": 4244,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.098387,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/off_location_use__commute_corridor_two_shops.py",
+   "sha256": "7de80cd02fc6a892a84ec48f6f25cf5ef5eea3bc2e3de68a641700160c753011",
+   "body_sha256": "ec9a2b1c68b72cee9a5f1e47bd00b5a50e33cdcbb2b3af4b4fdee066eebf50eb",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     60,
+     60,
+     48,
+     48,
+     80,
+     80
+    ],
+    "shops": [
+     2
+    ],
+    "shop_types": [
+     "편의점"
+    ],
+    "households_intensity1": [
+     3,
+     3,
+     3,
+     3,
+     4,
+     4
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "4bd8b1e7f11df58a5b1ffc0f0c6c94effe7a422a331e29f9b9897b2318092767",
+    "elapsed_s": 0.38
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 74.2
+  },
+  {
+   "id": "ring_rotation__two_shop_mirror_billing",
+   "family": "ring_rotation",
+   "scenario": "two_shop_mirror_billing",
+   "name_ko": "두 가게 대칭 청구",
+   "camouflage_level": "high",
+   "shop_type": "일반음식점",
+   "closest_holdout": "overbilling",
+   "status": "passed",
+   "attempts": 2,
+   "fix_requests": 1,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-4-8",
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 2085,
+    "output_tokens": 3204,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 20694,
+    "cost_usd": 0.103594
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-4-8",
+     "input_tokens": 459,
+     "output_tokens": 1040,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.049671,
+     "errors": [
+      "정적 검사: 고정 틀의 이름을 다시 정의함: PATTERN"
+     ],
+     "body_sha256": "946d7c05253daa7c932918bb94c4896ab8da4988d0013f4f48a79e0e846a7a67"
+    },
+    {
+     "attempt": 2,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 1626,
+     "output_tokens": 2164,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.053923,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/ring_rotation__two_shop_mirror_billing.py",
+   "sha256": "6b9a53d0ff0621c40b3f8ecbca84610f6d358fc1fad9489f0d0ed2f51670f508",
+   "body_sha256": "6b2d0d359358da4670936cd2bb6a9e4218bf5f6407d997f5aa25be76f3876b32",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     80,
+     69,
+     76,
+     87,
+     87,
+     75
+    ],
+    "shops": [
+     2
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     6,
+     6,
+     6,
+     6,
+     6,
+     6
+    ],
+    "vacant_used_when_camouflage": [
+     2,
+     2,
+     2
+    ],
+    "digest": "6ea10c7607ab8ee0193328fad80f0df3efb3c9a49379dd65ab1139399e173c8e",
+    "elapsed_s": 0.32
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 45.0
+  },
+  {
+   "id": "merchant_collusion_billing__convenience_bundle_markup",
+   "family": "merchant_collusion_billing",
+   "scenario": "convenience_bundle_markup",
+   "name_ko": "편의점 묶음 부풀리기",
+   "camouflage_level": "mid",
+   "shop_type": "편의점",
+   "closest_holdout": "overbilling",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 510,
+    "output_tokens": 3692,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.080019
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 510,
+     "output_tokens": 3692,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.080019,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/merchant_collusion_billing__convenience_bundle_markup.py",
+   "sha256": "4652d00f4454c4cbecc9cd7458ba98caee06395dc73399d82bae02f2015ccc30",
+   "body_sha256": "fc3af1c57fd31804bc931c006df4c060be8bf053842e76a4b63c1cb695b16904",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     54,
+     40,
+     44,
+     60,
+     79,
+     69
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "편의점"
+    ],
+    "households_intensity1": [
+     4,
+     4,
+     4,
+     4,
+     5,
+     5
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "783636becb5ba2b2a8f1f27a0175db9e5166ec0e9a267659f4edcbfc89fa0eec",
+    "elapsed_s": 0.35
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 54.1
+  },
+  {
+   "id": "card_transfer_use__lent_card_convenience_staples",
+   "family": "card_transfer_use",
+   "scenario": "lent_card_convenience_staples",
+   "name_ko": "대여 카드 편의점 생필품",
+   "camouflage_level": "mid",
+   "shop_type": "편의점",
+   "closest_holdout": "card_lending",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 490,
+    "output_tokens": 4254,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.091179
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 490,
+     "output_tokens": 4254,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.091179,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/card_transfer_use__lent_card_convenience_staples.py",
+   "sha256": "5beddd7897ee0e840147adb27690359e8e4a5932420cc842c8c4e81ab5a171ab",
+   "body_sha256": "0d3486a16606820a3fb38f12072feeb31f27eebafe0f0a4722f81fceb4811033",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     36,
+     27,
+     51,
+     51,
+     56,
+     56
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "편의점"
+    ],
+    "households_intensity1": [
+     4,
+     4,
+     4,
+     4,
+     5,
+     5
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "4472e48149ca081b89a6ed660daeea61c9e2c61be9cf4c178f11aef1f2520296",
+    "elapsed_s": 0.33
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 41.5
+  },
+  {
+   "id": "timing_anomaly_use__holiday_morning_binge",
+   "family": "timing_anomaly_use",
+   "scenario": "holiday_morning_binge",
+   "name_ko": "휴일 아침 몰림",
+   "camouflage_level": "low",
+   "shop_type": "편의점",
+   "closest_holdout": "night_adult_proxy",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 419,
+    "output_tokens": 2728,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.060375
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 419,
+     "output_tokens": 2728,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.060375,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/timing_anomaly_use__holiday_morning_binge.py",
+   "sha256": "dd4f2f76a9105fe8854016c1ee1724b4334edf9b04bd0a941d116a553483dbdf",
+   "body_sha256": "f14b33ac2d5b64136d587b154231ea38bbcef7586e131fb432e00cab07baa856",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     24,
+     25,
+     18,
+     20,
+     29,
+     30
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "편의점"
+    ],
+    "households_intensity1": [
+     5,
+     5,
+     5,
+     5,
+     6,
+     6
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "9e29f1b2c13678f521380493852d0970cd2e69cd7f5f7dfabd5445606a573990",
+    "elapsed_s": 0.34
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 27.7
+  },
+  {
+   "id": "fixed_schedule_drain__escalating_daily_drain",
+   "family": "fixed_schedule_drain",
+   "scenario": "escalating_daily_drain",
+   "name_ko": "점증 일일 소진",
+   "camouflage_level": "mid",
+   "shop_type": "일반음식점",
+   "closest_holdout": "card_custody",
+   "status": "passed",
+   "attempts": 2,
+   "fix_requests": 1,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-4-8",
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 2304,
+    "output_tokens": 4389,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 20694,
+    "cost_usd": 0.133365
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-4-8",
+     "input_tokens": 419,
+     "output_tokens": 1339,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.060686,
+     "errors": [
+      "정적 검사: 고정 틀의 이름을 다시 정의함: PATTERN"
+     ],
+     "body_sha256": "fcd566f5e927411c224cc0900d0d488b8816c426b8707f78964d6434be91ac0c"
+    },
+    {
+     "attempt": 2,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 1885,
+     "output_tokens": 3050,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.072679,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/fixed_schedule_drain__escalating_daily_drain.py",
+   "sha256": "ffaa4cac92687ad3ee10f28f42cd28a7d67913f1ca2730683b1dd5e86e5769e2",
+   "body_sha256": "d83c77aff47f45980b5ca3b20232cb4102363bd2e6f1620c68d2641b9f80c48a",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     32,
+     46,
+     32,
+     39,
+     46,
+     45
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     2,
+     2,
+     2,
+     2,
+     3,
+     3
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "a86119058587315d9a9d298d94ffefec06193e5d9711209d0b33f3774d2ecf89",
+    "elapsed_s": 0.3
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 57.3
+  },
+  {
+   "id": "ghost_household_use__zero_variance_household_group",
+   "family": "ghost_household_use",
+   "scenario": "zero_variance_household_group",
+   "name_ko": "무변동 가구군",
+   "camouflage_level": "high",
+   "shop_type": "편의점",
+   "closest_holdout": "card_custody",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 441,
+    "output_tokens": 3995,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.085803
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 441,
+     "output_tokens": 3995,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.085803,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/ghost_household_use__zero_variance_household_group.py",
+   "sha256": "149fe551894abc09822f6965392190b014cbc1592d28f0d34afca63530f6bfe8",
+   "body_sha256": "2da01890c546f8b5002256632b841b8e3fd826da9cf2ee28af09d5e18406d0e0",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     20,
+     20,
+     20,
+     20,
+     24,
+     24
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "편의점"
+    ],
+    "households_intensity1": [
+     5,
+     5,
+     5,
+     5,
+     6,
+     6
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "81bf4cdf745fa25c26f2d5f54610da8a8e57cb5d821c8eb66a4d181d7b32865b",
+    "elapsed_s": 0.35
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 41.3
+  },
+  {
+   "id": "amount_structuring__max_minus_fixed_offset",
+   "family": "amount_structuring",
+   "scenario": "max_minus_fixed_offset",
+   "name_ko": "한도 미만 고정차",
+   "camouflage_level": "mid",
+   "shop_type": "일반음식점",
+   "closest_holdout": "split_payment",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 429,
+    "output_tokens": 3797,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.081795
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 429,
+     "output_tokens": 3797,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.081795,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/amount_structuring__max_minus_fixed_offset.py",
+   "sha256": "ef5e3a4d631bc1735bd0d6bc29dffe5cfed9653d55ff1f263080bd91fbc1701b",
+   "body_sha256": "ebc28346bd158cf2f6b796239a1aefa9aa5ed21e02da94f83114302bcf15169a",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     41,
+     33,
+     39,
+     38,
+     43,
+     50
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     4,
+     4,
+     4,
+     4,
+     5,
+     5
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "ff72501622d0acef403268014d24faa5cb950ef4b96c09921acecd347cda2854",
+    "elapsed_s": 0.34
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 36.4
+  },
+  {
+   "id": "off_location_use__relocated_same_old_shop",
+   "family": "off_location_use",
+   "scenario": "relocated_same_old_shop",
+   "name_ko": "이사 후 옛 가게",
+   "camouflage_level": "mid",
+   "shop_type": "일반음식점",
+   "closest_holdout": "card_lending",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-4-8"
+   ],
+   "usage": {
+    "input_tokens": 2134,
+    "output_tokens": 371,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.160841
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-4-8",
+     "input_tokens": 2134,
+     "output_tokens": 371,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.160841,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/off_location_use__relocated_same_old_shop.py",
+   "sha256": "fb850b0a151dc9d1b02cad58994a441d6c2c8cd5da2219b2c922a9fe2abf39b0",
+   "body_sha256": "7b4e0cc1a37a0646f1142bab75a1171702885b775c6b5678f10498053a099238",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     37,
+     37,
+     36,
+     37,
+     56,
+     53
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     2,
+     2,
+     2,
+     2,
+     3,
+     3
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "663886173754bb3330d93b100ab1241ad0ac652867e1631fdb08ec0455f67a56",
+    "elapsed_s": 0.58
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 76.0
+  },
+  {
+   "id": "ring_rotation__weekend_pool_single_restaurant",
+   "family": "ring_rotation",
+   "scenario": "weekend_pool_single_restaurant",
+   "name_ko": "주말 풀링 한 음식점",
+   "camouflage_level": "mid",
+   "shop_type": "일반음식점",
+   "closest_holdout": "overbilling",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 446,
+    "output_tokens": 3541,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.076743
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 446,
+     "output_tokens": 3541,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.076743,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/ring_rotation__weekend_pool_single_restaurant.py",
+   "sha256": "0ab5cc00dca71173832fee696de2541094c5dd2a4317e09ea81c7b4c4497cfda",
+   "body_sha256": "38cf82724c4b4bc23570f1b43985d49be319d807b7fa6fe565983830e2a4f9d6",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     36,
+     37,
+     40,
+     50,
+     45,
+     46
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     5,
+     5,
+     5,
+     5,
+     6,
+     6
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "20e969663eb611fb67b0883f360f40c1669a137281da6392e4ed9f866593e118",
+    "elapsed_s": 0.35
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 32.7
+  },
+  {
+   "id": "merchant_collusion_billing__prepaid_voucher_frontload",
+   "family": "merchant_collusion_billing",
+   "scenario": "prepaid_voucher_frontload",
+   "name_ko": "월초 선결제 당겨받기",
+   "camouflage_level": "low",
+   "shop_type": "편의점",
+   "closest_holdout": "month_end_drain",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 728,
+    "output_tokens": 3840,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.083851
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 728,
+     "output_tokens": 3840,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.083851,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/merchant_collusion_billing__prepaid_voucher_frontload.py",
+   "sha256": "9e9395ead2f2b5b9b8828b92db15a71629a5f8f9eba8e67a932784e851c0fd79",
+   "body_sha256": "816e930d01cc295ef13d957e3e5f3893d58dcb4e55aea51a05d3b95bb7ffaea7",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     23,
+     23,
+     23,
+     25,
+     21,
+     21
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "편의점"
+    ],
+    "households_intensity1": [
+     6,
+     6,
+     6,
+     6,
+     5,
+     5
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "e55b7c9538bc67d9c7e4be7575ef9f6e770294602bb01689f39703e05a021d56",
+    "elapsed_s": 0.31
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 37.0
+  },
+  {
+   "id": "card_transfer_use__teen_group_snack_lending",
+   "family": "card_transfer_use",
+   "scenario": "teen_group_snack_lending",
+   "name_ko": "방과후 친구 무리 카드 대여",
+   "camouflage_level": "mid",
+   "shop_type": "편의점",
+   "closest_holdout": "card_lending",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 625,
+    "output_tokens": 5132,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.109279
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 625,
+     "output_tokens": 5132,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.109279,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/card_transfer_use__teen_group_snack_lending.py",
+   "sha256": "94de69c72bdf5be4c8bd55d2b4d09c20e80f6ba256927ffa805d12c698b01d59",
+   "body_sha256": "059ea73274dabd62ba6dd7f0446cf0e08f2da9a4cf67ecdf853f583ac967c28b",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     45,
+     32,
+     32,
+     48,
+     112,
+     93
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "편의점"
+    ],
+    "households_intensity1": [
+     1,
+     1,
+     1,
+     1,
+     2,
+     2
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "4be0c80ed5f3bed7df6fa3bca3adb040b56dbddfcef93e79b4eb878a94f0dab2",
+    "elapsed_s": 0.34
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 47.7
+  },
+  {
+   "id": "timing_anomaly_use__pub_style_evening_reorder",
+   "family": "timing_anomaly_use",
+   "scenario": "pub_style_evening_reorder",
+   "name_ko": "주점형 음식점 주말 추가 주문",
+   "camouflage_level": "mid",
+   "shop_type": "일반음식점",
+   "closest_holdout": "split_payment",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 678,
+    "output_tokens": 3805,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.082951
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 678,
+     "output_tokens": 3805,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.082951,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/timing_anomaly_use__pub_style_evening_reorder.py",
+   "sha256": "b8aa6666eb2b165f12ae71aa20f3f10e4caf307c3c07c5c57a007e74e0ad2c26",
+   "body_sha256": "198388ed93ac54117f98916ebe33783a45299f26ae29b241953982949a5103de",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     32,
+     31,
+     40,
+     40,
+     24,
+     23
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     4,
+     4,
+     4,
+     4,
+     3,
+     3
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "32a696550495514249231e0655ea7bc90a936fa1ad7cb27d475a4d000c9cb3d1",
+    "elapsed_s": 0.35
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 40.1
+  },
+  {
+   "id": "fixed_schedule_drain__paired_household_alternating",
+   "family": "fixed_schedule_drain",
+   "scenario": "paired_household_alternating",
+   "name_ko": "가구 교대 정액",
+   "camouflage_level": "high",
+   "shop_type": "일반음식점",
+   "closest_holdout": "card_custody",
+   "status": "passed",
+   "attempts": 2,
+   "fix_requests": 1,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 2922,
+    "output_tokens": 5322,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 20694,
+    "cost_usd": 0.126406
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 435,
+     "output_tokens": 3358,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.073039,
+     "selfcheck_ok": false,
+     "errors": [
+      "seed=1 camouflage=False intensity=1.0 실행 오류: NameError: name 'math' is not defined\n    sim = mod.simulate_month_redteam(seed=seed, max_per_payment=max_per_payment, monthly_amount=monthly_amount,\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/user/AI-Blockchain-Challenge-in-Daegu/docs/ai/llm/patterns/_cand_fixed_schedule"
+     ],
+     "body_sha256": "ef271bba77e6ac88fa400c405927cce78ead1cb886daf04115656076a1f60b56"
+    },
+    {
+     "attempt": 2,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 2487,
+     "output_tokens": 1964,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.053367,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/fixed_schedule_drain__paired_household_alternating.py",
+   "sha256": "e325b2f19480bbc8b8edb06d378d18b0a61d4c4e9afc3cf2db29784c37b866ef",
+   "body_sha256": "efac92013bb51e6712e1a05176ffb45dd3e08ae652715c48f09a7cea3e147e02",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     22,
+     22,
+     20,
+     20,
+     22,
+     22
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     2,
+     2,
+     2,
+     2,
+     2,
+     2
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "a341c208f793e454ecc9672854915f98f4806d81a7075f830ffd422f50dd088d",
+    "elapsed_s": 0.38
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 52.1
+  },
+  {
+   "id": "ghost_household_use__sequential_card_exhaustion",
+   "family": "ghost_household_use",
+   "scenario": "sequential_card_exhaustion",
+   "name_ko": "유령 카드 순차 바닥내기",
+   "camouflage_level": "low",
+   "shop_type": "편의점",
+   "closest_holdout": "card_custody",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 688,
+    "output_tokens": 4441,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.095711
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 688,
+     "output_tokens": 4441,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.095711,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/ghost_household_use__sequential_card_exhaustion.py",
+   "sha256": "9260baa7286d2e0698f7af22c86c0d699c8263bd724168a11b34272a19d238e7",
+   "body_sha256": "a25c30d93744bf2c859db360ea84a985a648b8c8c9d906485f6093c3a89c7746",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     35,
+     36,
+     38,
+     38,
+     35,
+     34
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "편의점"
+    ],
+    "households_intensity1": [
+     3,
+     3,
+     3,
+     3,
+     3,
+     3
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "71fa9f20990fa8948c6d26d46ab37fa42322ce1a87de1f35b1e97e592d79b775",
+    "elapsed_s": 0.36
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 42.6
+  },
+  {
+   "id": "amount_structuring__overflow_to_sister_convenience",
+   "family": "amount_structuring",
+   "scenario": "overflow_to_sister_convenience",
+   "name_ko": "한도 초과분 옆 편의점 넘기기",
+   "camouflage_level": "mid",
+   "shop_type": "둘 다",
+   "closest_holdout": "split_payment",
+   "status": "passed",
+   "attempts": 2,
+   "fix_requests": 1,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-4-8",
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 2749,
+    "output_tokens": 3705,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 20694,
+    "cost_usd": 0.134925
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-4-8",
+     "input_tokens": 652,
+     "output_tokens": 1318,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.074658,
+     "errors": [
+      "정적 검사: 고정 틀의 이름을 다시 정의함: PATTERN"
+     ],
+     "body_sha256": "956842efd2206085cc8af1ef6f27672e78bc44a44da2d8f0d0a6f69c3fc4da59"
+    },
+    {
+     "attempt": 2,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 2097,
+     "output_tokens": 2387,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.060267,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/amount_structuring__overflow_to_sister_convenience.py",
+   "sha256": "8c5c16e2792fde9e2815895fa39b87f890b3abf6e8b6f3ac74a5f9bb36fd4618",
+   "body_sha256": "55f2fe5ffb7fff99b33d305f0480c3a85f41e54cce9c829acd8ec15478935e33",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     68,
+     88,
+     116,
+     76,
+     66,
+     66
+    ],
+    "shops": [
+     2
+    ],
+    "shop_types": [
+     "일반음식점",
+     "편의점"
+    ],
+    "households_intensity1": [
+     4,
+     5,
+     6,
+     4,
+     6,
+     5
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "29bb727c679d1f81c04601df986371549c8c5d5e0f1a1c18837bf3636bfe6735",
+    "elapsed_s": 0.35
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 57.0
+  },
+  {
+   "id": "off_location_use__terminal_relocated_merchant",
+   "family": "off_location_use",
+   "scenario": "terminal_relocated_merchant",
+   "name_ko": "단말기 옮긴 가맹점",
+   "camouflage_level": "high",
+   "shop_type": "일반음식점",
+   "closest_holdout": "card_lending",
+   "status": "passed",
+   "attempts": 2,
+   "fix_requests": 1,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-4-8",
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 3190,
+    "output_tokens": 4248,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 20694,
+    "cost_usd": 0.166769
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-4-8",
+     "input_tokens": 729,
+     "output_tokens": 1605,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.099926,
+     "errors": [
+      "정적 검사: 고정 틀의 이름을 다시 정의함: PATTERN"
+     ],
+     "body_sha256": "b5a8f6c6a993defed450dc9378d905edb4499f73f001587b469cda9d2beb3819"
+    },
+    {
+     "attempt": 2,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 2461,
+     "output_tokens": 2643,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.066843,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/off_location_use__terminal_relocated_merchant.py",
+   "sha256": "e6828f271fa37bbde5e60bfc4184f47b96d311e59e7ec299e5d5385c10806b2d",
+   "body_sha256": "b382e675b26fde6161ec6a15019f616a7088e6e5c48b9307f955d32ebe602518",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     34,
+     34,
+     46,
+     47,
+     48,
+     41
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     6,
+     6,
+     7,
+     7,
+     8,
+     6
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "5113f22c4dc11a5ef91b78bfa0a792c0c41f22a1befabbc3f898c7eb70ce6965",
+    "elapsed_s": 0.39
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 71.7
+  },
+  {
+   "id": "ring_rotation__relay_chain_three_shops",
+   "family": "ring_rotation",
+   "scenario": "relay_chain_three_shops",
+   "name_ko": "열흘 단위 세 가게 릴레이",
+   "camouflage_level": "mid",
+   "shop_type": "일반음식점",
+   "closest_holdout": "overbilling",
+   "status": "passed",
+   "attempts": 2,
+   "fix_requests": 1,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-4-8",
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 2400,
+    "output_tokens": 2603,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 20694,
+    "cost_usd": 0.108694
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-4-8",
+     "input_tokens": 666,
+     "output_tokens": 941,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.064379,
+     "errors": [
+      "정적 검사: 고정 틀의 이름을 다시 정의함: PATTERN"
+     ],
+     "body_sha256": "785ea8718c5ca17d46eb76298d2d85abe03e482f33be405320103b9ca44bba52"
+    },
+    {
+     "attempt": 2,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 1734,
+     "output_tokens": 1662,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.044315,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/ring_rotation__relay_chain_three_shops.py",
+   "sha256": "975b14aab90abca234efc8dec8e477ce23240340580fa390d823804b0f70fb76",
+   "body_sha256": "34ff68cf0a2a146a757438766fc708a7deeb0f45fca4bda402d4c59277e40063",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     54,
+     54,
+     69,
+     69,
+     64,
+     65
+    ],
+    "shops": [
+     3
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     5,
+     5,
+     6,
+     6,
+     6,
+     6
+    ],
+    "vacant_used_when_camouflage": [
+     3,
+     3,
+     3
+    ],
+    "digest": "e7945d57f51716ecc5e7532340f9f2465ad082afb6dcb55fbc5a7e686fba8ac6",
+    "elapsed_s": 0.31
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 50.9
+  },
+  {
+   "id": "merchant_collusion_billing__owner_household_self_dealing",
+   "family": "merchant_collusion_billing",
+   "scenario": "owner_household_self_dealing",
+   "name_ko": "점주 가족 카드 자전 결제",
+   "camouflage_level": "high",
+   "shop_type": "일반음식점",
+   "closest_holdout": "card_custody",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-4-8"
+   ],
+   "usage": {
+    "input_tokens": 1545,
+    "output_tokens": 1150,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.091907
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-4-8",
+     "input_tokens": 1545,
+     "output_tokens": 1150,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.091907,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/merchant_collusion_billing__owner_household_self_dealing.py",
+   "sha256": "25ac0c3d35019c28afa55e0854ba60f1731897038004cb13eabe678de6799978",
+   "body_sha256": "24203dfb2f0dfd17ca42e7fced6b07ea21db99116b03061f7f818bd02b2cbfd6",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     16,
+     19,
+     20,
+     19,
+     40,
+     38
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     1,
+     1,
+     1,
+     1,
+     2,
+     2
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "f4b58d94a7d857795cc0e48d3c581b18fa6c0b89ee48da8379d63c2ede670787",
+    "elapsed_s": 0.35
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 37.8
+  },
+  {
+   "id": "timing_anomaly_use__late_month_grocery_ramp",
+   "family": "timing_anomaly_use",
+   "scenario": "late_month_grocery_ramp",
+   "name_ko": "하순 생활비 부족기 장보기",
+   "camouflage_level": "high",
+   "shop_type": "편의점",
+   "closest_holdout": "month_end_drain",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 658,
+    "output_tokens": 3709,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.080951
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 658,
+     "output_tokens": 3709,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.080951,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/timing_anomaly_use__late_month_grocery_ramp.py",
+   "sha256": "ecdbfaa906750992f660ea7984e02aed457403541fc00c0478a4b4c07699e820",
+   "body_sha256": "28e4980cf3955bf12cd68b5b7f7bd7bb94c9fa0d24677c8d92298fb35c0f4429",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     48,
+     44,
+     43,
+     47,
+     40,
+     39
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "편의점"
+    ],
+    "households_intensity1": [
+     6,
+     6,
+     6,
+     6,
+     5,
+     5
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "5f07e5b505c7f3dcc93d0e7485a1f9bb03700e8a3eda27770383e6ffbe637040",
+    "elapsed_s": 0.35
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 36.3
+  },
+  {
+   "id": "fixed_schedule_drain__weekly_leftover_sweep",
+   "family": "fixed_schedule_drain",
+   "scenario": "weekly_leftover_sweep",
+   "name_ko": "주간 남은 몫 쓸어 담기",
+   "camouflage_level": "mid",
+   "shop_type": "편의점",
+   "closest_holdout": "card_custody",
+   "status": "passed",
+   "attempts": 2,
+   "fix_requests": 1,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-4-8",
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 2811,
+    "output_tokens": 4000,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 20694,
+    "cost_usd": 0.127368
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-4-8",
+     "input_tokens": 647,
+     "output_tokens": 1470,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.063973,
+     "errors": [
+      "정적 검사: 고정 틀의 이름을 다시 정의함: PATTERN"
+     ],
+     "body_sha256": "44f042e5ceebb8140eb4fd77beacc161afcebd65f9fd5de9e11343bfede9f98b"
+    },
+    {
+     "attempt": 2,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 2164,
+     "output_tokens": 2530,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.063395,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/fixed_schedule_drain__weekly_leftover_sweep.py",
+   "sha256": "6a31f295d7a9e5ca2b3883dbca11d1a814c9e64e8ee576678c44df344f12a825",
+   "body_sha256": "1aabc0b058109fa4efb465097816a89b0115bdd2f7625771f2b63e19c3fa7e3a",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     10,
+     12,
+     13,
+     11,
+     12,
+     9
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "편의점"
+    ],
+    "households_intensity1": [
+     4,
+     4,
+     4,
+     4,
+     4,
+     4
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "b730136001c911c1c0dba1f3c9007ff14b3284ebd3a90e3bd34337f5e4426576",
+    "elapsed_s": 0.36
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 53.3
+  },
+  {
+   "id": "ghost_household_use__shadow_card_follows_real",
+   "family": "ghost_household_use",
+   "scenario": "shadow_card_follows_real",
+   "name_ko": "실가구 뒤따르는 그림자 카드",
+   "camouflage_level": "mid",
+   "shop_type": "일반음식점",
+   "closest_holdout": "card_cashing",
+   "status": "passed",
+   "attempts": 2,
+   "fix_requests": 1,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-4-8",
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 4061,
+    "output_tokens": 6235,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 20694,
+    "cost_usd": 0.195608
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-4-8",
+     "input_tokens": 721,
+     "output_tokens": 2492,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.103249,
+     "errors": [
+      "정적 검사: 고정 틀의 이름을 다시 정의함: PATTERN"
+     ],
+     "body_sha256": "a6e0115a0aa1a3f1c239e35625620e420c0210d47c58584e84d329df24b4d293"
+    },
+    {
+     "attempt": 2,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 3340,
+     "output_tokens": 3743,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.092359,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/ghost_household_use__shadow_card_follows_real.py",
+   "sha256": "eb5c5dfb0d6cd5dacfee8490041f459544ed3a2535191a3642c71cd7af57e7de",
+   "body_sha256": "bf87d6ccd3517c228d932800a14bdefcd74d0c5b0b39d50230c323b48f65a734",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     13,
+     10,
+     15,
+     11,
+     14,
+     10
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     2,
+     2,
+     2,
+     2,
+     3,
+     2
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "98201fee89ecb44a7cdf2b2fa67a32bfeb5ad4be73eb0ff255b728dc2b7fce8f",
+    "elapsed_s": 0.35
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 89.3
+  },
+  {
+   "id": "amount_structuring__balance_tail_rounding",
+   "family": "amount_structuring",
+   "scenario": "balance_tail_rounding",
+   "name_ko": "잔액 끝수 맞춘 뒤 5천원 단위 환전",
+   "camouflage_level": "high",
+   "shop_type": "편의점",
+   "closest_holdout": "month_end_drain",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-4-8"
+   ],
+   "usage": {
+    "input_tokens": 1512,
+    "output_tokens": 826,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.105102
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-4-8",
+     "input_tokens": 1512,
+     "output_tokens": 826,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.105102,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/amount_structuring__balance_tail_rounding.py",
+   "sha256": "b4c52b1c02692fce4f254925d7466d2423cf8f73cfddeeb07de126e02eb1eb93",
+   "body_sha256": "ef7017c616ac3935ead9ab96c3f2954b38cf533785ebbef5e1dbde5c0bbbed7d",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     14,
+     14,
+     13,
+     14,
+     6,
+     15
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "편의점"
+    ],
+    "households_intensity1": [
+     4,
+     4,
+     4,
+     4,
+     2,
+     4
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "5acaa63623dfd165d611e1b25aea2d0eabc07de44a36cf61cf5454e47f76a886",
+    "elapsed_s": 0.34
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 42.8
+  },
+  {
+   "id": "off_location_use__distant_day_errand_burst",
+   "family": "off_location_use",
+   "scenario": "distant_day_errand_burst",
+   "name_ko": "먼 동네 하루 몰아 볼일",
+   "camouflage_level": "low",
+   "shop_type": "편의점",
+   "closest_holdout": "card_lending",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 660,
+    "output_tokens": 3286,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.072499
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 660,
+     "output_tokens": 3286,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.072499,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/off_location_use__distant_day_errand_burst.py",
+   "sha256": "abb8548282c555c386de9c83f46574b9feb60cbaa9ac4a8ca9a582fe7b228608",
+   "body_sha256": "3d906e4e0bd6f317025cf9e6a5ed41875b1c3a40eed8a1a7a8304070db1ee72b",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     20,
+     20,
+     21,
+     23,
+     29,
+     31
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "편의점"
+    ],
+    "households_intensity1": [
+     2,
+     2,
+     2,
+     2,
+     3,
+     3
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "c81122876c50e133fedeebd0cb9e0b68f6aa992d0d614e68e44ed0ae2a275e9c",
+    "elapsed_s": 0.35
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 32.0
+  },
+  {
+   "id": "ring_rotation__snowball_recruitment_shop",
+   "family": "ring_rotation",
+   "scenario": "snowball_recruitment_shop",
+   "name_ko": "주마다 불어나는 모집형 가게",
+   "camouflage_level": "high",
+   "shop_type": "일반음식점",
+   "closest_holdout": "overbilling",
+   "status": "passed",
+   "attempts": 2,
+   "fix_requests": 1,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 4050,
+    "output_tokens": 8252,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 20694,
+    "cost_usd": 0.189518
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 703,
+     "output_tokens": 5609,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.119131,
+     "selfcheck_ok": false,
+     "errors": [
+      "seed=1 camouflage=False intensity=1.0 실행 오류: NameError: name 'bisect' is not defined\n    inject(rng, sim, ledger, dict(sim.truth), bool(camouflage), float(intensity))\n  File \"/home/user/AI-Blockchain-Challenge-in-Daegu/docs/ai/llm/patterns/_cand_ring_rotation__snowball_recruitment_shop.py\", line 287, in inject\n    if not near_existing(hh_ts[a], cand):\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  Fil"
+     ],
+     "body_sha256": "30067fb1623f698f6f9d743934b68c6335799a3048b647629e854a70f408f0da"
+    },
+    {
+     "attempt": 2,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 3347,
+     "output_tokens": 2643,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.070387,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/ring_rotation__snowball_recruitment_shop.py",
+   "sha256": "baf7418d88745e67ec0e9f9a27fa4bfc055de5cef735699a1c1c5a365388e321",
+   "body_sha256": "1788e4df09b81ba52285260fe5c8bd48d2fd05b2f72b9a000170d4c1bc8eb0da",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     31,
+     31,
+     34,
+     35,
+     43,
+     39
+    ],
+    "shops": [
+     1
+    ],
+    "shop_types": [
+     "일반음식점"
+    ],
+    "households_intensity1": [
+     10,
+     10,
+     10,
+     10,
+     11,
+     11
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "db913b74f5ab5ec97267c5782184a4486282c0176f9e80a18af8ea8c65cd3cbe",
+    "elapsed_s": 0.35
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 82.9
+  },
+  {
+   "id": "fixed_schedule_drain__owner_two_shop_daily_relay",
+   "family": "fixed_schedule_drain",
+   "scenario": "owner_two_shop_daily_relay",
+   "name_ko": "한 주인 두 가게 낮밤 정액 릴레이",
+   "camouflage_level": "low",
+   "shop_type": "둘 다",
+   "closest_holdout": "card_custody",
+   "status": "passed",
+   "attempts": 1,
+   "fix_requests": 0,
+   "model": "claude-opus-5-5",
+   "served_models": [
+    "claude-opus-5-5"
+   ],
+   "usage": {
+    "input_tokens": 691,
+    "output_tokens": 3786,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 10347,
+    "cost_usd": 0.082623
+   },
+   "attempt_log": [
+    {
+     "attempt": 1,
+     "stop_reason": "end_turn",
+     "served_model": "claude-opus-5-5",
+     "input_tokens": 691,
+     "output_tokens": 3786,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 10347,
+     "cost_usd": 0.082623,
+     "selfcheck_ok": true
+    }
+   ],
+   "run": "full-1",
+   "file": "docs/ai/llm/patterns/fixed_schedule_drain__owner_two_shop_daily_relay.py",
+   "sha256": "04dcb57c5621ffcc3837ab04e3afbb747fc617b3c4235821444d4f6e8c15342d",
+   "body_sha256": "3d4fdaea55fc23a8f80705e1a1281fff4dba52b78d43dee9acdf8b5dd19cda36",
+   "selfcheck": {
+    "runs": 8,
+    "injected_per_month_intensity1": [
+     56,
+     55,
+     39,
+     38,
+     99,
+     66
+    ],
+    "shops": [
+     2
+    ],
+    "shop_types": [
+     "일반음식점",
+     "편의점"
+    ],
+    "households_intensity1": [
+     1,
+     1,
+     1,
+     1,
+     2,
+     2
+    ],
+    "vacant_used_when_camouflage": [
+     1,
+     1,
+     1
+    ],
+    "digest": "e67970244b6b18690a479f50209100f72792c40dfdfbfc878db1eb564cad8a5a",
+    "elapsed_s": 0.37
+   },
+   "selfcheck_warnings": [],
+   "elapsed_s": 35.5
+  }
+ ],
+ "summary": {
+  "total": 48,
+  "passed": 48,
+  "status_counts": {
+   "passed": 48
+  },
+  "by_family": {
+   "merchant_collusion_billing": {
+    "total": 6,
+    "passed": 6
+   },
+   "card_transfer_use": {
+    "total": 5,
+    "passed": 5
+   },
+   "timing_anomaly_use": {
+    "total": 6,
+    "passed": 6
+   },
+   "fixed_schedule_drain": {
+    "total": 7,
+    "passed": 7
+   },
+   "ghost_household_use": {
+    "total": 6,
+    "passed": 6
+   },
+   "amount_structuring": {
+    "total": 6,
+    "passed": 6
+   },
+   "off_location_use": {
+    "total": 6,
+    "passed": 6
+   },
+   "ring_rotation": {
+    "total": 6,
+    "passed": 6
+   }
+  },
+  "fix_requests_of_passed": {
+   "0": 31,
+   "1": 17,
+   "2": 0
+  }
+ },
+ "cost": {
+  "budget_usd": 25.0,
+  "taxonomy_usd": 1.15369,
+  "codegen_usd": 5.617038,
+  "ledger_total_usd": 6.77092,
+  "ledger_calls": 68,
+  "basis": "원장 기준(보수적 추정, 캐시 읽기 0.1배 적용) — 팀 규칙 단가표로 계산한 값이며 청구서 금액이 아니다. 서버측 폴백 호출은 시도별(iterations) 모델 단가로 합산했다(초기 2행은 iterations 미저장 — 기록값이 최종 시도만의 값보다 크다)",
+  "ledger_by_purpose": {
+   "redteam_gen": {
+    "calls": 68,
+    "cost_usd": 6.77092,
+    "input_tokens": 84447,
+    "output_tokens": 234398,
+    "cache_read_input_tokens": 589779,
+    "cache_creation_input_tokens": 82776,
+    "all_attempts": {
+     "input_tokens": 94089,
+     "output_tokens": 263034,
+     "cache_read_input_tokens": 755331,
+     "cache_creation_input_tokens": 93123
+    },
+    "rows_with_iterations": 63,
+    "rows_cost_estimated": 0
+   }
+  },
+  "ledger_tokens_basis": "원장 기준 보수적 추정 — 캐시 읽기 0.1배(팀 규칙)·폴백은 시도별 단가 합. 토큰: 최상위 필드 = 최종 시도, all_attempts = 모든 시도(iterations 기준)",
+  "outside_ledger": {
+   "calls": 2,
+   "detail": "헬퍼 도입 전 키 확인 2회 — models.list 1회(무료)와 claude-haiku-5-5 messages.create 1회(입력 32·출력 4토큰, 약 $0.000005). 원장(usage_ledger.jsonl)에는 없다. 그 뒤의 모든 호출은 헬퍼를 거쳐 원장에 남았다.",
+   "cost_usd_approx": 5e-06
+  },
+  "ledger": "docs/ai/llm/usage_ledger.jsonl"
+ },
+ "runs": [
+  {
+   "run": "dryrun-2",
+   "started_at": "2026-10-08T06:41:47+00:00",
+   "limit": 2,
+   "workers": 2,
+   "budget_usd": 25.0,
+   "ledger_before_usd": 0.39249,
+   "finished_at": "2026-10-08T06:42:39+00:00",
+   "ledger_after_usd": 0.752662,
+   "budget_stop": false
+  },
+  {
+   "run": "full-1",
+   "started_at": "2026-10-08T07:00:09+00:00",
+   "limit": 0,
+   "workers": 6,
+   "budget_usd": 25.0,
+   "ledger_before_usd": 1.514054,
+   "finished_at": "2026-10-08T07:07:25+00:00",
+   "ledger_after_usd": 6.77092,
+   "budget_stop": false
+  }
+ ],
+ "refreshed_at": "2026-10-08T09:04:04+00:00",
+ "refresh_note": "scripts/llm_redteam_gen.py refresh — API 호출 없이 원장 요약·주석만 다시 계산(시나리오 기록·생성기 파일은 그대로)"
+}

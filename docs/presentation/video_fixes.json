@@ -1,0 +1,449 @@
+{
+  "about": "시연 영상(시연영상_초안.mp4)의 발표와 반대인 자막·화면 문구를 덮고 사실대로 고친 정정판의 기록. 만든 것: scripts/fix_demo_video.py",
+  "honesty": "덮은 자리마다 '정정' 표시(호박색)를 달아 편집에서 고친 문구임을 드러낸다. 프레임·길이·단계 시각은 원본과 같다. 녹화 자체(테스트넷 거래·화면 동작)는 바꾸지 않았다.",
+  "source": {
+    "path": "docs/presentation/시연영상_초안.mp4",
+    "sha256": "8cf925209001830c931252ac8866be3c33b0963b572b185c4113a0f6e80abd4f",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30.0,
+    "codec": "h264",
+    "pix_fmt": "yuv420p",
+    "frames": 6022,
+    "duration": 200.733,
+    "size_bytes": 13243364
+  },
+  "output": {
+    "path": "docs/presentation/시연영상_정정.mp4",
+    "sha256": "fca42502d4a00145a0797f22265b689d4570a99051db723b72235d50f8a0b779",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30.0,
+    "codec": "h264",
+    "pix_fmt": "yuv420p",
+    "frames": 6022,
+    "duration": 200.733,
+    "size_bytes": 12217228,
+    "crf": 22,
+    "preset": "slow"
+  },
+  "poster": {
+    "path": "docs/presentation/시연영상_포스터_정정.png",
+    "t": 46.5,
+    "sha256": "22e23be5769e26f647793ba94563592a136bd5cbbf201c70194cd42c54d22d6d"
+  },
+  "timeline": {
+    "path": "docs/presentation/timeline.json",
+    "same_frames": true
+  },
+  "view": {
+    "top": 156,
+    "bottom": 1006
+  },
+  "match": {
+    "ncc_full": 0.85,
+    "ncc_caption": 0.55,
+    "ncc_partial": 0.9,
+    "partial_rows": 6
+  },
+  "leak_check": {
+    "what": "정정판을 같은 템플릿으로 더 느슨하게 다시 훑어 원래 문구가 남은 프레임을 센다",
+    "ncc_full": 0.7,
+    "ncc_caption": 0.5,
+    "ncc_partial": 0.8,
+    "partial_rows": 5,
+    "frames_with_original_text": 0
+  },
+  "fixes": [
+    {
+      "id": "privacy_counter",
+      "place": 1,
+      "script_rows": [
+        "0:00.0–0:09.6 시작 화면"
+      ],
+      "target": "오른쪽 '체인에 남은 것' 카운터의 이름표(숫자 0 아래)",
+      "original": "개인정보 기록",
+      "corrected": "이름·소득 기록",
+      "shown_text": "정정 · 이름·소득 기록",
+      "why": "장부에 이름·소득은 없지만 이름 대신 쓰는 지갑 번호의 지원·결제 기록은 남는다(대본 0:00–0:09.6 '개인정보 0은 이름과 소득이 없다는 뜻' · 9번 '아직 부족한 점'). 카운터가 영상 내내 보여 보이는 프레임 전부를 고쳤다.",
+      "kind": "track",
+      "font": "NotoSansCJK-Regular.ttc",
+      "font_px": 12,
+      "text_px_wide": 110,
+      "room_px": 147,
+      "box_at_ref": {
+        "frame": 150,
+        "x0": 1731,
+        "y0": 271,
+        "x1": 1889,
+        "y1": 295
+      },
+      "frames_covered": 5980,
+      "frames_text": 5980,
+      "frames_edge_only": 0,
+      "positions": 5,
+      "spans": [
+        {
+          "from_frame": 42,
+          "to_frame": 6021,
+          "from": "0:01.4",
+          "to": "3:20.7"
+        }
+      ],
+      "leak_frames": []
+    },
+    {
+      "id": "caption_rule_based",
+      "place": 2,
+      "script_rows": [
+        "0:00.0–0:09.6 시작 화면",
+        "0:09.6–0:25.4 ① 지원 찾기"
+      ],
+      "target": "아래 자막 띠(1/8)",
+      "original": "AI가 보호자의 상황 설명을 읽고 받을 수 있는 지원과, 보여줘야 할 최소한의 사실을 정합니다",
+      "corrected": "보호자의 상황 설명으로 받을 수 있는 지원과 보여 줄 최소한의 사실을 고릅니다 — 이 녹화는 AI 대신 미리 정한 규칙으로 돌렸습니다",
+      "shown_text": "보호자의 상황 설명으로 받을 수 있는 지원과 보여 줄 최소한의 사실을 고릅니다 — 이 녹화는 AI 대신 미리 정한 규칙으로 돌렸습니다",
+      "why": "녹화는 규칙 기반 매칭(MATCHING_ENGINE=rule — docs/presentation/record_demo.py 준비 줄, 화면의 '규칙 기반' 표시)으로 돌렸다. 대본 ① '이 녹화는 AI 대신 미리 정한 규칙으로 돌렸습니다'.",
+      "kind": "caption",
+      "font": "NotoSerifCJK-Bold.ttc",
+      "font_px": 17,
+      "text_px_wide": 959,
+      "room_px": 1530,
+      "box_at_ref": {
+        "frame": 150,
+        "x0": 68,
+        "y0": 1022,
+        "x1": 1662,
+        "y1": 1070
+      },
+      "frames_covered": 721,
+      "frames_text": 721,
+      "frames_edge_only": 0,
+      "positions": 1,
+      "spans": [
+        {
+          "from_frame": 42,
+          "to_frame": 762,
+          "from": "0:01.4",
+          "to": "0:25.4"
+        }
+      ],
+      "leak_frames": []
+    },
+    {
+      "id": "bank_rebound",
+      "place": 3,
+      "script_rows": [
+        "0:39.5–1:03.2 ③ 골라 보여 주고 지원금 받기"
+      ],
+      "target": "iM뱅크 카드의 초록 알림(검증 통과)",
+      "original": "검증 통과 — 증명이 유효하다는 사실만 확인하고 지원금을 발행했습니다.",
+      "corrected": "검증 통과 — 증명이 유효한지만 확인했습니다. 이번 달 몫은 이미 받아, 새 지급 없이 남은 지원금을 새 증명에 연결했습니다.",
+      "shown_text": "정정 · 검증 통과 — 증명이 유효한지만 확인했습니다. 이번 달 몫은 이미 받아, 새 지급 없이 남은 지원금을 새 증명에 연결했습니다.",
+      "why": "이 구간의 실제 기록은 새 지급이 아니라 Rebound(재발급된 증명에 기존 지원금 연결, 추가 지급 없음)다 — 같은 가구가 같은 달에 이미 받았기 때문(대본 운영 메모 · app/world.py · 화면 오른쪽 기록 '재발급된 증명에 기존 지원금 연결 (추가 지급 없음)').",
+      "kind": "track",
+      "font": "NotoSansCJK-Regular.ttc",
+      "font_px": 14,
+      "text_px_wide": 739,
+      "room_px": 987,
+      "box_at_ref": {
+        "frame": 1500,
+        "x0": 477,
+        "y0": 606,
+        "x1": 1485,
+        "y1": 646
+      },
+      "frames_covered": 1964,
+      "frames_text": 1964,
+      "frames_edge_only": 0,
+      "positions": 32,
+      "spans": [
+        {
+          "from_frame": 1334,
+          "to_frame": 3297,
+          "from": "0:44.5",
+          "to": "1:49.9"
+        }
+      ],
+      "leak_frames": []
+    },
+    {
+      "id": "pos_not_received",
+      "place": 4,
+      "script_rows": [
+        "1:03.2–1:21.7 ④ 가게에서 결제"
+      ],
+      "target": "가게 단말 카드 '받지 않은 정보'의 둘째 줄(오른쪽 ✕ 는 그대로)",
+      "original": "급식 지원 대상 여부",
+      "corrected": "증명 내용 — 단, 지원금 결제인 것은 보임",
+      "shown_text": "정정 · 증명 내용 — 단, 지원금 결제인 것은 보임",
+      "why": "지원금 전용 결제라 가게는 지원금 결제인 줄 안다(대본 ④ 정정 열). 가게가 받지 않는 것은 이름·연락처와 증명 내용이다. 단말 카드가 영상 대부분에 보여 보이는 프레임 전부를 고쳤다.",
+      "kind": "track",
+      "font": "NotoSansCJK-Regular.ttc",
+      "font_px": 13,
+      "text_px_wide": 252,
+      "room_px": 448,
+      "box_at_ref": {
+        "frame": 150,
+        "x0": 993,
+        "y0": 900,
+        "x1": 1453,
+        "y1": 926
+      },
+      "frames_covered": 4275,
+      "frames_text": 4274,
+      "frames_edge_only": 1,
+      "positions": 39,
+      "spans": [
+        {
+          "from_frame": 42,
+          "to_frame": 803,
+          "from": "0:01.4",
+          "to": "0:26.8"
+        },
+        {
+          "from_frame": 896,
+          "to_frame": 1297,
+          "from": "0:29.9",
+          "to": "0:43.3"
+        },
+        {
+          "from_frame": 1906,
+          "to_frame": 2772,
+          "from": "1:03.5",
+          "to": "1:32.4"
+        },
+        {
+          "from_frame": 3298,
+          "to_frame": 3333,
+          "from": "1:49.9",
+          "to": "1:51.1"
+        },
+        {
+          "from_frame": 3814,
+          "to_frame": 6021,
+          "from": "2:07.1",
+          "to": "3:20.7"
+        }
+      ],
+      "leak_frames": []
+    },
+    {
+      "id": "caption_revoke",
+      "place": 5,
+      "script_rows": [
+        "1:32.1–1:48.4 ⑥ 자격 종료"
+      ],
+      "target": "아래 자막 띠(5/8)",
+      "original": "가구 상황이 바뀌면 체인에는 폐기 비트 하나만 켜집니다 — 이름이나 개인정보는 기록되지 않습니다",
+      "corrected": "가구 형편이 바뀌어 구청이 자격을 끝냅니다 — 이름·소득은 없지만, 이름 대신 쓰는 지갑 번호의 기록은 장부에 남습니다",
+      "shown_text": "가구 형편이 바뀌어 구청이 자격을 끝냅니다 — 이름·소득은 없지만, 이름 대신 쓰는 지갑 번호의 기록은 장부에 남습니다",
+      "why": "대본 ⑥ '이름과 소득은 없지만, 이름 대신 쓰는 지갑 번호의 기록은 장부에 남습니다' · 9번 '지갑 번호의 지원 금액, 결제한 가게, 시각은 남습니다'.",
+      "kind": "caption",
+      "font": "NotoSerifCJK-Bold.ttc",
+      "font_px": 17,
+      "text_px_wide": 867,
+      "room_px": 1530,
+      "box_at_ref": {
+        "frame": 3000,
+        "x0": 68,
+        "y0": 1022,
+        "x1": 1662,
+        "y1": 1070
+      },
+      "frames_covered": 487,
+      "frames_text": 487,
+      "frames_edge_only": 0,
+      "positions": 1,
+      "spans": [
+        {
+          "from_frame": 2765,
+          "to_frame": 3251,
+          "from": "1:32.2",
+          "to": "1:48.4"
+        }
+      ],
+      "leak_frames": []
+    },
+    {
+      "id": "issuer_revoke_alert",
+      "place": 5,
+      "script_rows": [
+        "1:32.1–1:48.4 ⑥ 자격 종료"
+      ],
+      "target": "서구청 카드의 폐기 알림(자막과 같은 주장)",
+      "original": "증명 #2615549928 폐기됨 — 체인에는 비트 하나만 켜졌고, 이름이나 개인정보는 기록되지 않습니다.",
+      "corrected": "증명 #2615549928 폐기됨 — 장부엔 폐기 표시만 켜졌습니다. 이름·소득은 없지만, 지갑 번호의 기록은 남습니다.",
+      "shown_text": "정정 · 증명 #2615549928 폐기됨 — 장부엔 폐기 표시만 켜졌습니다. 이름·소득은 없지만, 지갑 번호의 기록은 남습니다.",
+      "why": "폐기 거래 자체는 발급기관과 상태 번호만 남기지만(contracts/CredentialRegistry.sol CredentialRevoked), 같은 장부에 지갑 번호의 지원·결제 기록이 남는다 — 자막(5번)과 같은 이유로 함께 고쳤다.",
+      "kind": "track",
+      "font": "NotoSansCJK-Regular.ttc",
+      "font_px": 14,
+      "text_px_wide": 688,
+      "room_px": 987,
+      "box_at_ref": {
+        "frame": 3150,
+        "x0": 477,
+        "y0": 340,
+        "x1": 1485,
+        "y1": 380
+      },
+      "frames_covered": 422,
+      "frames_text": 422,
+      "frames_edge_only": 0,
+      "positions": 7,
+      "spans": [
+        {
+          "from_frame": 2840,
+          "to_frame": 3261,
+          "from": "1:34.7",
+          "to": "1:48.7"
+        }
+      ],
+      "leak_frames": []
+    },
+    {
+      "id": "caption_closing",
+      "place": 6,
+      "script_rows": [
+        "3:12.0–3:20.7 마무리"
+      ],
+      "target": "아래 자막 띠(끝)",
+      "original": "한 바퀴가 끝났습니다 — 자격은 증명됐지만, 누가 지원받았는지는 체인에 남지 않았습니다",
+      "corrected": "한 바퀴가 끝났습니다 — 이름·소득은 장부에 남지 않았지만, 지갑 번호의 지원·결제 기록은 남았습니다",
+      "shown_text": "한 바퀴가 끝났습니다 — 이름·소득은 장부에 남지 않았지만, 지갑 번호의 지원·결제 기록은 남았습니다",
+      "why": "대본 마무리 '이름 대신 쓴 지갑 번호의 기록은 남습니다' · 9번 '지갑 번호의 지원 금액, 결제한 가게, 시각은 남습니다'.",
+      "kind": "caption",
+      "font": "NotoSerifCJK-Bold.ttc",
+      "font_px": 17,
+      "text_px_wide": 741,
+      "room_px": 1536,
+      "box_at_ref": {
+        "frame": 5900,
+        "x0": 62,
+        "y0": 1022,
+        "x1": 1662,
+        "y1": 1070
+      },
+      "frames_covered": 260,
+      "frames_text": 260,
+      "frames_edge_only": 0,
+      "positions": 1,
+      "spans": [
+        {
+          "from_frame": 5762,
+          "to_frame": 6021,
+          "from": "3:12.1",
+          "to": "3:20.7"
+        }
+      ],
+      "leak_frames": []
+    },
+    {
+      "id": "stepbar_find",
+      "place": 7,
+      "script_rows": [
+        "0:09.6–0:25.4 ① 지원 찾기"
+      ],
+      "target": "위쪽 단계 막대 1단계 '지원 찾기'의 부제",
+      "original": "AI가 지원을 찾아줌",
+      "corrected": "녹화는 규칙으로 찾음",
+      "shown_text": "정정 · 녹화는 규칙으로 찾음",
+      "why": "녹화는 규칙 기반 매칭(MATCHING_ENGINE=rule)으로 돌렸다 — 2번(자막)과 같은 이유. 단계 막대는 영상 내내 보여 보이는 프레임 전부를 고쳤다.",
+      "kind": "fixed",
+      "font": "NotoSansCJK-Regular.ttc",
+      "font_px": 12,
+      "text_px_wide": 139,
+      "room_px": 184,
+      "box_at_ref": {
+        "frame": 150,
+        "x0": 38,
+        "y0": 110,
+        "x1": 234,
+        "y1": 133
+      },
+      "frames_covered": 5980,
+      "frames_text": 5980,
+      "frames_edge_only": 0,
+      "positions": 1,
+      "spans": [
+        {
+          "from_frame": 42,
+          "to_frame": 6021,
+          "from": "0:01.4",
+          "to": "3:20.7"
+        }
+      ],
+      "leak_frames": []
+    },
+    {
+      "id": "stepbar_expire",
+      "place": 8,
+      "script_rows": [
+        "0:00.0–0:09.6 시작 화면"
+      ],
+      "target": "위쪽 단계 막대 8단계 '사업 종료·소각'의 부제",
+      "original": "미사용 잔액 자동 반납",
+      "corrected": "잔액 소각(이 녹화엔 없음)",
+      "shown_text": "정정 · 잔액 소각(이 녹화엔 없음)",
+      "why": "이 녹화(시험망 11단계)에는 사업 종료 단계가 없고, 시험망에서 잔액 회수는 실행하지 않았다(9번 ④ '잔액 회수는 미실행'). 원화 반납은 체인 밖 절차(B6) — '자동 반납'은 발표와 어긋난다. 단계 막대는 영상 내내 보여 보이는 프레임 전부를 고쳤다.",
+      "kind": "fixed",
+      "font": "NotoSansCJK-Regular.ttc",
+      "font_px": 12,
+      "text_px_wide": 161,
+      "room_px": 185,
+      "box_at_ref": {
+        "frame": 150,
+        "x0": 1717,
+        "y0": 110,
+        "x1": 1914,
+        "y1": 133
+      },
+      "frames_covered": 5980,
+      "frames_text": 5980,
+      "frames_edge_only": 0,
+      "positions": 1,
+      "spans": [
+        {
+          "from_frame": 42,
+          "to_frame": 6021,
+          "from": "0:01.4",
+          "to": "3:20.7"
+        }
+      ],
+      "leak_frames": []
+    }
+  ],
+  "places": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "not_changed": [
+    {
+      "script_row": "1:21.7–1:32.1 ⑤ 급식카드 가맹점이 아닌 가게",
+      "reason": "화면 '[데모] 급식카드 미가맹 업소'·'결제 거절'은 사실과 같다. 거절이 장부 규칙을 미리 돌려 본 결과라 장부 기록이 없다는 점은 말과 Q11 로 보충한다."
+    },
+    {
+      "script_row": "1:48.4–2:06.9 ⑦ 같은 증명 다시 내기",
+      "reason": "자막 '다섯 번째 확인'은 표현 문제일 뿐 사실과 반대가 아니다. 말로는 '자격이 끝났는지 보는 단계'라고 한다."
+    },
+    {
+      "script_row": "2:06.9–2:17.2 ⑧ 자격 종료 뒤 결제",
+      "reason": "'결제도 컨트랙트가 막습니다'는 사실과 같다(미리 돌린 장부 규칙의 거절 — 기록 없음, Q11)."
+    },
+    {
+      "script_row": "2:41.3–2:59.6 ⑩ 담당자가 누르는 정지",
+      "reason": "버튼 '1순위 가맹점 온체인 정지'는 녹화 모드가 1순위 가게를 자동으로 고른 것뿐이고 정지는 버튼을 눌러 일어난다 — 말로 밝힌다."
+    },
+    {
+      "script_row": "2:59.6–3:12.0 ⑪ 정지된 가게 결제",
+      "reason": "'소명 확인 → 정지 해제' 버튼은 통합 화면의 버튼일 뿐 사실과 반대가 아니다 — 말하지 않는다(Q8)."
+    }
+  ]
+}

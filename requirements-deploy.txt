@@ -1,0 +1,24 @@
+# 배포(Render — render.yaml buildCommand)용: 앱을 돌리는 데 필요한 것만. 버전은 requirements.txt 와 같거나 그 범위 안의
+# 시험한 판이어야 한다(tests/test_render_deploy.py 가 확인). requirements.txt 에서 뺀 것: pytest(시험 전용), anthropic(Claude 매칭 —
+# 공개 시연은 MATCHING_ENGINE=rule 이라 쓰지 않는다. Claude 매칭을 켜려면 requirements.txt 로 설치한다).
+fastapi==0.128.8
+uvicorn==0.39.0
+web3==7.16.0
+eth-account==0.13.7
+eth-tester[py-evm]==0.13.0b1
+py-evm==0.12.1b1
+PyJWT[crypto]==2.14.0
+cryptography==50.0.1
+pydantic==2.13.5
+httpx==0.28.1
+tzdata>=2024.1
+# AI 부정사용 탐지 (Isolation Forest) — 관리자 콘솔의 결제 분석.
+# Render(PYTHON_VERSION 3.11.x)에는 시험한 판을 고정한다 — 새 판이 나와도 분석 결과(정지 권고 수 등)·설치가 바뀌지 않게.
+# scipy 는 scikit-learn 의 간접 의존이지만 결과에 영향을 주므로 함께 고정한다. 3.9·3.10 은 requirements.txt 와 같다.
+scikit-learn==1.6.1 ; python_version < "3.10"
+scikit-learn>=1.6.1,<2 ; python_version == "3.10"
+scikit-learn==1.9.1 ; python_version >= "3.11"
+numpy==2.0.2 ; python_version < "3.10"
+numpy>=2.0.2,<3 ; python_version == "3.10"
+numpy==2.4.6 ; python_version >= "3.11"
+scipy==1.17.1 ; python_version >= "3.11"

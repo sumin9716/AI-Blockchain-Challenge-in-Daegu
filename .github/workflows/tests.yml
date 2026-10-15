@@ -46,3 +46,24 @@ jobs:
       - run: cd tools/solcjs && npm ci --no-audit --no-fund
       - run: node scripts/compile.js
       - run: git diff --exit-code -- contracts/build
+
+  e2e:
+    # 실제 브라우저(Chromium)로 지갑 코어 · 세 화면 한 바퀴 · /demo 보존을 누르는 시험(tests/e2e, 설계 8.3).
+    # 위 pytest 작업에는 브라우저가 없어 이 시험들이 건너뛰어진다 — 여기서만 브라우저를 설치해 돌린다.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MATCHING_ENGINE: rule
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m playwright install --with-deps chromium
+      - run: python -m pytest tests/e2e -q -p no:cacheprovider
