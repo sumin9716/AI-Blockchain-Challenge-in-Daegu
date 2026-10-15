@@ -1396,7 +1396,7 @@ function sceneLedgers(g, compact) {
   g.arrow(3.25, 1.81, 1.3, 0, C.accent, true);
   g.label('통보', 3.25, 2.12, 1.3, 0.34, { fontSize: L, bold: true, color: C.accent });
   g.arrow(4.95, 2.2, 0, 0.98, C.accent, true);
-  g.label('카드 정지 절차', 2.75, 2.52, 2.1, 0.34, { fontSize: L, bold: true, color: C.accent, align: 'right' });
+  g.label('카드 정지 절차', 2.65, 2.52, 2.05, 0.34, { fontSize: L, bold: true, color: C.accent, align: 'right' }); // 오른쪽 끝 4.70 — 점선 화살표(4.95)에서 0.25 띄움(글자는 1.2in 안팎이라 한 줄)
   g.box(4.1, 3.24, 1.7, 0.55, C.card, C.muted, 0.08);
   g.label('계산대', 4.1, 3.24, 1.7, 0.55, { fontSize: compact ? 17 : 14, bold: true });
   g.shape('ellipse', { x: 0.25, y: 2.55, w: 0.42, h: 0.42, fill: { color: C.accent }, line: { color: C.accent, width: 0 } });
@@ -2015,19 +2015,20 @@ DRAW.ai10 = (s) => {
   const pr = [['가게를 판정 · 개인정보 더 안 모음', 3.55], ['정지는 사람이', 1.6]];
   let px = 0.55;
   pr.forEach(([p, w]) => { chip(s, px, 2.0, w, 0.42, p, C.blueSoft, C.blue, { fontSize: 15 }); px += w + 0.1; });
-  text(s, [{ text: '방법  ', options: { bold: true, color: C.blue } }, { text: '같은 업종 가게와 비교해 튀는 정도로 순위(AI 이상 점수) · 읽을 수 있는 이유가 붙은 것만 권고', options: { color: C.ink } }],
-    { x: 0.55, y: 2.52, w: lw, h: 0.6, fontSize: 14, lineSpacingMultiple: 1.0 });
+  text(s, [{ text: '방법  ', options: { bold: true, color: C.blue } }, { text: '같은 업종 가게와 비교해 튀는 정도로', options: { color: C.ink, breakLine: true } }, { text: '순위(AI 이상 점수) · 읽을 수 있는 이유가 붙은 것만 권고', options: { color: C.ink } }],
+    { x: 0.55, y: 2.52, w: lw, h: 0.6, fontSize: 14, lineSpacingMultiple: 1.0 }); // '정도로' 뒤에서 끊음 — 자연 줄바꿈이 '·' 를 줄 끝에 홀로 남기지 않게(글자는 그대로, 2줄)
   // 쓴 데이터 3겹 (A1 — 외부·공개 데이터를 어디에 썼나. 숫자는 docs/ai/*.json)
   card(s, 0.55, 3.18, lw, 2.18, { fill: { color: C.blueSoft }, line: { color: C.blueSoft, width: 0 } });
   // 머리(①②③)는 제 줄에 — 본문이 '급식카드 / 조사' · '다른 / 도메인이라' · '오른쪽 / 표를 잼'처럼 갈리지 않게(글자는 그대로)
+  // 제목 뒤 6pt · ②③ 앞 4pt 문단 간격 — 제목이 제목으로, 세 겹이 세 덩어리로 읽히게(상자 2.18in 안 여유 ≈0.35in 중 0.19in 씀)
   text(s, [
-    { text: '쓴 데이터 3겹', options: { bold: true, color: C.blue, fontSize: 15, breakLine: true } },
+    { text: '쓴 데이터 3겹', options: { bold: true, color: C.blue, fontSize: 15, breakLine: true, paraSpaceAfter: 6 } },
     { text: '① 공개 데이터', options: { bold: true, color: C.blue, breakLine: true } },
     { text: `대구 가맹점 ${DAEGU_SHOPS}곳 · 정부 급식카드 조사 —`, options: { color: C.ink, breakLine: true } },
     { text: '가짜 데이터가 현실과 어디서 다른지(B24)', options: { color: C.ink, breakLine: true } },
-    { text: `② 라벨 있는 공개 사기 데이터 ${X_FAMILIES}종`, options: { bold: true, color: C.blue, breakLine: true } },
+    { text: `② 라벨 있는 공개 사기 데이터 ${X_FAMILIES}종`, options: { bold: true, color: C.blue, breakLine: true, paraSpaceBefore: 4 } },
     { text: '방법만 점검 · 다른 도메인이라 우리 성능 아님(B24)', options: { color: C.ink, breakLine: true } },
-    { text: `③ 가상 가게 ${N_SIM_SHOPS}곳의 한 달 × ${SEEDS}`, options: { bold: true, color: C.blue, breakLine: true } },
+    { text: `③ 가상 가게 ${N_SIM_SHOPS}곳의 한 달 × ${SEEDS}`, options: { bold: true, color: C.blue, breakLine: true, paraSpaceBefore: 4 } },
     { text: `부정 ${korN(AIM.patterns.length)}을 심어 오른쪽 표를 잼(수법은 팀이 가정)`, options: { color: C.ink } },
   ], { x: 0.75, y: 3.22, w: lw - 0.4, h: 2.10, fontSize: 14, valign: 'middle', lineSpacingMultiple: 1.0 });
   // 이 장의 빨간 단서 상자는 이것 하나(빨강 = 위 문제 띠 · 이 상자 · 표에서 대본이 '모자람'으로 읽는 두 칸)
@@ -2493,7 +2494,7 @@ function box(s, x, y, w, h, title, body, o) {
 const HIDDEN = [
   {
     id: 'B1', answer: '영상 대신 실제 시연 화면 다섯 장으로 같은 순서를 보여 드립니다', title: '시연 화면 — 영상이 재생되지 않을 때', when: '발표 PC에서 영상이 재생되지 않을 때(시연 슬라이드 시간 안에서) · "실제 화면을 다시 보여 달라"',
-    note: (ed) => `영상 구간 ③④⑦⑪ 내레이션을 이 순서로 말한다. 필요하면 같은 브랜치 로컬 서버 http://127.0.0.1:8700/demo?present=1 (옛 주소 /?present=1 도 이동 · 로컬 장부 12단계)로 직접 시연한다 — 이 컴퓨터에서만 열린다.${ed.no('screens') ? ` "구체적으로 어떻게 운영되나"에는 이 보조보다 본편 ${ed.no('screens')}번(사람마다 자기 화면)을 먼저 띄운다.` : ''} 화면 속 은행 이름은 시연 표기라서 말로는 '은행'이라고 부른다. ③ 화면(파일 06b_pay_after_revoke_pos.png)은 이름과 달리 시험망 ${PAY_NO}번 결제의 승인 화면이다. ③의 '받지 않은 정보: 급식 지원 대상 여부'는 말로 되풀이하지 않는다 — 지원금 전용 결제라 가게는 지원금 결제인 줄 안다.`,
+    note: (ed) => `영상 구간 ③④⑦⑪ 내레이션을 이 순서로 말한다. 필요하면 같은 브랜치 로컬 서버 http://127.0.0.1:8700/demo?present=1 (옛 주소 /?present=1 도 이동 · 로컬 장부 12단계)로 직접 시연한다 — 이 컴퓨터에서만 열린다.${ed.no('screens') ? ` "구체적으로 어떻게 운영되나"에는 이 보조보다 본편 ${ed.no('screens')}번(사람마다 자기 화면)을 먼저 띄운다.` : ''} 화면 속 은행 이름은 시연 표기라서 말로는 '은행'이라고 부른다. ③ 화면(파일 06b_pay_after_revoke_pos.png)은 이름과 달리 시험망 ${PAY_NO}번 결제의 승인 화면이다. ③ 캡처는 승인 칸만 잘라 '받지 않은 정보: 급식 지원 대상 여부' 칸은 화면에 없다 — 지원금 전용 결제라 가게는 지원금 결제인 줄 알므로 말로도 덧붙이지 않는다.`,
     draw(s) {
       // 가시성: ②④ 는 캡션이 가리키는 줄만(6단계 확인 · 빨간 실패 줄) 약 2.1~2.4배로, ③⑤ 는 가게 이름·결과 띠만 잘라 크게 — 같은 파일, 같은 순서 ①~⑤
       const shots = [
@@ -2795,7 +2796,7 @@ const HIDDEN = [
     draw(s) {
       // 01_match_wallet.png 828 × 2270 → 위쪽 1,448px
       cropImg(s, '01_match_wallet.png', 828, 2270, { x: 0, y: 0, w: 828, h: 1448 }, { x: 0.55, y: 1.7, w: 3.0, h: 4.75 }, { top: true, left: true }); // 아래 캡션과 왼쪽 끝을 맞춤
-      text(s, '시민 지갑 · 지원 찾기 (규칙 기반 화면)', { x: 0.55, y: 6.53, w: 3.6, h: 0.3, fontSize: 11.5, color: C.ink });
+      text(s, '시민 지갑 · 지원 찾기 (규칙 기반 화면)', { x: 0.55, y: 6.53, w: 3.0, h: 0.3, fontSize: 11.5, color: C.ink }); // 오른쪽 상자(3.55~) 앞에서 끝
       const flow = [
         ['규칙으로 후보를 좁힘', '지역 · 생애주기 · 가구 상황'],
         ['Claude가 후보 안에서만 고름', `${MATCH_MODEL}(app/matching.py) · 구조화 출력 — 쉬운 이유와 서비스마다 보여 줄 최소 사실`],
@@ -2806,11 +2807,12 @@ const HIDDEN = [
       ];
       flow.forEach(([h, b], i) => {
         const y = 1.7 + i * 0.66;
-        card(s, 4.0, y, 8.78, 0.58);
-        circleGlyph(s, 4.12, y + 0.1, 0.38, String(i + 1), C.im, C.white, 12);
-        text(s, [{ text: h + '  ', options: { bold: true, fontSize: 14 } }, { text: b, options: { color: C.muted, fontSize: 13 } }], { x: 4.65, y, w: 8.0, h: 0.58, fontSize: 13, valign: 'middle', lineSpacingMultiple: 1.0 });
+        // 그림이 2.72in 폭(0.55~3.27)이라 오른쪽 열을 3.55 에서 시작 — 홈통 0.28in(다른 보조 장과 비슷하게)
+        card(s, 3.55, y, 9.23, 0.58);
+        circleGlyph(s, 3.67, y + 0.1, 0.38, String(i + 1), C.im, C.white, 12);
+        text(s, [{ text: h + '  ', options: { bold: true, fontSize: 14 } }, { text: b, options: { color: C.muted, fontSize: 13 } }], { x: 4.20, y, w: 8.45, h: 0.58, fontSize: 13, valign: 'middle', lineSpacingMultiple: 1.0 });
       });
-      box(s, 4.0, 5.72, 8.78, 1.13, null, '최종 자격은 담당 부서가 확인한다. 사연은 매칭 요청에만 쓰이고 증명 항목·장부에는 들어가지 않는다. 키가 있으면 외부 AI로 보내므로 실서비스 전에 동의·위탁 검토가 필요하다.\n근거: app/matching.py · README.md · 제안요약서 2쪽 기능①', { fs: 12.5, ls: 1.05, fill: C.soft });
+      box(s, 3.55, 5.72, 9.23, 1.13, null, '최종 자격은 담당 부서가 확인한다. 사연은 매칭 요청에만 쓰이고 증명 항목·장부에는 들어가지 않는다. 키가 있으면 외부 AI로 보내므로 실서비스 전에 동의·위탁 검토가 필요하다.\n근거: app/matching.py · README.md · 제안요약서 2쪽 기능①', { fs: 12.5, ls: 1.05, fill: C.soft });
     },
   },
   {
