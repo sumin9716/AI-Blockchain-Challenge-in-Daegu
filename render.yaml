@@ -9,11 +9,11 @@ services:
     runtime: python
     plan: free                  # 0.1 CPU · 512 MB, 15분 무접속 시 잠듦(깨면 처음 상태). 발표 날은 대시보드 [Compute]에서 Starter 이상으로
     region: singapore
-    branch: claude/deploy-render
+    branch: main                # 합본 PR #8 병합 뒤 main 기준(작업 브랜치 claude/deploy-render 는 main 과 같은 지점). 대시보드 [Settings] → Branch 도 맞춘다
     buildCommand: pip install -r requirements-deploy.txt
     startCommand: python -m app
     healthCheckPath: /healthz
-    # 자동 배포는 끈다. 이 브랜치에는 작업 중 커밋이 자동 저장으로 올라오는데, 배포할 때마다 검토 전 코드가 공개 서버에 올라가고
+    # 자동 배포는 끈다. 커밋이 올라올 때마다 배포하면 검토 전 코드가 공개 서버에 올라가고
     # 메모리 속 시연 세계(신청·발급·결제)가 처음으로 돌아간다. 첫 배포는 Blueprint 를 만들 때 한 번 되고, 그 뒤에는 서비스의
     # [Manual Deploy] → [Deploy a specific commit](검토한 커밋) 으로만 배포한다. Blueprint 의 Auto Sync 도 첫 배포 뒤 끈다
     # (render.yaml 이 바뀐 커밋이 올라오면 동기화가 서비스를 다시 배포하고, 대시보드에서 올린 인스턴스 종류를 이 값으로 되돌린다).

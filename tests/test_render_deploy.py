@@ -763,7 +763,7 @@ def test_render_yaml_follows_blueprint_spec():
     svc = _render_service()
     assert {k: svc[k] for k in ("type", "name", "runtime", "plan", "region", "branch")} == {
         "type": "web", "name": "daegu-wallet", "runtime": "python", "plan": "free", "region": "singapore",
-        "branch": "claude/deploy-render"}
+        "branch": "main"}  # 합본 PR #8 병합 뒤 main 기준
     assert svc["buildCommand"] == "pip install -r requirements-deploy.txt" and svc["startCommand"] == "python -m app"
     # 자동 배포는 끈다 — 이 브랜치에 올라오는 작업 중 커밋이 공개 서버를 다시 배포해 시연 세계를 지우지 않게(수동 배포만)
     assert svc["healthCheckPath"] == guards.HEALTH_PATH and svc["autoDeployTrigger"] == "off" and "buildFilter" not in svc
