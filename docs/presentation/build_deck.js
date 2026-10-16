@@ -30,7 +30,7 @@
  * 예외: 영상 회차의 블록·가스(영상 프레임에서 읽은 값)와 자동 테스트 수(pytest --collect-only)는 아래 상수로 둔다.
  *
  * 캐릭터 그림은 docs/presentation/assets/im/(팀장이 iM뱅크에서 받은 캐릭터 매뉴얼 패키지의 공식 PNG — 출처 SOURCES.md),
- * 배정·색·규칙은 docs/presentation/iM_브랜딩.md. 그림을 그린 장에는 출처 줄(IM_CREDIT)이 자동으로 붙는다.
+ * 배정·색·규칙은 docs/presentation/iM_브랜딩.md. 그림을 그린 장에는 출처 줄(IM_CREDIT)이 자동으로 붙는다(표지·마무리 제외 — 팀장 결정 2026-10-16).
  */
 'use strict';
 
@@ -1201,8 +1201,8 @@ const QA = [
     b: ['B15', '§screens', 'B17'], memo: `app/fraud.py:${FRAUD_WINDOW_LINE}(분석 창 = 30일 전 자정 ~ 어제 밤) · MIN_TX = ${FRAUD_MIN_TX}(이보다 적으면 판정 안 함) · iM뱅크 콘솔의 '지난 30일 결제 분석'(app/services/oversight.py operator.scan). 실시간 차단(장부 규칙)은 정상 가구가 너무 많이 거절돼 기각했다(B17). 정지 반영은 정지 거래가 블록에 담긴 다음 결제부터. 자동 실행 주기·야간 배치는 미구현 — 정하지 않았다고 말한다.` },
   { rubric: 'B2 · C1', q: '가게는 무엇을 갖춰야 도입할 수 있고, 결제 한 번에 얼마나 걸립니까?', a: `가게는 새 기계 없이 브라우저 단말에 PIN으로 들어오고, 장부 허용 목록에 있어야 받습니다. 결제는 ${CLIP ? `녹화한 컴퓨터의 로컬 장부에서 누르고 승인까지 ${(CLIP_PAY_MS / 1000).toFixed(1)}초였고` : '로컬 장부에선 1초 안쪽이고'}, ${RF.ok ? `시험망 보강 ${RF.n}건은 ${RF.span}초 동안 차례로 블록에 담겼습니다` : '시험망은 블록마다 몇 초가 걸립니다'}. 실서비스 측정은 아직입니다.`,
     b: ['§screens', 'B10', 'B18'], memo: `${CLIP ? `docs/presentation/media/live_clip.json local_timings_ms — 결제 승인 ${CLIP.local_timings_ms.pay_approve_ms}ms · 단말에 승인이 보이기까지 ${CLIP.local_timings_ms.pos_sees_approval_ms}ms(1초 폴링) · 폐기 뒤 거절 ${CLIP.local_timings_ms.reject_ms}ms — 이 컴퓨터 · 로컬 장부 · 헤드리스 브라우저라 시험망·실서비스 처리 시간이 아니다. ` : ''}${RF.ok ? `시험망 보강 ${RF.n}건이 ${RF.date} ${RF.t0}~${RF.t1}(블록 ${RF.blocks})에 차례로 담겼다 — 스크립트가 보내고 영수증을 기다린 뒤 다음을 보내 ${RF.gap}초마다 하나씩 담겼고, Amoy 블록 간격은 이 회차 실측 약 ${RF.blockSec.toFixed(1)}초. 확정 대기 포함 결제 체감 시간은 재지 않았다. ` : ''}가맹점 등록은 지금 은행 권한(설계 C3 에서 대구시로) · 서구 ${SEOGU_SHOPS}곳은 공공데이터(${SHOP_DATE} 기준, 휴·폐업 미반영). 단말 PIN 은 역할별 공용(모의 — B18). 원화 정산은 Q24.` },
-  { rubric: 'D', q: '발표에 나온 iM뱅크 캐릭터는 사용 허락을 받았습니까?', a: '매뉴얼은 iM뱅크에서 받았지만 별도 이용 허락서는 없어 쓰는 범위를 확인 중입니다. 설명용으로 원본 그대로 쓰고 장마다 보증·제휴 아님을 적었습니다. 저장소를 공개하기 전엔 빼거나 조건을 확인합니다.',
-    b: ['docs/presentation/iM_브랜딩.md', 'assets/im/SOURCES.md'], memo: `화면 출처 줄: '${IM_CREDIT}'. 매뉴얼 규칙대로 재채색·투명도·좌우 반전·늘이기·새 말풍선 없이 원본 그대로(여백 자르기·축소만 — SOURCES.md 의 sha256). 합의·제휴처럼 들리지 않게 '설명용'을 먼저 말한다. 패키지 안에 따로 된 이용 허락 문서는 없다(assets/im/SOURCES.md) — 쓰는 범위(발표 덱만인지, 저장소·시연 영상까지인지)는 팀장이 확인 중이라 '허락받았다'고 하지 않는다. '공식 승인 아님' 대신 '보증·제휴 아님'(iM_브랜딩.md 6절). IM_STYLE=0 으로 빼고 빌드할 수 있다.` },
+  { rubric: 'D', q: '발표에 나온 iM뱅크 캐릭터는 사용 허락을 받았습니까?', a: '매뉴얼은 iM뱅크에서 받았지만 별도 이용 허락서는 없어 쓰는 범위를 확인 중입니다. 설명용으로 원본 그대로 쓰고 본문 장에 보증·제휴 아님을 적었습니다. 저장소를 공개하기 전엔 빼거나 조건을 확인합니다.',
+    b: ['docs/presentation/iM_브랜딩.md', 'assets/im/SOURCES.md'], memo: `화면 출처 줄: '${IM_CREDIT}'(2·7번 바닥글 — 표지·마무리는 팀장 결정으로 넣지 않음). 매뉴얼 규칙대로 재채색·투명도·좌우 반전·늘이기·새 말풍선 없이 원본 그대로(여백 자르기·축소만 — SOURCES.md 의 sha256). 합의·제휴처럼 들리지 않게 '설명용'을 먼저 말한다. 패키지 안에 따로 된 이용 허락 문서는 없다(assets/im/SOURCES.md) — 쓰는 범위(발표 덱만인지, 저장소·시연 영상까지인지)는 팀장이 확인 중이라 '허락받았다'고 하지 않는다. '공식 승인 아님' 대신 '보증·제휴 아님'(iM_브랜딩.md 6절). IM_STYLE=0 으로 빼고 빌드할 수 있다.` },
   { rubric: 'D · C2', q: '1인 팀인데 실서비스 유지보수와 운영은 누가 합니까?', a: `혼자 실서비스를 운영할 수는 없습니다. 대구로페이 발급 은행과 컨소시엄을 꾸려 기술을 공급하는 구조를 생각하지만 가설이고 합의 전입니다. 3인 운영팀 인건비는 ${BX_L.display}으로 잡았고, 지금은 자동 시험 ${TESTS}개가 고칠 때마다 되돌아감을 잡습니다.`,
     b: ['B21', 'B18', 'Q23', '(인계 자료는) Q55'], memo: `인건비: ${BX_L.source.org} '${BX_L.source.title}'(${BX_L.source.published}) ${BX_L.role} 월 ${fmt(BX_L.monthly_krw)}원(기본급·제수당·상여금·퇴직급여충당금·4대보험 포함) × 3인 × 12 = ${fmt(BX_L.team_year_krw)}원 — 3인 모두 같은 단가로 둔 가정(PM·운용자를 섞으면 더 큼), 사무실·서버·보안 감사 제외. 2026년 적용 값은 원문을 열지 못해 쓰지 않았다. 대구로페이 한 지갑 운영료 ${BD.drp_fee_0_1}의 ${BE_PCT} 이상을 받아야 인건비만 겨우 댄다 — 대구 한 지갑만으론 어렵고 복제(②③)가 손익의 전제. 컨소시엄은 아직 없는 가설(참여·배분 모두 합의 전). 유지보수 체계(당직·장애 대응)는 은행 운영 체계에 얹는 가설.` },
   // ---- Q49~Q51 신설 (사업 쪽 보강 — 은행 이득 · 은행이 거절하면 · 대구체인 이식). 출처는 docs/business/사업화_수치.json 의 ID(C-F10 · C-F20 · C-F23-OPR · K-F16 · C-F25 · K-F14 · K-F27)와 docs/ADAPTERS.md
@@ -1306,7 +1306,7 @@ function footer(slide, label, dark) {
   text(slide, FOOTER, { x: 0.55, y: 7.08, w: 9, h: 0.25, fontSize: 10, color: col });
   text(slide, String(label), { x: 9.8, y: 7.08, w: 2.98, h: 0.25, fontSize: 10, color: col, align: 'right' });
   // 캐릭터를 실제로 그린 장에만 출처 줄(imPlace 가 남긴 표시) — 바닥글과 쪽 번호 사이, 한 줄
-  if (slide._im) text(slide, IM_CREDIT, { x: 4.55, y: 7.08, w: 5.1, h: 0.25, fontSize: 10, color: col, align: 'right' });
+  if (slide._im && !slide._noCredit) text(slide, IM_CREDIT, { x: 4.55, y: 7.08, w: 5.1, h: 0.25, fontSize: 10, color: col, align: 'right' });
 }
 // o.subFs: 부제 크기를 장마다 줄일 때(기본 TS.sub)
 function header(slide, kicker, title, sub, o) {
@@ -1590,7 +1590,7 @@ DRAW.cover10 = (s) => {
   g.person(0.0, 0.05, 1.0, 'DDE3E8');
   g.person(0.7, 0.42, 0.62, 'B9C2CB');
   imGreet(s);
-  if (s._im) text(s, IM_CREDIT, { x: 6.2, y: 6.53, w: 6.25, h: 0.3, fontSize: 10, color: C.onDarkMuted, align: 'right', valign: 'middle' }); // 표지는 바닥글이 없어 따로
+  // 표지·마무리는 출처 줄을 넣지 않는다(팀장 결정 2026-10-16) — 캐릭터를 그린 다른 장은 바닥글 사이에 그대로(footer)
   text(s, '“', { x: 2.75, y: 4.69, w: 0.5, h: 0.7, fontSize: 40, bold: true, color: 'F0C9C2' }); // accent 는 ink2 위 2.1:1
   text(s, STORY_LINES.join('\n'), { x: 3.2, y: 4.82, w: 9.0, h: 0.9, fontSize: 17, color: C.white, lineSpacingMultiple: 1.25 });
   chip(s, 3.2, 5.78, 5.6, 0.36, '시연용 가상 가정 · 김보호 님 · 시연 입력 문구(팀 작성)', C.accent, C.white, { fontSize: 14 });
@@ -2518,6 +2518,7 @@ function drawClosing(s) {
   s.background = { color: C.ink };
   seal(s, 0.9, 0.9, 0.9, true); // 어두운 장 — 흰 칸 위 accent 인장
   imGreet(s); // 세 캐릭터 〈인사〉 — 공식 묶음 그림 그대로, 말풍선 없음 · 표지와 같은 자리
+  s._noCredit = true; // 표지처럼 출처 줄 없음(팀장 결정 2026-10-16)
   text(s, '저희가 만들고 싶은 하루', { x: 0.9, y: 1.95, w: 8.4, h: 0.4, fontSize: 18, color: C.onDark });
   text(s, '아이가 끼니를 거르지 않으면서,\n그 사실이 계산대에서 드러나지 않는 하루.', { x: 0.9, y: 2.4, w: 8.55, h: 1.75, fontSize: 34, bold: true, color: C.white, lineSpacingMultiple: 1.25 });
   text(s, '급식 하나가 아니라 대구의 지원금을 한 지갑에 담을 때,\n이 하루는 사업이 됩니다.', { x: 0.9, y: 4.25, w: 8.4, h: 0.88, fontSize: 19, color: 'DDE3E8', lineSpacingMultiple: 1.1 });
