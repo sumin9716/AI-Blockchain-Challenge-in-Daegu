@@ -92,8 +92,9 @@ def test_budget_exceeded_falls_back_to_rules(monkeypatch):
 
 def test_app_budget_is_separate_from_research_budget(monkeypatch):
     """연구 원장이 연구 예산 상한에 닿아 있어도 앱 매칭은 앱 원장·앱 예산으로 센다."""
-    llm_client.record_usage("redteam_gen:code", "claude-opus-5-5", {"input_tokens": 0, "output_tokens": 1_500_000})  # 연구 원장 $30
-    assert llm_client.ledger_total() >= 30
+    cap = llm_client.budget_usd()
+    llm_client.record_usage("redteam_gen:code", "claude-opus-5-5", {"input_tokens": 0, "output_tokens": int(cap / 20 * 1_000_000)})  # 연구 원장을 연구 예산 상한까지(Opus 5.5 출력 $20/1M)
+    assert llm_client.ledger_total() >= cap
     monkeypatch.setattr(llm_client, "_client_factory", lambda **_: None)
     key = llm_client._reserve(0.5, "matching", llm_client.app_ledger_path(), llm_client.app_budget_usd())
     llm_client._release(0.5, key)
