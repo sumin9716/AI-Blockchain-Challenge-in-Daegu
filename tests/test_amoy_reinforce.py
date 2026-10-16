@@ -194,16 +194,24 @@ def test_partial_run_is_recorded_and_resumes(fresh, tmp_path, monkeypatch):
     out = tmp_path / "r.json"
     real = amoy_reinforce.Reinforce._payment
 
+    # 공개 RPC 처럼 키가 경로에 든 주소 — web3 오류 문장은 경로만 싣기도 한다. 기록에는 호스트만 남아야 한다.
+    monkeypatch.setattr(fresh["w3"].provider, "endpoint_uri", "https://rpc.example/v2/SECRETKEY123456?token=QUERYSECRET9", raising=False)
+
     def flaky(self, who, merchant, key):
         if key == "pay_suspended":
-            raise ConnectionError("RPC 연결 끊김")
+            raise ConnectionError("RPC 연결 끊김 https://rpc.example/v2/SECRETKEY123456?token=QUERYSECRET9 · url: /v2/SECRETKEY123456 "
+                                  "· token=QUERYSECRET9 " + "x" * 400)
         return real(self, who, merchant, key)
 
     monkeypatch.setattr(amoy_reinforce.Reinforce, "_payment", flaky)
     rec = make_job(fresh, out).run()
     assert rec["status"] == "partial"
     assert rec["stopped"]["step"] == "pay_revoked" and rec["stopped"]["after_last_recorded"] is True
-    assert "ConnectionError" in rec["stopped"]["reason"]
+    reason = rec["stopped"]["reason"]
+    assert reason.startswith("ConnectionError: RPC 연결 끊김 https://rpc.example · url: /v2/*** · token=***") and len(reason) <= 320
+    dumped = json.dumps(rec, ensure_ascii=False) + out.read_text(encoding="utf-8")
+    assert "SECRETKEY123456" not in dumped and "QUERYSECRET9" not in dumped
+    assert amoy_reinforce._scrub("plain", None) == "plain" and amoy_reinforce._scrub("x", "https://h/short") == "x"
     assert [s["key"] for s in rec["steps"]] == amoy_reinforce.STEP_ORDER[:6]
     assert json.loads(out.read_text(encoding="utf-8"))["status"] == "partial"
 

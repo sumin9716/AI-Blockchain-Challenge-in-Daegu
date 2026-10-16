@@ -11,6 +11,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from pydantic import BaseModel, Field
 
+from ..config import DEFAULT_POS_PIN
 from ..services import codes, payments, sessions
 from . import deps
 
@@ -21,7 +22,12 @@ POS = [Depends(deps.pos_session)]
 @router.get("/shops")
 def shops(request: Request, q: str = Query("", max_length=50), limit: int = Query(20, ge=1, le=100)):
     # 시민 '쓸 수 있는 곳'과 같은 검색 함수 — 단말은 허용 목록 전체(모의·실데이터 포함)와 출처를 본다
-    return payments.search_merchants(deps.get_world(request), q, None, limit, scope="pos")
+    world = deps.get_world(request)
+    out = payments.search_merchants(world, q, None, limit, scope="pos")
+    # 로그인 전 PIN 안내용: 기본 PIN(0000) 그대로인가. 공개 시연 서버는 시작 검사가 6자리 이상을 강제하므로 늘 False 다 —
+    # 화면은 그때 '0000' 힌트 대신 "발표자에게 받으세요"를 보인다(PIN 값 자체는 내지 않는다)
+    out["dev_pin"] = world.settings.pos_pin == DEFAULT_POS_PIN
+    return out
 
 
 class PosSessionBody(BaseModel):

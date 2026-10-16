@@ -50,6 +50,11 @@ def _err(r) -> str:
     return r.json()["error"]["code"]
 
 
+def _settings(monkeypatch, **changes):
+    """서버 설정을 시험 동안만 바꾼다(tests/test_render_deploy.py 와 같은 모양) — 공개 시연 모드 등."""
+    monkeypatch.setattr(main.world, "settings", dataclasses.replace(main.world.settings, **changes))
+
+
 def test_full_citizen_journey_over_http(fresh):
     issuer = Staff(app, "issuer")
     a = Citizen(app)
@@ -525,6 +530,7 @@ def test_lost_phone_reissue_rebinds_without_new_money(fresh):
     # 신청 순간에는 아무것도 멈추지 않는다 — 예전 주소도 아직 쓸 수 있다(담당자 확인 전)
     assert old.pay(pos.new_code(1000)["code"]).json()["ok"] is True
     detail = issuer.get(f"/issuer/requests/{rid}").json()
+    assert detail["reissue"]["has_previous"] is True
     assert detail["reissue"]["keys_differ"] is True and detail["reissue"]["move_amount"] == 440000
     assert detail["linked_previous"]["revoked"] is False and detail["linked_previous"]["source"] == "chain"
     assert "address" not in json.dumps(detail["linked_previous"])   # 서구청 화면에 수급자 주소를 내지 않는다
@@ -839,6 +845,50 @@ def test_approve_reports_and_records_every_revoked_credential(fresh):
     audit = Staff(app, "auditor").get("/audit/actions").json()
     assert any(x["action"] == "issuer.revoke" and x["tx"] == out["revoked_also"][0]["tx"]["hash"] for x in audit["items"])
     assert not any(u["event"] == "CredentialRevoked" for u in audit["unrecorded"])   # 담당자 기록 없음에 잘못 뜨지 않는다
+
+
+def test_public_demo_reissue_on_new_household_reports_no_previous(fresh, monkeypatch):
+    """공개 시연 서버의 분실 재발급 함정: 새 폰에서 데모 주민 카드를 다시 고르면 빈 가구(새 번호)가 배정돼 옮길 지원금이 없다.
+    서구청 상세는 reissue.has_previous=False 로 알리고(콘솔이 안내 띠를 띄우고 분실 신고 접수를 끈다), 접수 호출은 NO_PREVIOUS."""
+    _settings(monkeypatch, public_demo=True)
+    issuer = Staff(app, "issuer")
+    newcomer = Citizen(app)
+    assigned = newcomer.login("R-102")["resident"]["resident_id"]
+    assert assigned.startswith("R-102-") and assigned != "R-102"            # 카드 R-102 를 골랐지만 빈 가구 번호를 받았다
+    r = newcomer.request_credential(kind="reissue", reason="phone_lost", report_lost=True)
+    assert r.status_code == 201, r.text
+    rid = r.json()["request"]["request_id"]
+
+    d = issuer.get(f"/issuer/requests/{rid}")
+    assert d.status_code == 200, d.text
+    detail = d.json()
+    assert detail["request"]["kind"] == "reissue" and detail["request"]["status"] == "pending"
+    assert detail["reissue"]["has_previous"] is False and detail["reissue"]["keys_differ"] is False
+    assert detail["reissue"]["move_amount"] == 0 and detail["linked_previous"] is None and detail["history"] == []
+    stop = issuer.post(f"/issuer/requests/{rid}/stop-previous", {**IDENTITY, "public_reason": "분실 신고로 예전 폰의 증명을 멈췄습니다."})
+    assert stop.status_code == 409 and _err(stop) == "NO_PREVIOUS", stop.text
+
+    # 처음 폰의 번호로 이어 하면(같은 가구) 이전 증명이 잡힌다 — 안내가 가리키는 올바른 길
+    issuer.post(f"/issuer/requests/{rid}/reject", {"public_reason": "시험 — 새 가구 신청을 정리합니다."})
+    first, _ = enroll(app, "R-101", issuer)
+    household = first.me()["resident"]["resident_id"]
+    assert household.startswith("R-101-")
+    other, rid2 = _reissue(issuer, household)
+    detail2 = issuer.get(f"/issuer/requests/{rid2}").json()
+    assert detail2["reissue"]["has_previous"] is True and detail2["reissue"]["keys_differ"] is True
+    assert detail2["reissue"]["move_amount"] == 150000 and detail2["linked_previous"]["source"] == "chain"
+
+
+def test_program_view_mirrors_public_demo_setting(fresh, monkeypatch):
+    """시민 앱 대기 화면의 '발표자가 승인 · N분 뒤 자동 종료' 안내는 /api/citizen/program 의 public_demo · pending_ttl_minutes 를 읽는다."""
+    from app.services import public_demo
+
+    p = fresh.get("/api/citizen/program").json()
+    assert p["public_demo"] is False
+    assert p["pending_ttl_minutes"] == public_demo.PENDING_TTL // 60 and p["pending_ttl_minutes"] > 0
+    _settings(monkeypatch, public_demo=True)
+    q = fresh.get("/api/citizen/program").json()
+    assert q["public_demo"] is True and q["pending_ttl_minutes"] == p["pending_ttl_minutes"]
 
 
 def test_processed_new_request_has_no_reissue_box(fresh):

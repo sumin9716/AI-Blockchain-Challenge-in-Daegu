@@ -10,7 +10,7 @@ import json
 import logging
 import os
 from pathlib import Path
-from typing import List, Literal, Optional
+from typing import Annotated, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -35,10 +35,14 @@ DisclosableClaim = Literal[
 
 
 class Situation(BaseModel):
-    gungu: str = Field(description="거주 구·군")
-    child_ages: List[int] = Field(default_factory=list)
-    tags: List[str] = Field(default_factory=list, description="저소득, 한부모·조손, 다자녀, 장애인 등")
-    story: str = Field(default="", description="보호자가 직접 쓴 상황 설명")
+    """보호자가 적은 상황. /api/citizen/match 는 인증 없이 공개돼 있어 항목마다 상한을 둔다(넘으면 422) —
+    시민 앱 화면도 같은 상한을 쓴다(설명 1,000자 · 아이 나이 0~25세 10명까지, app/web/app/app.js)."""
+
+    gungu: str = Field(description="거주 구·군", max_length=20)
+    child_ages: List[Annotated[int, Field(ge=0, le=25)]] = Field(default_factory=list, max_length=10)
+    tags: List[Annotated[str, Field(max_length=20)]] = Field(default_factory=list, max_length=12,
+                                                             description="저소득, 한부모·조손, 다자녀, 장애인 등")
+    story: str = Field(default="", description="보호자가 직접 쓴 상황 설명", max_length=1000)
 
 
 class ServiceMatch(BaseModel):

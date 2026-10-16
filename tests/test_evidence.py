@@ -169,6 +169,13 @@ def test_js_writer_embeds_valid_json_and_md_has_table(tmp_path):
     assert text.startswith(evidence.JS_PREFIX) and text.rstrip().endswith(";")
     parsed = json.loads(text[len(evidence.JS_PREFIX):].rstrip().rstrip(";"))
     assert parsed == ev and "결제 8,000원" in text                             # ensure_ascii=False
+    assert evidence.read_js(js) == ev                                           # 쓴 것을 그대로 다시 읽는다(덱 빌더와 같은 규칙)
+    tricky = {**ev, "rows": [{**ev["rows"][0], "label": "결제 8,000원; 세미콜론 — window.X = 1;"}]}
+    evidence.write_js(tricky, js)
+    assert evidence.read_js(js) == tricky                                       # 라벨 안의 ';' 는 끝 표시가 아니다
+    (tmp_path / "bad.js").write_text("const x = 1;\n", encoding="utf-8")
+    with pytest.raises(ValueError):                                             # 접두어가 없는 파일은 증거 파일이 아니다
+        evidence.read_js(tmp_path / "bad.js")
 
     table = md.read_text(encoding="utf-8")
     assert "| 순서 | 트랜잭션 | 이벤트 | 블록 | 시각(KST) | 가스 | Polygonscan 링크 |" in table

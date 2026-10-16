@@ -183,7 +183,15 @@ def assessment(resident_id: str) -> dict:
             "source": SOURCE, "after_revoke": False}
 
 
-def mark_ineligible(resident_id: str, reason: str) -> None:
-    """자격 사유 폐기 뒤 판정을 "대상 아님 — 폐기 사유"로 바꾼다. 알 수 없는 주민은 조용히 넘어간다(대장 밖 번호)."""
-    if resident_id in RESIDENTS:
-        _INELIGIBLE[resident_id] = str(reason or "자격 상실")
+def mark_ineligible(resident_id: str, reason: str) -> bool:
+    """자격 사유 폐기 뒤 판정을 "대상 아님 — 폐기 사유"로 바꾼다. 바꿨으면 True.
+
+    키는 대장에 적힌 가구 번호 그대로다 — 공개 시연의 번호 붙은 가구(R-101-007)면 그 가구만 뒤집히고, 같은 데모 주민의
+    다른 가구(R-101-008)와 카드 자체(R-101)는 그대로다(assessment 가 같은 키로 찾고, assign 이 이 가구를 다시 주지 않는다).
+    비공개 모드에서는 persona_of(x) == x 라 예전과 같다. 알 수 없는 주민(대장 밖 번호)은 조용히 넘어가고 False.
+    """
+    rid = str(resident_id or "")
+    if persona_of(rid) in RESIDENTS:
+        _INELIGIBLE[rid] = str(reason or "자격 상실")
+        return True
+    return False

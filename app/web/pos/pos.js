@@ -205,6 +205,10 @@
       disabled: true, "aria-describedby": "pin-help" });
     const error = h("p", { class: "login-error", testid: "login-error", role: "alert", hidden: true });
     const submit = h("button", { type: "submit", class: "btn primary big wide", testid: "pos-login", disabled: true }, "단말 열기");
+    // PIN 안내: 기본값(0000) 인지는 가게 목록 응답(dev_pin)이 알려 준다 — 공개 시연 서버는 PIN 이 달라 '0000' 힌트가 거짓이 된다
+    const PIN_HELP_ASK = "시연용 공용 PIN 입니다 — 발표자(서버 운영자)에게 받으세요.";
+    const PIN_HELP_DEV = "시연용 공용 PIN 입니다. 서버를 켠 사람이 바꾸지 않았다면 0000 입니다.";
+    const pinHelp = h("p", { class: "help", id: "pin-help", testid: "pin-help" }, PIN_HELP_ASK);
     const form = h("form", { class: "login-grid", novalidate: true },
       h("section", { class: "card login-shops", "aria-labelledby": "shops-title" },
         h("h2", { id: "shops-title" }, "1. 가게 고르기"),
@@ -213,8 +217,7 @@
       h("section", { class: "card login-pin", "aria-labelledby": "pin-title" },
         h("h2", { id: "pin-title" }, "2. 단말 PIN"),
         pickedName,
-        h("div", { class: "field" }, h("label", { for: "pos-pin" }, "단말 PIN"), pin,
-          h("p", { class: "help", id: "pin-help" }, "시연용 공용 PIN 입니다. 서버를 켠 사람이 바꾸지 않았다면 0000 입니다.")),
+        h("div", { class: "field" }, h("label", { for: "pos-pin" }, "단말 PIN"), pin, pinHelp),
         error, submit));
 
     function showError(text) {
@@ -282,6 +285,7 @@
         return;
       }
       if (mine !== searchSeq || !ctx.alive()) return;
+      if (typeof res.dev_pin === "boolean") pinHelp.textContent = res.dev_pin ? PIN_HELP_DEV : PIN_HELP_ASK;
       const items = res.items || [];
       fill(list, items.map(shopButton));
       if (!items.length) count.textContent = q ? `"${q}"에 맞는 가게가 없습니다.` : "고를 수 있는 가게가 없습니다.";

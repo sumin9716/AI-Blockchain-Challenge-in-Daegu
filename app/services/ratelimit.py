@@ -7,9 +7,9 @@
 |---|---|---|---|
 | 결제 번호 조회 실패 | 클라이언트별 1분 20회 · 전체 1분 300회(넘으면 그 1분에 실패가 있는 클라이언트만) | 429 TOO_MANY_ATTEMPTS | `check_payment_lookup` → (번호 없음) `note_payment_lookup_failure` |
 | 지원 신청 요청 번호 | 클라이언트별 1분 30회 | 429 TOO_MANY_ATTEMPTS | `check_application_challenge` |
-| 구청 창구 모의 로그인(공개 시연만) | 클라이언트별 1분 20회 | 429 TOO_MANY_ATTEMPTS | `check_office_session` |
+| 구청 창구 모의 로그인(공개 시연만) | 클라이언트별 1분 40회(회장 NAT — IP 하나를 수십 명이 같이 쓴다) | 429 TOO_MANY_ATTEMPTS | `check_office_session` |
 | 관리자 로그인 실패 | (클라이언트, 역할) 60초 5회 → 60초 잠금 | 429 LOGIN_LOCKED | services/sessions.py |
-| 단말 로그인 실패 | (클라이언트, 가게) 60초 5회 → 60초, (클라이언트) 10분 20회 → 10분 | 429 LOGIN_LOCKED | services/sessions.py |
+| 단말 로그인 실패 | (클라이언트, 가게) 60초 5회 → 60초, (클라이언트) 10분 20회 → 2분 | 429 LOGIN_LOCKED | services/sessions.py |
 | 단말 로그인 실패(전체) | 전체 10분 200회(넘으면 그 10분에 실패가 있는 클라이언트만) | 429 TOO_MANY_ATTEMPTS | `check_pos_global` → `note_pos_failure` |
 """
 from __future__ import annotations
@@ -21,7 +21,7 @@ from . import clock, codes
 PAY_LOOKUP_PER_CLIENT = 20
 PAY_LOOKUP_GLOBAL = 300
 APP_CHALLENGE_PER_CLIENT = 30
-OFFICE_SESSION_PER_CLIENT = 20   # 한 클라이언트가 10분(residents.POOL_IDLE_SECONDS)에 잡을 수 있는 가구 200 < 주민당 500
+OFFICE_SESSION_PER_CLIENT = 40   # 회장 와이파이는 IP 하나 — 수십 명이 같은 분에 카드를 누른다. 10분 400 < 주민당 500가구(residents.POOL_SIZE)
 POS_FAIL_GLOBAL = 200            # 단말 PIN 실패 전체 한도(10분) — 주소를 바꿔 가며 PIN 을 맞히는 것을 늦춘다
 POS_FAIL_WINDOW = 600
 MINUTE = 60
@@ -113,12 +113,20 @@ def locked_for(store, key: tuple, now: Optional[int] = None) -> int:
 
 
 def note_failure(store, key: tuple, *, limit: int, window: int, lock: int, now: Optional[int] = None) -> int:
-    """실패를 적고, `window` 초 안에 `limit` 번이 되면 `lock` 초 동안 잠근다. 잠갔으면 잠금 초를, 아니면 0 을 돌려준다."""
+    """실패를 적고, `window` 초 안에 `limit` 번이 되면 `lock` 초 동안 잠근다. 잠갔으면 잠금 초를, 아니면 0 을 돌려준다.
+
+    잠금이 창보다 짧으면(단말 클라이언트별 — 20회/10분 → 2분) 잠근 뒤에도 창 안의 실패를 지우지 않는다. 지우면 2분마다 20회씩
+    새로 세어 10분에 100회가 되기 때문이다 — 풀린 뒤 창 안에서 한 번 더 틀리면 바로 다시 잠근다. 잠금이 창 이상이면
+    (관리자·가게별 — 60초 5회 → 60초) 예전처럼 풀리면 처음부터 다시 센다. 맞게 들어오면 clear_failures 가 지운다.
+    """
     now = clock.wall() if now is None else now
     recent = [t for t in store.login_failures.get(key, []) if t > now - window] + [now]
     if len(recent) >= limit:
         store.login_locks[key] = now + lock
-        store.login_failures.pop(key, None)   # 잠금이 풀리면 처음부터 다시 센다
+        if lock >= window:
+            store.login_failures.pop(key, None)   # 잠금이 풀리면 처음부터 다시 센다
+        else:
+            store.login_failures[key] = recent    # 창 안의 실패는 계속 센다 — 창 한도가 실제로 묶이게
         return lock
     store.login_failures[key] = recent
     return 0

@@ -595,8 +595,8 @@ class World:
                 entry.update(revoked_at=_wall(), revoke_category=category, public_reason=public_reason,
                              internal_note=note, revoked_by=staff, revoke_tx=tx["hash"])
                 if category == "eligibility" and entry.get("resident_id"):
-                    residents.mark_ineligible(entry["resident_id"], public_reason)
-                    changed = True
+                    # 실제로 판정이 바뀌었을 때만 True — API 가 "바뀌었다"고 답하고 판정은 그대로인 일이 없게(공개 시연 가구 포함)
+                    changed = residents.mark_ineligible(entry["resident_id"], public_reason)
             return {"status_idx": idx, "tx": tx, "assessment_changed": changed}
 
     # 2. 제시 · 검증 · 지급 ----------------------------------

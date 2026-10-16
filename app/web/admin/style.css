@@ -196,7 +196,8 @@ a.tx { color: var(--info); }
 .table td, .table th { overflow-wrap: break-word; }
 .table td.mono, .table td .mono { overflow-wrap: anywhere; }
 .table td.num { white-space: nowrap; }
-.chip.wrap { white-space: normal; }
+/* 줄바꿈 칩(모의 판정 칸)은 알약 대신 모서리 둥근 상자 — 여러 줄이면 999px 반지름이 타원이 돼 글이 테두리 밖으로 나간다 */
+.chip.wrap { white-space: normal; border-radius: var(--radius-sm); text-align: left; }
 /* 좁은 폭에서 접는 칸(서명키·사업 회차·출처처럼 상세에서도 보이는 값) */
 @media (max-width: 1099px) { .table .opt { display: none; } }
 .table th.sr-head { font-size: 0; }

@@ -13,6 +13,7 @@ from starlette.routing import Mount
 
 import app.services.clock as clock
 from app.api import deps
+from app.services import sessions
 from app.config import ADMIN_ROLES, DEFAULT_ADMIN_PASSWORDS, DEFAULT_POS_PIN
 from app.main import app
 
@@ -239,8 +240,39 @@ def test_pos_pin_lockout_across_shops(world_client, monkeypatch):
     assert other.post("/api/pos/session", json={"shop_id": shops[0], "pin": DEFAULT_POS_PIN}).status_code == 429
     assert other.post("/api/pos/session", json={"shop_id": shops[1], "pin": DEFAULT_POS_PIN}).status_code == 200
 
-    monkeypatch.setattr(clock, "wall", lambda: t0 + 601)      # 10분 뒤 클라이언트 전체 잠금이 풀린다
+    # 클라이언트 전체 잠금은 2분(sessions.POS_CLIENT_LOCK) — 회장 NAT 로 남의 오입력이 발표자 단말을 오래 막지 않게
+    _, _, client_lock = sessions.POS_CLIENT_LOCK
+    assert client_lock == 120
+    monkeypatch.setattr(clock, "wall", lambda: t0 + client_lock - 1)   # 아직 잠겨 있다
+    assert guesser.post("/api/pos/session", json={"shop_id": shops[21], "pin": DEFAULT_POS_PIN}).status_code == 429
+    monkeypatch.setattr(clock, "wall", lambda: t0 + client_lock + 1)   # 2분 뒤 풀린다
     assert guesser.post("/api/pos/session", json={"shop_id": shops[21], "pin": DEFAULT_POS_PIN}).status_code == 200
+
+
+def test_pos_client_window_still_binds_after_short_lock(world_client, monkeypatch):
+    """잠금(2분)이 창(10분)보다 짧아도 창 한도는 그대로 — 풀린 뒤 창 안에서 한 번 더 틀리면 바로 다시 잠긴다.
+
+    회귀: 예전엔 잠글 때 실패 기록을 지워 2분마다 20회씩 새로 세었다(10분에 100회 — 주석·표의 '10분 20회'와 다름).
+    맞는 PIN 은 기록을 지우므로 발표자는 잠금이 풀린 뒤 바로 들어간다."""
+    t0 = clock.wall()
+    monkeypatch.setattr(clock, "wall", lambda: t0)
+    limit, window, lock = sessions.POS_CLIENT_LOCK
+    assert lock < window
+    guesser = TestClient(app, client=("10.3.1.1", 50000))
+    shops = [s["shop_id"] for s in guesser.get("/api/pos/shops", params={"limit": 40}).json()["items"]]
+    for sid in shops[:limit]:                                   # 가게마다 한 번씩 — 가게별 잠금에는 걸리지 않는다
+        assert guesser.post("/api/pos/session", json={"shop_id": sid, "pin": "9999"}).status_code == 401
+    assert guesser.post("/api/pos/session", json={"shop_id": shops[limit], "pin": "9999"}).status_code == 429
+    monkeypatch.setattr(clock, "wall", lambda: t0 + lock + 1)   # 풀렸다 — 아직 10분 창 안
+    r = guesser.post("/api/pos/session", json={"shop_id": shops[limit], "pin": "9999"})
+    assert r.status_code == 401 and r.json()["error"]["code"] == "BAD_PIN", r.text
+    r = guesser.post("/api/pos/session", json={"shop_id": shops[limit + 1], "pin": DEFAULT_POS_PIN})
+    assert r.status_code == 429 and r.json()["error"]["code"] == "LOGIN_LOCKED", r.text   # 21번째 실패로 바로 다시 잠김
+    monkeypatch.setattr(clock, "wall", lambda: t0 + 2 * lock + 2)   # 다시 풀리면 맞는 PIN 은 들어가고 기록을 지운다
+    assert guesser.post("/api/pos/session", json={"shop_id": shops[limit + 1], "pin": DEFAULT_POS_PIN}).status_code == 200
+    r = guesser.post("/api/pos/session", json={"shop_id": shops[limit + 1], "pin": "9999"})
+    assert r.status_code == 401, r.text                         # 지운 뒤라 한 번 틀려도 잠기지 않는다
+    assert guesser.post("/api/pos/session", json={"shop_id": shops[limit + 1], "pin": DEFAULT_POS_PIN}).status_code == 200
 
 
 def test_sessions_cookies_and_shapes(world_client):

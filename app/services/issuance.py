@@ -386,7 +386,10 @@ def request_detail(world, request_id: str) -> dict:
         # 재발급 칸은 재발급 신청이거나, 아직 대기 중인 신규 신청에 이전 증명이 있을 때만 — 처리된 신규 신청은 방금 이 신청으로
         # 발급한 증명이 "이전 증명"으로 잡혀 재발급 안내가 잘못 붙는다(_reissue_info 가 그 증명을 빼지만, 칸 자체도 그리지 않는다)
         if req["kind"] == "reissue" or (req["status"] == "pending" and info["has_previous"]):
-            reissue = {"previous_holder_thumbprint": info["previous_holder_thumbprint"],
+            # has_previous=False 인 재발급: 이 가구에 이전 증명이 없다 — 공개 시연 서버에서 카드를 다시 골라 새 가구 번호를 받은
+            # 신청일 때 그렇다(옮길 지원금이 없고 분실 신고 접수도 NO_PREVIOUS). 콘솔이 담당자에게 알린다.
+            reissue = {"has_previous": bool(info["has_previous"]),
+                       "previous_holder_thumbprint": info["previous_holder_thumbprint"],
                        "new_holder_thumbprint": info["new_holder_thumbprint"], "keys_differ": info["keys_differ"],
                        "move_amount": int(linked["balance"]) if linked else 0}
         return {"request": item, "history": history,
