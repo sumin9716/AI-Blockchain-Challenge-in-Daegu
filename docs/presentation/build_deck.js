@@ -91,6 +91,18 @@ const C = {
   edge: 'B4BEC8', // 중립 판·쉐브론·구분선의 테두리(흰 바탕 1.89:1) — 선 전용, 글자 금지
   onDark: 'D2D9DF', // 어두운(ink) 장 위 보조 글자(11.6:1) — 표지·마무리의 B9C2CB 글자 자리
   onDarkMuted: 'C3CCD4', // 어두운 장 위 바닥글·출처 줄·코드 주석(10.1:1) — 예전 9AA6B1 · 8E9AA5 글자 자리
+  // ---- 리디자인 토큰(2026-10, 참고 덱 '뮤지엄엘' 꼴 — 거의 검정 바탕 · 강조색 하나 · 큰 숫자). 대비는 scratchpad/redesign/styleguide.md 에 계산해 둠
+  bgDark: '141414',     // 본편 어두운 장 바탕(참고 덱 #111~#1A1A1A)
+  surface: '222222',    // 어두운 장의 판(카드·타일) — 바탕과 1.3:1 (면 구분용)
+  surface2: '2B2B2B',   // 한 단 밝은 판(칩 · 쉐브론 ①③)
+  onDarkHi: 'F4F5F6',   // 머리말 둘째 줄 · 큰 숫자 옆 단위(bgDark 16.9:1 · surface 14.6:1)
+  onDarkDim: 'A4ACB3',  // 어두운 장의 캡션·출처·축 이름(≥12pt — bgDark 8.0:1 · surface 6.9:1)
+  redOnDark: 'FF7B6B',  // 어두운 장의 '문제·정직 표기' 글자 — 드물게(bgDark 7.3:1 · surface 6.3:1). accent(AE3527)는 어두운 바탕 2.9:1 이라 글자 금지
+  lineDark: '3A3F44',   // 어두운 장의 가는 테두리·규칙선(장식 — 글자 아님)
+  dottedDark: '6B7278', // 어두운 장의 점선 안내선
+  barGray: '474C52',    // 막대 그래프의 '나머지' 막대(강조 막대는 mint)
+  bgLight: 'F2F3F4',    // 밝은 장(본편 11장 중 최대 2장) 바탕 — 글자 ink 14.8:1 · muted 6.9:1 · accent 5.7:1
+  accentDark: IM_STYLE ? '00C4A6' : 'F0C9C2', // 어두운 장의 강조 하나 = iM 민트(bgDark 8.3:1 · 민트 면 위 ink 7.4:1). IM_STYLE=0 은 예전 표지 색
 };
 const KICKER = IM_STYLE ? C.im : C.accent; // 머리말 윗줄 · '한 줄 답' 머리 글자(흰 바탕 5.07:1) — 빨강은 '문제·주의'에만 남긴다
 const MOMENT_CHIP = IM_STYLE ? [C.mint, C.ink] : [C.ink, C.white]; // '같은 하루, 증명지갑으로' 순간 칩 [바탕, 글자]
@@ -119,7 +131,23 @@ const TS = {
   bBody: 12.5,  // 본문 목표(12~14) — 바닥 11.5, 빽빽한 B10·B20·B21·B22 만 10.5
   bTable: 12,   // 표 본문 목표 — 바닥 11, B10·B20·B22 만 10.5 · 머리 = 본문 크기
   bSource: 10,  // 출처·해시·주소 바닥(9.5 금지)
+  // 리디자인(어두운 본편) — 아래 수치보다 작게 쓰지 않는다: 머리말 둘째 줄 ≥ 30 · 본문 ≥ 16 · 캡션·단서·출처 ≥ 12 · 바닥글 10
+  h1: 20,        // 2줄 머리말 첫 줄(보통 굵기 · 맥락)
+  h2: 32,        // 2줄 머리말 둘째 줄(굵게 · 주장 — 낱말 하나만 민트)
+  hero: 44,      // 큰 숫자
+  heroText: 28,  // 숫자 대신 낱말이 큰 자리일 때('가상의 이름으로')
+  heroUnit: 22,  // 큰 숫자 옆 단위('억 원' · '곳')
+  kpi: 32,       // KPI 타일 값('28/120' 여섯 글자가 2.0in 타일 한 줄에 들어가는 크기)
+  label: 16,     // 타일·칸의 이름 줄(본문 바닥)
+  cardTitle: 18, // 세 칸 카드 제목
+  cardBody: 16,  // 세 칸 카드 본문
+  chip: 13,      // 칩(캡션 급)
+  caption: 12.5, // 단서·출처 한 줄(캡션 바닥 12)
+  kickerDark: 13,// 어두운 장의 작은 머리 라벨(가운데)
+  bracket: 24,   // '[ … ]' 한 줄 구호
 };
+// 어두운 본편의 자리(인치, 13.33 × 7.5) — 머리말 띠 · 그림 띠 · 캡션 띠 · 바닥글
+const G = { x: 0.75, w: 11.83, right: 12.58, kickerY: 0.40, h1Y: 0.76, ruleY: 2.0, bodyY: 2.2, bodyBottom: 6.3, captionY: 6.38, captionBottom: 6.98 }; // bodyY 2.2 = 3~10번 그림 띠의 실제 윗선(수정 3차)
 const SAFE_BOTTOM = 6.95; // 바닥글(7.08) 위 — 본문은 여기까지
 const KO = 'Malgun Gothic';
 const MONO = 'Courier New';
@@ -182,9 +210,10 @@ function imPlace(slide, role, box, anchor) {
 // 어두운 표지·마무리의 세 캐릭터 〈인사〉 — 오른쪽 위 같은 자리. 검정 외곽선이 어두운 바탕에 묻히지 않게 밝은 받침판을 뒤에만 둔다
 // (캐릭터 자체는 손대지 않음 · 받침판과 그림 사이 0.12in). 말풍선 없음. 그림 파일이 없으면 받침판도 그리지 않는다
 const IM_GREET_PLATE = { x: 9.75, y: 0.62, w: 2.7, h: 2.25 };
-function imGreet(slide) {
+// box: 받침판 자리를 바꿀 때(마무리 10분판 — 아래 QR 카드와 양끝을 맞춘 3.23in 판). 그림은 높이 기준 같은 크기(2.01in)로 가운데 — 판이 넓어져도 캐릭터는 늘이지 않는다
+function imGreet(slide, box) {
   if (!imAsset('trio')) return false;
-  const b = IM_GREET_PLATE, m = 0.12;
+  const b = box || IM_GREET_PLATE, m = 0.12;
   slide.addShape('roundRect', { x: b.x, y: b.y, w: b.w, h: b.h, fill: { color: C.mintSoft }, line: { color: C.mintSoft, width: 0 }, rectRadius: 0.16 });
   return imPlace(slide, 'trio', { x: b.x + m, y: b.y + m, w: b.w - 2 * m, h: b.h - 2 * m }, 'center');
 }
@@ -1007,13 +1036,13 @@ const SAY = {
   ai10: `카드깡은 장부 규칙으로 못 막아 AI가 맡습니다. 가게를 판정하고, 정지는 사람이 누릅니다. 같은 업종보다 튀는 정도로 순위를 매기고, 이유가 붙은 것만 권고합니다. 가상 가게 ${N_SIM_SHOPS}곳의 한 달을 ${SEEDS}번 만들어 부정 ${korN(AIM.patterns.length)}을 심었습니다. 저희가 낸 문제라, 숨기고 10분의 1로 줄이면 정지 권고는 ${FR_ALL}건 중 ${ST10_REC}건, PR AUC는 ${f2(lvl(AM_C10).ap)}입니다. 특징을 보지 않은 별도 AI의 새 수법은 ${korN(RT_N)} 중 ${korN(RT_HIT)}만 검토 목록에 올랐습니다. 숫자는 합성 데이터 기준이고, 외부 사기 데이터 ${X_FAMILIES}종은 방법만 점검했습니다.`,
   // 9번 — 소명은 '절차 검증 전'(은행 콘솔에 소명 접수 칸은 구현 — Q8·Q16 과 같은 말), '아직'은 아이 혼자 결제·원화 정산·잔액 회수에만
   limits10: '부족한 점입니다. 장부에 이름과 소득은 없지만, 지갑 번호의 지원 금액, 결제한 가게, 시각은 남습니다. 지금은 은행이 혼자 남은 지원금을 다른 증명에 옮겨 붙이면 구청이 끝낸 가정도 다시 결제됩니다. AI 수치는 합성 데이터 기준이고, 금액과 자격 판정은 시연용입니다. 아이 혼자 결제, 원화 정산과 잔액 회수는 아직이고, 가게 소명은 절차 검증 전입니다.',
-  // 10번 — 가설 표시는 짧은 문장 둘로, 83% 는 '3인 인건비만으로 그 83%'(분모 = 대구로페이 한 지갑 운영료), 연도는 화면 ①②③(2027·2028·2029~)과 같게. 은행 역할 구절은 넣지 않음(화면 '얻는 것' 줄이 맡음 — 3.8 초과 방지)
+  // 10번 — 가설 표시는 짧은 문장 둘로, 83% 는 '3인 인건비만으로 그 83%'(분모 = 대구로페이 한 지갑 운영료), 연도는 화면 ①②③(2027·2028·2029~)과 같게. 은행 역할 구절은 넣지 않음(화면 '누가 내나' 칸의 '은행 컨소시엄(가설)' 줄이 맡음 — 3.8 초과 방지)
   biz10: `운영료는 지자체가 내고, 저희는 발급 은행과 컨소시엄을 꾸려 기술을 댑니다. 가설이고, 모두 합의 전입니다. 급식만으론 ${BD.seogu_fee_0_1}이라 사업이 아니고, 대구로페이 한 지갑도 ${BD.drp_fee_0_1}이라 3인 인건비만으로 그 ${BE_PCT}가 듭니다. 그래서 복제가 전제인데, 증명과 가게 목록만 바꾸면 돼 사업 하나 더 얹는 장부 비용이 천 원이 안 됩니다. 2027년 서구 시범, 2028년 대구 전역, 2029년부터 다른 시로 복제합니다.`,
   // 11번 — 태그라인이 마지막 말(1번과 북엔드). 깎을 문장(CUT_FIRST)은 그 앞
   closing10: `아이가 끼니를 거르지 않으면서, 그 사실이 계산대에서 드러나지 않는 하루. 급식 하나가 아니라 대구의 지원금을 한 지갑에 담을 때 사업이 됩니다. ${CLOSING_LIVE} 덜 보여주고, 더 받는다. 감사합니다.`,
 };
 // 600초를 넘기면 깎을 문장(10분판 11번 마무리 — 화면 오른쪽 아래 카드에 같은 내용: 주소가 있으면 QR 카드, 없으면 '노트북으로 세 화면 시연' 카드) — 리허설 체크리스트에 적는다.
-// 예전 첫 후보였던 10번 은행 가설 문장('은행은 집행과 정산을 맡아 …')은 이미 뺐다(10번 55→48초, 11번 21→28초 — 화면 '얻는 것' 줄에 같은 내용)
+// 예전 첫 후보였던 10번 은행 가설 문장('은행은 집행과 정산을 맡아 …')은 이미 뺐다(10번 55→48초, 11번 21→28초 — 화면 '누가 내나' 칸의 '은행 컨소시엄(가설)' 줄에 같은 내용)
 const CUT_FIRST = CLOSING_LIVE;
 must(SAY.closing10.includes(CUT_FIRST) && !/접점을 얻는 가설/.test(SAY.biz10), '깎을 문장이 11번 대본에 있고, 10번 은행 가설 문장은 뺐다');
 must(Math.abs(nchar('폰으로 QR을 찍어 신청하시면 질의응답 뒤 바로 승인합니다.') - nchar('질의응답 동안 노트북에서 세 화면을 직접 보여 드리겠습니다.')) <= 1, '마무리 두 갈래 문장 길이가 같다');
@@ -1637,9 +1666,11 @@ function seal(slide, x, y, size, dark) {
   text(slide, '證', { x, y, w: size, h: size, align: 'center', valign: 'middle', fontSize: size * 40, bold: true, color: col, fontFace: 'Malgun Gothic' });
 }
 function footer(slide, label, dark) {
-  const col = dark ? C.onDarkMuted : C.muted; // 어두운 장 10.1:1(예전 9AA6B1)
-  text(slide, FOOTER, { x: 0.55, y: 7.08, w: 9, h: 0.25, fontSize: 10, color: col });
-  text(slide, String(label), { x: 9.8, y: 7.08, w: 2.98, h: 0.25, fontSize: 10, color: col, align: 'right' });
+  const col = (dark || slide._dark) ? C.onDarkMuted : C.muted; // 어두운 장 10.1:1(예전 9AA6B1) · 리디자인 장은 darkSlide() 가 _dark 표시를 남긴다
+  // 리디자인 장(_dark · _light)은 바닥글도 본문 격자(G.x ~ G.right)에 맞춘다(수정 2차 — 캡션 왼쪽 0.75 · 쪽 번호 오른쪽 12.58) · 숨김 보조·15분판은 예전 0.55 / 12.78
+  const redesign = slide._dark || slide._light;
+  text(slide, FOOTER, { x: redesign ? G.x : 0.55, y: 7.08, w: 9, h: 0.25, fontSize: 10, color: col });
+  text(slide, String(label), { x: redesign ? G.right - 2.98 : 9.8, y: 7.08, w: 2.98, h: 0.25, fontSize: 10, color: col, align: 'right' });
   // iM 캐릭터 출처 줄은 화면에 넣지 않는다(팀장 결정 2026-10-16) — 출처·'보증·제휴 아님'은 발표자 노트(IM_NOTE)와 Q47 로 말한다
 }
 // o.subFs: 부제 크기를 장마다 줄일 때(기본 TS.sub)
@@ -1714,6 +1745,181 @@ function hl(str, marks, base) {
   return out;
 }
 
+// ---------------------------------------------------------------- 리디자인 컴포넌트 (어두운 본편 · 2026-10)
+// 참고 덱(2025 KPR 공모전 수상작 '뮤지엄엘') 꼴: 거의 검정 바탕 · 강조색 하나(iM 민트) · 가운데 2줄 머리말 · 장마다 그림 하나 · 큰 숫자 ·
+// 작은 출처 · 넉넉한 여백. 글자 크기는 TS.h1~caption, 자리는 G. 기존 도우미(text·rect·card…)는 그대로 두고 여기 것은 모두 새 이름이다.
+// 장마다 darkSlide(s)(또는 lightSlide) 를 먼저 부르면 컴포넌트가 테마(T)를 읽고 바닥글(footer)도 어두운 색으로 그린다.
+const THEME = {
+  // accent 는 면·막대·테두리·강조 면(highlight) 색, accentText 는 글자에 쓰는 강조색 — 어두운 장은 둘이 같고(민트 8.3:1), 밝은 장은 민트 글자가 2.0:1 이라 진한 민트 006B5A(bgLight 5.81:1 · white 6.46:1 · card 5.49:1)
+  dark: { bg: C.bgDark, surface: C.surface, surface2: C.surface2, hi: C.onDarkHi, body: C.onDark, muted: C.onDarkMuted, dim: C.onDarkDim, accent: C.accentDark, accentText: C.accentDark, accentInk: C.ink, red: C.redOnDark, line: C.lineDark, dotted: C.dottedDark, bar: C.barGray, chip: C.surface2, kwStyle: 'text', structure: C.im },
+  // 밝은 장: 민트 글자는 밝은 바탕 2.0:1 이라 못 쓰므로 낱말 강조는 민트 면 + ink 글자(box) · 글자 강조(kicker · 큰 숫자 · 막대 값 · 괄호)는 accentText · 문제 글자는 accent(5.7:1). IM_STYLE=0 은 예전 accent(AE3527 · 5.66:1)
+  light: { bg: C.bgLight, surface: C.white, surface2: C.card, hi: C.ink, body: C.ink, muted: C.muted, dim: C.muted, accent: C.accentDark, accentText: IM_STYLE ? '006B5A' : C.accent, accentInk: C.ink, red: C.accent, line: C.line, dotted: C.edge, bar: C.gray, chip: C.card, kwStyle: 'box', structure: C.im },
+};
+function T(s) { return s._light ? THEME.light : THEME.dark; }
+function darkSlide(s) { s.background = { color: C.bgDark }; s._dark = true; s._light = false; return THEME.dark; }
+function lightSlide(s) { s.background = { color: C.bgLight }; s._dark = false; s._light = true; return THEME.light; }
+// 낱말 강조 run 옵션 — 어두운 장은 민트 글자, 밝은 장(또는 o.box)은 민트 면 + ink 글자
+function kwOpt(s, o) { const t = T(s); return (t.kwStyle === 'box' || (o && o.box)) ? { highlight: t.accent, color: t.accentInk, bold: true } : { color: t.accent, bold: true }; }
+// 작은 머리 라벨(가운데 · 민트 13pt · 자간) — 참고 덱의 'SUMMARY' · '< … >' 자리. 밝은 장은 accentText(진한 민트 — 민트 글자는 밝은 바탕 2.0:1)
+function kicker2(s, label, o) {
+  const t = T(s), oo = o || {};
+  text(s, label, { x: oo.x != null ? oo.x : G.x, y: oo.y != null ? oo.y : G.kickerY, w: oo.w || G.w, h: 0.3, fontSize: TS.kickerDark, bold: true, color: oo.color || t.accentText, align: oo.align || 'center', valign: 'middle', charSpacing: 1 });
+}
+// 가는 규칙선(가로 전체) — 머리말 띠와 그림 띠 사이
+function ruleLine(s, y, o) { const t = T(s); s.addShape('line', { x: 0, y: y != null ? y : G.ruleY, w: 13.33, h: 0, line: { color: (o && o.color) || t.line, width: 0.75 } }); }
+// 점선 안내선(세로) 끝에 작은 ×  — 참고 덱의 머리말 위 장식
+function dottedGuide(s, x, y1, y2, o) {
+  const t = T(s);
+  s.addShape('line', { x, y: y1, w: 0, h: y2 - y1, line: { color: t.dotted, width: 0.75, dashType: 'sysDot' } });
+  if (!(o && o.noCross)) text(s, '×', { x: x - 0.15, y: y2 - 0.02, w: 0.3, h: 0.24, fontSize: 12, color: t.dim, align: 'center', valign: 'middle' });
+}
+// 2줄 가운데 머리말 — 첫 줄 보통(맥락, TS.h1) · 둘째 줄 굵게(주장, TS.h2 ≥ 30) · 둘째 줄의 keyword 만 민트. 줄마다 40자 이하(must).
+// o: { kicker, keyword | [..], keyword1, align, x, w, y, fs1, fs2, box, rule(기본 true) } → 머리말 아래 y 를 돌려준다
+function headline2(s, line1, line2, o) {
+  const t = T(s), oo = o || {};
+  const fs1 = oo.fs1 || TS.h1, fs2 = oo.fs2 || TS.h2;
+  must(fs2 >= 30 && (!line1 || line1.length <= 40) && line2.length <= 40, `머리말 2줄 규칙(둘째 줄 ≥ 30pt · 줄마다 40자 이하): ${line1} / ${line2}`);
+  const x = oo.x != null ? oo.x : G.x, w = oo.w || G.w, align = oo.align || 'center';
+  let y = oo.y != null ? oo.y : G.h1Y;
+  if (oo.kicker) kicker2(s, oo.kicker, { y: y - 0.36, x, w, align });
+  const kw = kwOpt(s, oo);
+  if (line1) {
+    text(s, hl(line1, [].concat(oo.keyword1 || []).filter(Boolean).map((k) => [k, kw]), { color: t.muted }), { x, y, w, h: fs1 * 1.5 / 72, fontSize: fs1, align, valign: 'top' });
+    y += fs1 * 1.5 / 72;
+  }
+  text(s, hl(line2, [].concat(oo.keyword || []).filter(Boolean).map((k) => [k, kw]), { color: t.hi, bold: true }), { x, y, w, h: fs2 * 1.5 / 72, fontSize: fs2, bold: true, align, valign: 'top' });
+  y += fs2 * 1.5 / 72;
+  if (oo.rule !== false) ruleLine(s, oo.ruleY != null ? oo.ruleY : Math.max(G.ruleY, y + 0.12));
+  return y;
+}
+// 큰 숫자 타일 — value(민트 · TS.hero) + unit(TS.heroUnit, 흰) / label(TS.label) / o.sub(TS.caption). o.textHero: 숫자 대신 낱말(TS.heroText)
+// o: { plate(기본 true), key(테두리 민트), align, color, fs, sub, textHero }
+function heroNumber(s, x, y, w, h, value, unit, label, o) {
+  const t = T(s), oo = o || {}, align = oo.align || 'center';
+  if (oo.plate !== false) s.addShape('roundRect', { x, y, w, h, fill: { color: t.surface }, line: { color: oo.key ? t.accent : t.line, width: oo.key ? 1.25 : 0.75 }, rectRadius: 0.12 });
+  const vfs = oo.fs || (oo.textHero ? TS.heroText : TS.hero);
+  const runs = [{ text: String(value), options: { fontSize: vfs, bold: true, color: oo.color || t.accentText } }];
+  if (unit) runs.push({ text: ` ${unit}`, options: { fontSize: oo.unitFs || TS.heroUnit, bold: true, color: t.hi } });
+  // 값 줄 높이 — 낱말 두 줄(textHero)은 큰 숫자 한 줄과 같은 자리를 쓴다(타일 넷의 이름 줄이 맞게)
+  const vh = (oo.textHero ? TS.hero : vfs) * 1.35 / 72;
+  text(s, runs, { x: x + 0.12, y: y + 0.16, w: w - 0.24, h: vh, align, valign: 'middle', lineSpacingMultiple: 1.0 });
+  const ly = y + 0.16 + vh + 0.04, lh = oo.labelH || 0.62; // 이름 줄은 두 줄까지(16pt)
+  text(s, label, { x: x + 0.12, y: ly, w: w - 0.24, h: lh, fontSize: TS.label, color: t.body, align, valign: 'top', lineSpacingMultiple: 1.05 });
+  if (oo.sub) text(s, oo.sub, { x: x + 0.12, y: ly + lh, w: w - 0.24, h: Math.max(0.3, y + h - (ly + lh) - 0.06), fontSize: TS.caption, color: t.dim, align, valign: 'top', lineSpacingMultiple: 1.05 });
+}
+// KPI 타일(작은 큰 숫자) — value(TS.kpi · 민트) / label(TS.label) / o.sub(TS.caption)
+function kpiTile(s, x, y, w, h, value, label, o) {
+  const oo = Object.assign({ fs: TS.kpi, unitFs: 18 }, o || {});
+  heroNumber(s, x, y, w, h, value, oo.unit, label, oo);
+}
+// 막대 그래프(도형으로 그림 — 차트 개체보다 LibreOffice 렌더가 같다) — data [{ label, value, key }], key 막대만 민트 · 나머지 회색 · 값 라벨 위 · 이름 아래
+// o: { title('< … >' 14pt), note(캡션 12.5pt), max, fmt(value→문자열), barW, dir: 'col'(기본) | 'bar'(가로) }
+function statBars(s, x, y, w, h, data, o) {
+  const t = T(s), oo = o || {};
+  let top = y;
+  if (oo.title) { const th = oo.titleH || 0.32; text(s, oo.title, { x, y: top, w, h: th, fontSize: 14, color: t.body, align: 'center', valign: 'middle', lineSpacingMultiple: 1.05 }); top += th + 0.06; }
+  const noteH = oo.note ? 0.3 : 0;
+  const max = oo.max || Math.max(...data.map((d) => d.value));
+  const fmtV = oo.fmt || ((v) => String(v));
+  const n = data.length;
+  if (oo.dir === 'bar') { // 가로 막대 — 이름 왼쪽 · 값 오른쪽
+    const rowH = (h - (top - y) - noteH) / n, lw = oo.labelW || 1.6, vw = 0.9, bw = w - lw - vw - 0.2;
+    data.forEach((d, i) => {
+      const ry = top + i * rowH, bh = Math.min(0.36, rowH * 0.6), by = ry + (rowH - bh) / 2;
+      text(s, d.label, { x, y: ry, w: lw, h: rowH, fontSize: 14, color: d.key ? t.hi : t.muted, bold: !!d.key, align: 'right', valign: 'middle' });
+      rect(s, x + lw + 0.1, by, Math.max(0.04, bw * d.value / max), bh, d.key ? t.accent : t.bar);
+      text(s, fmtV(d.value), { x: x + lw + 0.1 + Math.max(0.04, bw * d.value / max) + 0.08, y: ry, w: vw, h: rowH, fontSize: d.key ? 18 : 16, bold: true, color: d.key ? t.accentText : t.body, valign: 'middle' });
+    });
+  } else {
+    const valH = 0.36, labelH = 0.34;
+    const plotY = top + valH, plotH = h - (top - y) - valH - labelH - noteH - 0.06;
+    const slot = w / n, bw = Math.min(slot * 0.52, oo.barW || 1.2);
+    s.addShape('line', { x, y: plotY + plotH, w, h: 0, line: { color: t.line, width: 0.75 } });
+    data.forEach((d, i) => {
+      const bx = x + slot * i + (slot - bw) / 2, bh = Math.max(0.04, plotH * d.value / max), by = plotY + plotH - bh;
+      rect(s, bx, by, bw, bh, d.key ? t.accent : t.bar);
+      text(s, fmtV(d.value), { x: bx - 0.45, y: by - valH, w: bw + 0.9, h: valH, fontSize: d.key ? 20 : 16, bold: true, color: d.key ? t.accentText : t.body, align: 'center', valign: 'bottom' });
+      text(s, d.label, { x: bx - 0.45, y: plotY + plotH + 0.04, w: bw + 0.9, h: labelH, fontSize: 14, color: d.key ? t.hi : t.muted, bold: !!d.key, align: 'center', valign: 'top' });
+    });
+  }
+  if (oo.note) text(s, oo.note, { x, y: y + h - noteH, w, h: noteH, fontSize: TS.caption, color: t.dim, align: 'center', valign: 'bottom' });
+}
+// 같은 크기 카드 3~4칸 — items [{ title, body(문자열 '\n' 또는 run 배열), key(민트 테두리 + 민트 제목 — 나머지 제목은 흰 굵게: 장마다 강조 하나), img: { file, pw, ph, crop } }]
+// o: { x, w, gap, align, titleBox(제목을 민트 면으로), imgH }
+function cards3(s, y, h, items, o) {
+  const t = T(s), oo = o || {};
+  const n = items.length, gap = oo.gap != null ? oo.gap : 0.25, x0 = oo.x != null ? oo.x : G.x, W = oo.w || G.w, cw = (W - gap * (n - 1)) / n;
+  items.forEach((it, i) => {
+    const x = x0 + i * (cw + gap);
+    s.addShape('roundRect', { x, y, w: cw, h, fill: { color: it.key ? t.surface2 : t.surface }, line: { color: it.key ? t.accent : t.line, width: it.key ? 1.25 : 0.75 }, rectRadius: 0.12 });
+    let ty = y + 0.18;
+    if (it.img) { imagePanel(s, it.img.file, it.img.pw, it.img.ph, it.img.crop, { x: x + 0.2, y: ty, w: cw - 0.4, h: oo.imgH || 1.6 }); ty += (oo.imgH || 1.6) + 0.16; }
+    if (it.title) {
+      const run = oo.titleBox ? [{ text: ` ${it.title} `, options: { highlight: t.accent, color: t.accentInk, bold: true } }] : [{ text: it.title, options: { color: it.key ? t.accentText : t.hi, bold: true } }];
+      text(s, run, { x: x + 0.2, y: ty, w: cw - 0.4, h: 0.4, fontSize: TS.cardTitle, align: oo.align || 'left', valign: 'middle' });
+      ty += 0.46;
+    }
+    text(s, it.body, { x: x + 0.2, y: ty, w: cw - 0.4, h: y + h - ty - 0.14, fontSize: TS.cardBody, color: t.body, align: oo.align || 'left', valign: 'top', lineSpacingMultiple: 1.15 });
+  });
+  return cw;
+}
+// '[ … ]' 한 줄 구호 — 괄호는 민트(크게), 글은 흰 굵게, 아래 가는 민트 밑줄. 괄호는 글과 따로 그려 글 양끝에 붙인다(참고 덱 ≈0.25in — 한 run 으로 그리면 공백·자폭 때문에 0.5in 벌어졌다)
+// 글 너비(lw)는 추정(한글 0.92em · 영숫자 0.55em · 그 밖 0.3em — Noto·맑은 고딕 모두 한글 자폭 ≈0.9em) — 괄호 자리와 밑줄이 같은 값을 쓴다
+function bracketLine(s, y, str, o) {
+  const t = T(s), oo = o || {};
+  const fs = oo.fs || TS.bracket, bfs = fs + 10, x = oo.x != null ? oo.x : G.x, w = oo.w || G.w, h = bfs * 1.5 / 72;
+  const em = [...str].reduce((a, ch) => a + (/[가-힣]/.test(ch) ? 0.92 : /[A-Za-z0-9]/.test(ch) ? 0.55 : 0.3), 0);
+  const lw = oo.lineW || Math.min(w - 1, em * fs / 72), gap = 0.2, bw = 0.5;
+  text(s, str, { x, y, w, h, fontSize: fs, bold: true, color: t.hi, align: 'center', valign: 'middle' });
+  text(s, '[', { x: x + (w - lw) / 2 - gap - bw, y, w: bw, h, fontSize: bfs, color: t.accentText, align: 'right', valign: 'middle' });
+  text(s, ']', { x: x + (w + lw) / 2 + gap, y, w: bw, h, fontSize: bfs, color: t.accentText, align: 'left', valign: 'middle' });
+  if (oo.underline !== false) s.addShape('line', { x: x + (w - lw) / 2, y: y + h, w: lw, h: 0, line: { color: t.accent, width: 0.75 } });
+}
+// 단서·출처 한 덩어리(캡션 띠, ≥ 12pt · 흐린 글자) — lines: 문자열 | 문자열 배열(줄마다) | run 배열. o.marks: hl 표식(예: [['실제 성능 아님', { color: t.red, bold: true }]])
+function captionLine(s, lines, o) {
+  const t = T(s), oo = o || {};
+  const arr = Array.isArray(lines) && typeof lines[0] === 'string' ? lines : [lines];
+  const runs = [];
+  arr.forEach((ln, i) => {
+    const r = typeof ln === 'string' ? hl(ln, oo.marks || [], { color: t.dim }) : ln;
+    if (i < arr.length - 1 && r.length) r[r.length - 1].options = Object.assign({}, r[r.length - 1].options, { breakLine: true });
+    runs.push(...r);
+  });
+  const y = oo.y != null ? oo.y : G.captionY, h = oo.h || (G.captionBottom - y);
+  text(s, runs, { x: oo.x != null ? oo.x : G.x, y, w: oo.w || G.w, h, fontSize: oo.fs || TS.caption, color: t.dim, align: oo.align || 'left', valign: oo.valign || 'bottom', lineSpacingMultiple: 1.08 });
+}
+// 어두운 장의 칩(알약) — o.tone: 'mint' | 'red' | 'muted'(기본) · 글자 TS.chip 굵게
+function chipDark(s, x, y, w, h, label, o) {
+  const t = T(s), oo = o || {};
+  const col = oo.tone === 'mint' ? t.accent : oo.tone === 'red' ? t.red : t.body; // 테두리
+  const tcol = oo.tone === 'mint' ? t.accentText : col; // 글자 — 밝은 장의 민트 칩은 진한 민트 글자
+  s.addShape('roundRect', { x, y, w, h, fill: { color: t.chip }, line: { color: oo.tone ? col : t.line, width: 0.75 }, rectRadius: h / 2 });
+  text(s, label, { x, y, w, h, fontSize: oo.fontSize || TS.chip, bold: true, color: tcol, align: 'center', valign: 'middle' });
+}
+// 그림판 — 판(surface) 위에 캡처의 한 부분을 비율대로, 가는 테두리 · o.caption(13pt 흐린 글자, 아래)
+function imagePanel(s, file, pw, ph, crop, box, o) {
+  const t = T(s), oo = o || {};
+  const capH = oo.caption ? 0.34 : 0;
+  const inner = { x: box.x + 0.08, y: box.y + 0.08, w: box.w - 0.16, h: box.h - 0.16 - capH };
+  s.addShape('roundRect', { x: box.x, y: box.y, w: box.w, h: box.h, fill: { color: t.surface }, line: { color: t.line, width: 0.75 }, rectRadius: 0.1 });
+  const sc = Math.min(inner.w / crop.w, inner.h / crop.h), dw = crop.w * sc, dh = crop.h * sc;
+  const x = inner.x + (inner.w - dw) / 2, y = inner.y + (oo.top ? 0 : (inner.h - dh) / 2);
+  s.addImage({ path: path.isAbsolute(file) ? file : imgPath(file), x, y, w: pw * sc, h: ph * sc, sizing: { type: 'crop', x: crop.x * sc, y: crop.y * sc, w: dw, h: dh } });
+  s.addShape('rect', { x, y, w: dw, h: dh, fill: { color: C.ink, transparency: 100 }, line: { color: t.line, width: 0.75 } });
+  if (oo.caption) text(s, oo.caption, { x: box.x + 0.1, y: box.y + box.h - capH - 0.02, w: box.w - 0.2, h: capH, fontSize: TS.chip, color: t.dim, align: 'center', valign: 'middle' });
+  return { x, y, w: dw, h: dh };
+}
+// 어두운 장의 3단계 쉐브론(넓히는 길) — steps [{ head, body, key }] · key 단계는 iM 파랑 면(구조색) + 흰 글자(5.07:1), 나머지 surface2 + 가는 테두리
+function stepChevrons(s, x, y, w, h, steps, o) {
+  const t = T(s), oo = o || {}, n = steps.length, gap = -0.1, sw = (w - (n - 1) * gap) / n, notch = h / 2;
+  steps.forEach((st, i) => {
+    const sx = x + i * (sw + gap), tx = sx + (i === 0 ? 0.2 : notch + 0.06), tw = sx + sw - 0.3 - tx;
+    s.addShape(i === 0 ? 'homePlate' : 'chevron', { x: sx, y, w: sw, h, fill: { color: st.key ? t.structure : t.surface2 }, line: st.key ? { color: C.bgDark, width: 1.5 } : { color: t.line, width: 0.75 } });
+    text(s, [{ text: st.head, options: { bold: true, breakLine: true, fontSize: oo.headFs || 17 } }, { text: st.body, options: { fontSize: oo.bodyFs || TS.label } }],
+      { x: tx, y, w: tw, h, color: st.key ? C.white : t.body, valign: 'middle', lineSpacingMultiple: 1.05 });
+  });
+}
+
 // 비율로 키우고 줄이는 그림판 — 장면 그림을 15분판(크게)과 10분판(반쪽)에 같이 쓴다
 function pad(s, ox, oy, k) {
   const X = (v) => ox + v * k, Y = (v) => oy + v * k, D = (v) => v * k;
@@ -1769,33 +1975,36 @@ function pad(s, ox, oy, k) {
 }
 
 // ---------------------------------------------------------------- 장면 그림 (5.9 × 4.4 기준)
-function scenePaperwork(g) {
-  g.bubble('어떤 지원이 있는지부터 스스로 찾아야', 0.0, 0.0, 3.7, 0.72, { fontSize: 14.5 });
+// o(리디자인 10분판 2번): minFs — 글자 크기 바닥(pad 의 k 를 곱하기 전 값 · 본문 ≥ 16pt 규칙) · wide — 말풍선을 넓혀 큰 글자가 한 줄에 들어가게 · plate — 아래 판 색(밝은 장 바탕 F2F3F4 위에서는 흰 판)
+function scenePaperwork(g, o) {
+  const oo = o || {}, fs = (v) => Math.max(v, oo.minFs || 0);
+  g.bubble('어떤 지원이 있는지부터 스스로 찾아야', 0.0, 0.0, oo.wide ? 4.3 : 3.7, 0.72, { fontSize: fs(14.5) });
   g.figure('guardian', { x: 0.0, y: 1.15, w: 1.21, h: 1.5 }, 'center', [0.15, 1.15, 1.5, C.ink]); // 보호자 — 우디
   g.shape('flowChartMultidocument', { x: 1.25, y: 0.95, w: 2.35, h: 2.3, fill: { color: C.white }, line: { color: C.ink, width: 1.5 } });
-  g.text(lines(['소득 서류', '가족관계 서류', '…']), { x: 1.45, y: 1.35, w: 1.8, h: 1.3, fontSize: 15, bold: true, lineSpacingMultiple: 1.3 });
-  g.text('필요한 것보다 훨씬 많이', { x: 1.05, y: 3.35, w: 3.0, h: 0.4, fontSize: 15, bold: true, color: C.accent });
+  g.text(lines(['소득 서류', '가족관계 서류', '…']), { x: 1.45, y: 1.35, w: 1.8, h: 1.3, fontSize: fs(15), bold: true, lineSpacingMultiple: 1.3 });
+  g.text('필요한 것보다 훨씬 많이', { x: 1.05, y: 3.35, w: 3.0, h: 0.4, fontSize: fs(15), bold: true, color: C.accent });
   g.shape('rightArrow', { x: 3.72, y: 1.85, w: 0.55, h: 0.45, fill: { color: C.muted }, line: { color: C.muted, width: 0 } });
   g.box(4.35, 0.95, 1.55, 2.4, C.blueSoft, C.blue, 0.1);
-  g.label('기관이 알고\n싶은 것', 4.4, 1.0, 1.45, 0.62, { fontSize: 15, color: C.muted, lineSpacingMultiple: 1.0 }); // 10분판 k 0.98 → 14.5pt
-  g.label('이 가정은\n지원 대상', 4.4, 1.62, 1.45, 0.8, { fontSize: 15, bold: true, color: C.ink, lineSpacingMultiple: 1.1 });
+  g.label('기관이 알고\n싶은 것', 4.4, 1.0, 1.45, 0.62, { fontSize: fs(15), color: C.muted, lineSpacingMultiple: 1.0 }); // 10분판 k 0.98 → 14.5pt
+  g.label('이 가정은\n지원 대상', 4.4, 1.62, 1.45, 0.8, { fontSize: fs(15), bold: true, color: C.ink, lineSpacingMultiple: 1.1 });
   g.label('예', 4.4, 2.45, 1.45, 0.75, { fontSize: 28, bold: true, color: C.blue });
 }
-function sceneCounter(g) {
-  g.bubble('아, 지원 대상이구나', 0.0, 0.0, 2.45, 0.72, { fontSize: 14.5 });
-  g.bubble('아, 지원 대상이구나', 3.45, 0.0, 2.45, 0.72, { fontSize: 14.5, flip: true });
+function sceneCounter(g, o) {
+  const oo = o || {}, fs = (v) => Math.max(v, oo.minFs || 0), bw = oo.wide ? 2.75 : 2.45;
+  g.bubble('아, 지원 대상이구나', 0.0, 0.0, bw, 0.72, { fontSize: fs(14.5) });
+  g.bubble('아, 지원 대상이구나', 5.9 - bw, 0.0, bw, 0.72, { fontSize: fs(14.5), flip: true });
   // 뒤에 선 사람 둘·점원은 낙인 말풍선의 주인(익명) — iM 캐릭터에게 맡기지 않고 회색 픽토그램 그대로(iM_브랜딩.md 2절 ⑤)
   g.person(0.05, 1.2, 1.75, 'B9C2CB'); // 흰 바탕에서 모양이 보이게 한 단계씩 진하게(C.line → B9C2CB → 9FAAB4)
   g.person(0.75, 1.3, 1.65, '9FAAB4');
   g.figure('child', { x: 1.45, y: 2.0, w: 0.82, h: 1.0 }, 'right', [1.65, 1.95, 1.05, C.ink]); // 아이 — 단디 학생
   g.box(2.3, 2.02, 1.0, 0.6, C.accent, null, 0.06); // 급식카드
-  g.label('급식카드', 2.3, 2.02, 1.0, 0.6, { fontSize: 14.5, bold: true, color: C.white });
+  g.label('급식카드', 2.3, 2.02, 1.0, 0.6, { fontSize: fs(14.5), bold: true, color: C.white });
   g.person(4.75, 1.15, 1.6, C.muted); // 점원
   g.box(0.0, 3.0, 5.9, 0.16, C.ink);
   g.box(3.45, 2.42, 0.85, 0.58, C.ink, null, 0.06); // 단말
   g.box(3.55, 2.5, 0.65, 0.25, '9FB3C8', null, 0.03);
-  g.box(0.25, 3.16, 5.4, 1.15, C.card);
-  g.label('밥값 내기 = 지원 대상임을 밝히기', 0.25, 3.25, 5.4, 0.95, { fontSize: 18, bold: true, color: C.accent });
+  g.box(0.25, 3.16, 5.4, 1.15, oo.plate || C.card, oo.plate ? C.line : null);
+  g.label('밥값 내기 = 지원 대상임을 밝히기', 0.25, 3.25, 5.4, 0.95, { fontSize: fs(18), bold: true, color: C.accent });
 }
 // compact: 10분판 반쪽 — 집 아래 역할 설명과 단서를 빼고 글자를 키운다(단서는 슬라이드 각주로)
 function sceneLedgers(g, compact) {
@@ -1863,17 +2072,27 @@ function sceneBackroom(g, compact) {
 function newSlide(pres, bg) { const s = pres.addSlide(); s.background = { color: bg || C.bg }; return s; }
 // 슬라이드 노트에 덧붙일 운영 메모(말하지 않음) — 화면에서 뺀 세부를 여기에 둔다
 const NOTE_EXTRA = {
-  ai10: (ed) => `(화면에서 뺀 단서) 기본(포화)은 기존 집계와 같다 — 심은 부정 ${FR_ALL}건 모두 정지 권고 · 정상 오권고 ${FALSE_RECS}/${fmt(NON_FRAUD_EVALS)}. 왼쪽 아래 줄(숨김 10%의 ${ST10_REC}건은 모두 월말 몰아 쓰기)은 docs/ai/ablation_if.json — 그 ${ST10_REC}건은 모두 '월말 3일에 같은 수급자가 한도 금액을 반복 결제한 건수' 하나가 결정적 이유였다. 같은 파일: AI(IF) 조건을 빼도 ${ABL_N}개 조건의 정지 권고가 그대로이고 AI 몫은 순위(숨김 10% PR AUC ${f2(ABL_AP10[0])} → 빼면 ${f2(ABL_AP10[1])}) — Q6. 표의 숫자는 docs/ai/metrics.json · redteam.json(보고서 docs/ai/AI_평가.md). 기본 열은 포화(AUC 1.00)라 하한 확인일 뿐 변별력이 없고, '숨기고' 열은 정상 손님 ${CAMO_HH}가구를 붙이고 부정 규모를 줄인 조건이다. '별도 AI가 만든 새 수법' = 블라인드 레드팀 라운드 1 — 탐지기를 만들지 않은 같은 계열 모델의 별도 AI 세션이 특징을 보지 않고 만들어 먼저 커밋했다(사람 팀원 아님 — 물으면 그대로 말한다, Q28). 잡힌 둘은 부록에 드러난 축(${RT_AXES.join('·')})이고 ${RT_BORDER.join('·')}는 경계 사례라 빼면 ${korN(RT_N_STRICT)} 중 ${korN(RT_HIT_STRICT)}. 표의 레드팀 열은 합성 열과 같은 모집단 A(판정 대상). PR AUC 는 average precision이고 한 달 ${SCORED_PER_MONTH}곳 중 ${FRAUD_PER_MONTH}곳이라는 유병률 가정 위의 값(Q30). 회피형 쪼개기(아동 수 특징으로 검토 ${EVA_OLD.split_reviewed}→${EVA_NEW.split_reviewed})와 결제 차단 기각은 B17(${ed.N + 17}번), 전체 표는 B23(${ed.N + 23}번), 보정표·외부 벤치마크는 B24(${ed.N + 24}번), 블라인드 레드팀은 B25(${ed.N + 25}번).`,
+  // 리디자인(2026-10): 8번 화면에서 뺀 표준 지표 표(네 열)와 그 각주를 노트 맨 앞에 — 화면은 'B23' 을 가리킨다
+  ai10: (ed) => `(화면에서 뺀 표 — 기본·숨김 열은 B23(${ed.N + 23}번), 새 수법 열은 B25(${ed.N + 25}번)에 전체) 표준 지표 · 합성 데이터 기준 · 가맹점-월 · 한 달 × ${SEEDS} · 운영 순서 · 양성 ${FRAUD_PER_MONTH}/${SCORED_PER_MONTH}곳 — ${AI10_TABLE_TEXT()}. 각주: PR AUC = AP(무작위 ${f2(PR_BASE_LO)}~${f2(PR_BASE_HI)}) · 분수 = 잡은 부정/전체(재현율) · 잘못 올린 정상/전체(오탐) · 검토 목록 = 확인 필요 이상. AI(이상치 모델 · IF = Isolation Forest)의 몫 — IF를 빼면 정지 권고는 ${ABL_N}개 조건 모두 그대로 · 순위 PR AUC는 숨긴 조건 ${f2(ABL_AP10[0])} → ${f2(ABL_AP10[1])}(B15). 유병률 ${FRAUD_PER_MONTH}/${SCORED_PER_MONTH}→1/${SCORED_PER_MONTH}곳이면 ${f2(lvl(AM_C10).ap)} → ${f2(PS10['level:ap'].mean)}(Q30) · AI 점수만 ${f2(AM_C10.auc.anomaly_pct.ap)} — 운영 순서가 낮은 이유는 Q27. 새 수법 열 — 블라인드 레드팀(패턴 설계자가 특징을 보지 않음 · 별도 AI 세션), 잡힌 둘은 부록에 드러난 축, 경계 사례를 빼면 ${korN(RT_N_STRICT)} 중 ${korN(RT_HIT_STRICT)}(B25). 숨기고 10분의 1의 정지 권고 ${ST10_REC}건은 모두 월말 몰아 쓰기 — 카드깡 ${ABL_BRK.current_suspend_by_pattern.card_cashing[0]}/${ABL_BRK.current_suspend_by_pattern.card_cashing[1]} · 쪼개기 ${ABL_BRK.current_suspend_by_pattern.split_payment[0]}/${ABL_BRK.current_suspend_by_pattern.split_payment[1]}(남은 돈을 다 쓰게 심은 탓). 왼쪽 막대는 fraud_eval.json 의 위장 시험(남긴 부정 규모 ${STRESS.map((r) => `${r.label} ${r.value}건`).join(' · ')}). (화면에서 뺀 단서) 기본(포화)은 기존 집계와 같다 — 심은 부정 ${FR_ALL}건 모두 정지 권고 · 정상 오권고 ${FALSE_RECS}/${fmt(NON_FRAUD_EVALS)}. KPI 둘째 타일의 작은 줄(숨김 10%의 ${ST10_REC}건은 모두 월말 몰아 쓰기)은 docs/ai/ablation_if.json — 그 ${ST10_REC}건은 모두 '월말 3일에 같은 수급자가 한도 금액을 반복 결제한 건수' 하나가 결정적 이유였다. 같은 파일: AI(IF) 조건을 빼도 ${ABL_N}개 조건의 정지 권고가 그대로이고 AI 몫은 순위(숨김 10% PR AUC ${f2(ABL_AP10[0])} → 빼면 ${f2(ABL_AP10[1])}) — Q6. 표의 숫자는 docs/ai/metrics.json · redteam.json(보고서 docs/ai/AI_평가.md). 기본 열은 포화(AUC 1.00)라 하한 확인일 뿐 변별력이 없고, '숨기고' 열은 정상 손님 ${CAMO_HH}가구를 붙이고 부정 규모를 줄인 조건이다. '별도 AI가 만든 새 수법' = 블라인드 레드팀 라운드 1 — 탐지기를 만들지 않은 같은 계열 모델의 별도 AI 세션이 특징을 보지 않고 만들어 먼저 커밋했다(사람 팀원 아님 — 물으면 그대로 말한다, Q28). 잡힌 둘은 부록에 드러난 축(${RT_AXES.join('·')})이고 ${RT_BORDER.join('·')}는 경계 사례라 빼면 ${korN(RT_N_STRICT)} 중 ${korN(RT_HIT_STRICT)}. 표의 레드팀 열은 합성 열과 같은 모집단 A(판정 대상). PR AUC 는 average precision이고 한 달 ${SCORED_PER_MONTH}곳 중 ${FRAUD_PER_MONTH}곳이라는 유병률 가정 위의 값(Q30). 회피형 쪼개기(아동 수 특징으로 검토 ${EVA_OLD.split_reviewed}→${EVA_NEW.split_reviewed})와 결제 차단 기각은 B17(${ed.N + 17}번), 전체 표는 B23(${ed.N + 23}번), 보정표·외부 벤치마크는 B24(${ed.N + 24}번), 블라인드 레드팀은 B25(${ed.N + 25}번).`,
   limits15: (ed) => `(자세히 — 말하지 않음) 보조 ${['B5', 'B6', 'B7', 'B18'].map((id) => `${id}(${ed.N + parseInt(id.slice(1), 10)}번)`).join(' · ')}. 금액은 월 ${fmt(MONTHLY)}원 · 1회 ${fmt(PER_PAY)}원(시연 설정값), 보호자 지갑 열쇠는 서버가 대신 보관(시연용).`,
   effects: (ed) => `(화면에서 뺀 단서) 목록에 오르는 정상 가게 월 ${REVIEWS_PER_MONTH}곳은 판정 대상 약 ${SCORED_PER_MONTH}곳 중, 가짜 데이터 기준. 은행 혼자 되돌리는 구멍은 고칠 예정(${ed.no('limits')}번).`,
   next: () => `(화면에서 뺀 단서) 시험용 블록체인에 다시 올리는 것은 수수료용 시험 코인을 받은 뒤이고, 그 전엔 팀 컴퓨터에서 시험한다(B11). AI 결과는 '담당자가 한 달에 살펴볼 가게 수'로 보고한다. 다른 구청은 대구시가 신뢰 목록에 발급기관으로 추가한다. D마일(대구체인 마일리지)은 흉내 낸 장부로만 만들었고 시연에는 연결하지 않았다.`,
   biz15: (ed) => `(화면에서 뺀 단서 — 말하지 않음) 수치는 docs/business/사업화_수치.json(출처 URL·원문은 docs/business/출처.md). 체인 비용은 ${BD.price_basis} 스냅샷이고 가스 변동 시 결제 1건 ${BD.pay_range}, 서구 연 ${BD.seogu_chain_range}. 운영료 ${FEE_PCT}는 부산 동백전 2022 재선정 조건(부산은행 '수익 안 내겠다' — 운영비 포함 총수입 기준율이지 이익률이 아님), 운영대행 범위 ${FEE_RANGE_PCT}·상한 ${FEE_HI_PCT}는 국회예산정책처(2025-11). 받는 곳은 ${BX_REV.replace(' — 배분율 합의 전', '')}(배분율 합의 전 — 예전 '운영사(팀 법인)' 그림을 바꿈). 현행 대구시-신한카드 계약 조건은 비공개라 '현행보다 싸다'고 하지 않는다. 가맹점 수수료 0원은 원화 정산 설계 전이라 목표. 아동 ${fmt(bizv('SEOGU-KIDS'))}명은 시연 월 ${fmt(MONTHLY)}원으로 역산한 값(지급 횟수 추정에만 사용). 사업 추가 ${BD.setup_one_program}은 체인 가스만(개발·연동 제외). 광주 ${GJ.budget}은 대구 수치가 아니다. 보조 B20(${ed.N + 20}번) 단위 경제성 · B21(${ed.N + 21}번) 시장 · B22(${ed.N + 22}번) 조달·규제.`,
 };
-NOTE_EXTRA.limits10 = NOTE_EXTRA.limits15;
+// 리디자인(2026-10): 9번 칸에서 캡션 띠로 옮긴 단서의 배경과 세부(고칠 설계 C1·C2 · 가스 추정 근거 · 로컬 장부·메모리) — 화면은 캡션 띠가 B5·B6·B7·B18 을 가리킨다
+NOTE_EXTRA.limits10 = (ed) => `(화면 캡션 띠의 배경 — 말하지 않음) ② 은행이 옮겨 붙이는 함수는 영상 ③의 재연결(rebind)과 같다 · ${RF.ok ? `시험망은 ${RF_MMDD}에 서구청 폐기 계정만 분리했고 ${RF_STILL}` : '장부 권한은 은행 계정 하나'} · 재연결 전 폐기 확인은 앱(서버)에만 있고 장부는 모른다 · 고칠 설계(design_bank_hole.json — 계약 코드는 그대로): 구청 승인 서명 C1 · 폐기 확인 C2 · 기관별 열쇠는 완료 조건 — 가스는 C1 서명 확인 몫이고 로컬 시험 사본 추정(결제 그대로 · 지급 +${BH_GRANT_PCT} · 재연결 +${BH_REBIND_PCT}) · 시험 ${BH_XFAIL}개는 strict xfail(계약을 고치면 통과로 바뀜). ③ 복지서비스 목록은 샘플이고 매칭 품질을 잰 수치는 없다(녹화·공개 서버는 규칙 기반 — Q19·B12). ④ 옛 시연 화면(/demo)은 지갑 열쇠를 서버 메모리에 둔다(시민 앱은 폰 브라우저 — B18) · ${RF.ok ? `시험망 정산은 ${RF_MMDD}에 1건` : '정산은 로컬만'} · 잔액 회수(소각)는 로컬 장부(tests/e2e/test_full_flow.py 16단계)에서만 돌렸고 시험망 미실행 · 소명은 은행 콘솔 접수 칸만 구현(절차는 기관 검증 전 — Q8·Q16) · 공개 시연 서버는 로컬 장부이고 기관 기록(발급 대장·폐기 사유·관리 조치)은 서버 메모리라 매일 ${PUB.resetHour}시(한국 시간)에 처음 상태로 돌아간다. ${NOTE_EXTRA.limits15(ed)}`;
+// 리디자인(2026-10): 3번 화면에서 뺀 장면 그림의 글 — 그림은 15분판 장면 3·4(scene3 · scene4)에 그대로 있다
+NOTE_EXTRA.scenes34 = () => `(화면에서 뺀 그림의 글 — 말하지 않음) 장면 3 그림: 대구시(사업·발급기관 관리) · 구청(자격을 정하고 끝냄) · 은행(지원금 지급·결제) 장부 셋 — 구청 장부 → '통보' → 은행 장부 → '카드 정지 절차' → 계산대, 물음 둘 '반영됐나?' · '나중에 바뀌지 않았나?'. 장면 4 그림: 가게 → 현금, '카드깡 — 밥 없이 결제만 찍고 현금으로 바꿔 줌', 담당자 한 명과 가게 격자, ${DAEGU_SHOPS}곳(${SHOP_SRC}). 단서 '${SCENES34_CAVEAT}'는 화면 캡션 줄에 그대로. 정부 집계 여섯 항목(가상의 이름 발급 · 허위 결제 ${GOV.fakeN}명 약 ${GOV.fakeEok}억 원 · 부적정 업종 ${GOV.improperEok}억 원(${GOV.improperPct}%) · 심야 ${GOV.night}억 원(${GOV.nightPct}%) · 미집행 소멸 ${GOV.unspentEok}억 원(${GOV.unspentPct}% — 아이가 못 쓴 혜택, 절감 아님) · ${GOV.govs}개 지자체)은 모두 화면에 있다(큰 숫자 넷 + 아래 두 줄). 정부 개선안 셋(등록 의무화 · 변동 알림 개선 · 결제제한 확대)은 business_extra.json gov_plan — 셋에 대한 저희 답은 Q44.`;
 NOTE_EXTRA.effectsNext10 = (ed) => `${NOTE_EXTRA.effects(ed)} ${NOTE_EXTRA.next(ed)} ${NOTE_EXTRA.biz15(ed)}`;
-NOTE_EXTRA.after10 = (ed) => `(화면에서 뺀 단서 — 말하지 않음) 썸네일 네 장은 합본 브랜치의 시민 앱(/app)·가맹점 단말(/pos)·기관 콘솔(/admin) 캡처(docs/screens/apps)로, 공개 시연 서버(render.yaml${DEMO_URL ? '' : ' — 배포 준비, 주소는 발표 전 입력'})와 같은 코드다. 시연 영상은 그 전 통합 화면(/demo)이다. 가맹점 공공데이터(${SHOP_DATE} 기준 ${DAEGU_SHOPS}곳)는 대표자명·전화·사업자번호를 받자마자 버리고 서구 ${SEOGU_SHOPS}곳만 허용 목록에 올렸다. 복지서비스 목록은 샘플(복지로 API 키를 넣으면 실데이터). AI 복지 매칭은 키가 있을 때만 쓰고 녹화와 공개 시연 서버(MATCHING_ENGINE=${PUB.matching})는 규칙 기반 — 매칭 품질을 평가한 수치는 없다(${ed.no('limits')}번 ③).`;
+// 리디자인(2026-10): 2번 — 예전 제목·결론 두 줄은 2줄 머리말로 합쳤다(그림·말풍선 글은 그대로)
+NOTE_EXTRA.scenes12 = () => `(화면 문구 메모 — 말하지 않음) 예전 제목 '서류는 뭉치로, 계산대에서는 드러나고' 와 결론 두 줄 "확인받을 것은 '지원 대상이 맞다' 한 줄" · '자격과 돈이 카드 한 장에' 는 머리말 2줄("기관이 알고 싶은 건 '지원 대상이 맞다' 한 줄인데, / 카드 한 장에 자격과 돈이 붙어 있습니다")로 합쳤다. 그림 속 글(말풍선 · 서류 · 급식카드 · '밥값 내기 = 지원 대상임을 밝히기')은 그대로.`;
+// 리디자인(2026-10): 4번 캡션 띠로 줄여 쓴 문장의 원문 — 화면 캡션은 같은 낱말로 줄인 것(① '후' 글만 줄임)
+NOTE_EXTRA.after10 = (ed) => `(화면 캡션 띠의 원문 — 말하지 않음) ${AFTER10_SCREEN_FULL()} · 쓴 데이터와 AI: ${AFTER10_DATA_LINE()} · ${AFTER10_AI_LINE} · ${AFTER10_LEDGER_FULL(ed)}. ① '후' 칸의 원문: ${AFTER10_ONE_FULL()}(화면은 'AI가 지원과 보여 줄 ${N_SHOWN}가지를 골라 줌'으로 줄임). (화면에서 뺀 단서 — 말하지 않음) 썸네일 네 장은 합본 브랜치의 시민 앱(/app)·가맹점 단말(/pos)·기관 콘솔(/admin) 캡처(docs/screens/apps)로, 공개 시연 서버(render.yaml${DEMO_URL ? '' : ' — 배포 준비, 주소는 발표 전 입력'})와 같은 코드다. 시연 영상은 그 전 통합 화면(/demo)이다. 가맹점 공공데이터(${SHOP_DATE} 기준 ${DAEGU_SHOPS}곳)는 대표자명·전화·사업자번호를 받자마자 버리고 서구 ${SEOGU_SHOPS}곳만 허용 목록에 올렸다. 복지서비스 목록은 샘플(복지로 API 키를 넣으면 실데이터). AI 복지 매칭은 키가 있을 때만 쓰고 녹화와 공개 시연 서버(MATCHING_ENGINE=${PUB.matching})는 규칙 기반 — 매칭 품질을 평가한 수치는 없다(${ed.no('limits')}번 ③).`;
+// 리디자인(2026-10): 5번 화면에서 캡션 띠로 내린 '기존 것과 다른 점' 네 칸과 단서의 원문(같은 문구) — 항목별 비교는 B3
+NOTE_EXTRA.why10 = (ed) => `(화면 캡션 띠의 원문 — 말하지 않음) ${WHY10_SERVER_LINE}. ${WHY10_ENOUGH(ed)}. ${WHY10_ASSUME}(예전 화면의 '일반 구조 가정 — 현행 연동 방식은 확인 중'). 기존 것과 다른 점(A2 차별성 · 항목별 비교는 B3(${ed.N + 3}번)): ${WHY10_CELLS().map(([hd, body]) => `${hd} — ${body}`).join(' / ')}. 가게 수수료 ${CARD_FEE_PCT}는 금융위 영세가맹점 체크카드 우대수수료율(C-F01) + 급식 가맹점이 영세 구간이라는 가정 — 급식카드 고유 요율은 미확인. 현행이 자격 변동을 어떻게 주고받는지는 조사 전(Q12) — 변동 알림 개선은 정부안(business_extra.json gov_plan). 카드 셋의 그림 글: ① 구청·대구시·은행 장부 셋 ② 구청 → 은행 장부 → 결제 ③ 구청 칸 · 대구시 칸 · 은행 칸(한 장부).`;
 NOTE_EXTRA.screens10 = (ed) => `${CLIP ? `(클립 — 말하지 않음) 슬라이드가 뜨면 왼쪽 클립을 눌러 재생한다(무음 ${CLIP_LEN} — 말 28초와 함께 끝남). 장면: ${CLIP.scenes.map((c) => `${mmss1(c.start_s)} ${c.caption}`).join(' / ')}. 지금 코드를 실제 브라우저로 눌러 녹화했다(scripts/record_live_clip.py) — 로컬 장부(CHAIN_MODE=local) · 합성 데이터 · 데모 주민 '박서연 (데모)' · 본인확인 모의, 장면 안은 실제 속도이고 장면 사이 기다림만 잘라 냈다. 마지막 장면의 거절은 장부(PurposeVoucher.payWithSig)의 ${CLIP.contract_rejection.api_error} 이다. 화면 속 가게 이름은 공공데이터 서구 일반음식점(거절 사유는 시민의 증명 폐기 — 가게 탓이 아님). 재생이 안 되면 오른쪽 콘솔 캡처와 B1(${ed.N + 1}번)으로 말한다. ` : ''}(화면에서 뺀 단서 — 말하지 않음) 캡처는 합본 브랜치의 /app · /admin · /pos 화면이다. 공개 시연 서버(render.yaml — 로컬 장부 · 규칙 기반 매칭 · 합성 데이터${DEMO_URL ? '' : ' · 배포 준비'})는 같은 코드이고, 데모 주민(${PUB.residents}명 — 자격 있음 ${RES_OK_TXT}, ${RES_NO_TXT})을 고를 때마다 빈 가구를 배정하고(주민마다 ${PUB.pool}가구), ${PUB.pendingH}시간 넘게 처리되지 않은 신청은 자동 반려하며, 모두에게 영향을 주는 조치는 확인을 받고 정지는 ${PUB.restoreMin}분 뒤 저절로 풀고 사업 종료·키 교체는 ${PUB.endResetMin}분 뒤 모두 처음 상태로 되돌리며, 매일 ${PUB.resetHour}시(한국 시간)에 처음 상태로 돌아간다(app/services/public_demo.py). 주소: ${DEMO_HOST ? `${DEMO_HOST} — QR(→ ${QR_PAYLOAD})은 마무리 장(${ed.no('closing')}번)과 B27 에만 둔다(이 장의 ${CLIP ? '오른쪽 아래 칸' : '가운데 아래 칸'}은 '마지막 장 QR' 안내)` : `아직 없음 — 이 장 ${CLIP ? '오른쪽 아래 칸' : '가운데 아래 칸'}은 '직접 시연은 질의응답 때 노트북으로'. 배포 뒤 DEMO_URL 로 다시 빌드하면 '마지막 장 QR' 안내로 바뀐다`}. 자동 테스트 ${TESTS}개(실제 브라우저 E2E ${TESTS_E2E}개 포함)는 이 브랜치 기준. 시민 앱 본인확인은 모의(데모 주민 선택)이고 지갑 열쇠는 폰 브라우저에 둔다(서버 코드가 정직하다는 전제). 장부 권한은 여전히 iM뱅크 계정 하나 — 감사 화면이 체인과 기관 기록을 대조해 사후에 찾는다. 기관 기록(발급 대장·폐기 사유·관리 조치)은 서버 메모리라 재시작·초기화하면 사라진다. 질의응답에서 "구체적으로 어떻게 운영되나"가 나오면 이 슬라이드를 먼저 띄우고, 직접 써 보겠다면 보조 B27(${ed.N + 27}번). (주인공 다리 — 물으면) 김보호는 영상 속 가상 가정이고, ${CLIP ? CLIP_RESIDENT : RES_OK[0].name}은 지금 제품의 데모 주민이다 — 둘 다 실존 인물이 아니다.`;
-NOTE_EXTRA.biz10 = (ed) => `(수익 구조 — 말하지 않음) ${BX_REV}. 근거: 대구로페이 발급·충전 창구가 iM뱅크·iM샵(한국경제 2025-07-29 · K-F16)이라는 것뿐 — 컨소시엄은 아직 없고, '운영대행' 계약의 당사자·형태·기간은 원문으로 확인하지 못했다(docs/presentation/data/business_extra.json). 물으면 '가설이고 참여부터 합의 전'이라고 말한다. 3인 인건비 ${BX_L.display}: ${BX_L.source.org} '${BX_L.source.title}'(${BX_L.source.published}) ${BX_L.role} 월 ${fmt(BX_L.monthly_krw)}원 × 3 × 12 — 같은 단가로 둔 가정, 2026년 적용 값은 원문을 열지 못해 쓰지 않음. = 대구로페이 한 지갑 운영료 ${BD.drp_fee_0_1}의 ${(BE_SHARE * 100).toFixed(1)}% — 0.1%는 운영사 총수입(부산 선례)이라 서버·고객센터까지 대면 대구 한 지갑만으론 손익이 안 맞는다. 복제(②③)가 손익의 전제. 경쟁·대체재(조폐공사 '착' · 카드사 급식카드 · 정부 개선안)는 B21(${ed.N + 21}번)·Q42. ${NOTE_EXTRA.effects(ed)} ${NOTE_EXTRA.next(ed)} ${NOTE_EXTRA.biz15(ed)} 가맹점 수수료 ${MERCHANT_FEE_SAVED} 원은 서구 예산 × 체크카드 ${CARD_FEE_PCT}(영세 가맹점 가정)로 가맹점이 카드사에 내던 돈 — 지자체 절감으로 세지 않는다. 광역시 1곳 ${CITY_ADD_MANW}은 광주 가맹점 ${CITY_ADD_SHOPS}곳 기준(대구 수치 아님). iM뱅크 선례는 화면에 없고 물으면 출처 수치까지만 말한다 — ${IM_PRIOR}까지 급식카드 운영사(C-F10) · 대구행복페이 운영대행 계약 ${IM_PAY_YEARS[1]}-01~${IM_PAY_YEARS[2]}-12(발행은 2023년 중단, C-F23 주) · 대구로페이 전환 창구(K-F16). 단서 줄에서 뺀 것: 1회 ${fmt(PER_PAY)}원·월 ${fmt(MONTHLY)}원은 시연 설정 · 체인 단가는 ${PRICE_DATE} 스냅샷 · 광주 ${GJ.budget}은 대구 수치가 아님. 화면 네 칸에서 뺀 각주(보조 B20·B21·B22): 가게 0원 = 가맹점이 내던 카드 수수료 연 약 ${MERCHANT_FEE_SAVED} 원이 0원으로(서구 예산 × 영세 체크카드 요율 ${CARD_FEE_PCT} 가정 · 급식카드 고유 요율은 미확인 · 지자체 절감 아님 · 원화 정산 설계 전) · 가스 변동 시 서구 연 ${BD.seogu_chain_range} · 수입은 지자체 운영료뿐 — 가게 수수료·충전금 이자·낙전은 갖지 않음(충전금 잔액 ${PREPAID_PRIVATE_PCT}가 민간 대행사 계좌에 있던 문제 회피). 대본에서 뺀 문장: '은행은 집행과 정산을 맡아 가맹점과 보호자 접점을 얻는 가설입니다'(화면 '얻는 것' 줄에 있음). 단서 줄의 '운영 서버'는 실서비스 지갑·검증 서버 — 공개 시연 서버(Render 1대, 평소 ${PLAN_KO}) 비용은 B20(${ed.N + 20}번)이고 운영 서버 비용과 다르다.`;
+// 리디자인(2026-10): 10번 화면에서 뺀 '얼마 드나' 칸 · '얻는 것' 줄 · '아직' 칸의 글을 노트 맨 앞에 — 화면은 B20·B21 을 가리킨다
+NOTE_EXTRA.biz10 = (ed) => `(화면에서 뺀 칸 — B20(${ed.N + 20}번) · B21(${ed.N + 21}번)에 식과 출처) 얼마 드나: 결제 1건 ${BD.pay_krw_spoken} · 지원금 10만 원당 ${BD.per_100k} · 서구 1년 ${BD.seogu_year_chain}(가스 따라 ${BD.seogu_chain_range}) · ${BX_L.assumption.team}인 인건비 ${BX_L.display}(가정). 얻는 것(가설·합의 전): 지자체 — 발급·사용처·잔액 통제가 장부에 · 가게 수수료 0원(목표) / 은행 — 집행·정산 수탁 · 가맹점·보호자 계좌 접점 / 시민 — 서류 대신 증명 · 낙인 완화. 아직: 대구 한 지갑만으론 인건비 대기 어려움(운영료 ${BE_PCT} 이상 필요) → 복제(②③)가 전제 · 서버·규제 검토 전. 얼마 되나 셋째 값(화면에서 뺌): 전국 지역화폐 ${FEE_PCT} ${BD.tam_local_0_1} · → 컨소시엄과 배분(가설). 광역시 1곳 등록 약 ${CITY_ADD_MANW}은 광주 가맹점 ${CITY_ADD_SHOPS}곳 기준(B21 — 이 수치만 화면 단서 줄에서 뺌, 2026-10)이고 수수료 없는 대구체인 이식이 전제(화면 '613원' 줄에 그대로 — 손익 전제 C1). (수익 구조 — 말하지 않음) ${BX_REV}. 근거: 대구로페이 발급·충전 창구가 iM뱅크·iM샵(한국경제 2025-07-29 · K-F16)이라는 것뿐 — 컨소시엄은 아직 없고, '운영대행' 계약의 당사자·형태·기간은 원문으로 확인하지 못했다(docs/presentation/data/business_extra.json). 물으면 '가설이고 참여부터 합의 전'이라고 말한다. ${BX_L.assumption.team}인 인건비 ${BX_L.display}: ${BX_L.source.org} '${BX_L.source.title}'(${BX_L.source.published}) ${BX_L.role} 월 ${fmt(BX_L.monthly_krw)}원 × ${BX_L.assumption.team} × ${BX_L.assumption.months} — 같은 단가로 둔 가정, 2026년 적용 값은 원문을 열지 못해 쓰지 않음. = 대구로페이 한 지갑 운영료 ${BD.drp_fee_0_1}의 ${(BE_SHARE * 100).toFixed(1)}% — 0.1%는 운영사 총수입(부산 선례)이라 서버·고객센터까지 대면 대구 한 지갑만으론 손익이 안 맞는다. 복제(②③)가 손익의 전제. 경쟁·대체재(조폐공사 '착' · 카드사 급식카드 · 정부 개선안)는 B21(${ed.N + 21}번)·Q42. ${NOTE_EXTRA.effects(ed)} ${NOTE_EXTRA.next(ed)} ${NOTE_EXTRA.biz15(ed)} 가맹점 수수료 ${MERCHANT_FEE_SAVED} 원은 서구 예산 × 체크카드 ${CARD_FEE_PCT}(영세 가맹점 가정)로 가맹점이 카드사에 내던 돈 — 지자체 절감으로 세지 않는다. 광역시 1곳 ${CITY_ADD_MANW}은 광주 가맹점 ${CITY_ADD_SHOPS}곳 기준(대구 수치 아님). iM뱅크 선례는 화면에 없고 물으면 출처 수치까지만 말한다 — ${IM_PRIOR}까지 급식카드 운영사(C-F10) · 대구행복페이 운영대행 계약 ${IM_PAY_YEARS[1]}-01~${IM_PAY_YEARS[2]}-12(발행은 2023년 중단, C-F23 주) · 대구로페이 전환 창구(K-F16). 단서 줄에서 뺀 것: 1회 ${fmt(PER_PAY)}원·월 ${fmt(MONTHLY)}원은 시연 설정 · 체인 단가는 ${PRICE_DATE} 스냅샷 · 광주 ${GJ.budget}은 대구 수치가 아님. 화면 네 칸에서 뺀 각주(보조 B20·B21·B22): 가게 0원 = 가맹점이 내던 카드 수수료 연 약 ${MERCHANT_FEE_SAVED} 원이 0원으로(서구 예산 × 영세 체크카드 요율 ${CARD_FEE_PCT} 가정 · 급식카드 고유 요율은 미확인 · 지자체 절감 아님 · 원화 정산 설계 전) · 가스 변동 시 서구 연 ${BD.seogu_chain_range} · 수입은 지자체 운영료뿐 — 가게 수수료·충전금 이자·낙전은 갖지 않음(충전금 잔액 ${PREPAID_PRIVATE_PCT}가 민간 대행사 계좌에 있던 문제 회피). 대본에서 뺀 문장: '은행은 집행과 정산을 맡아 가맹점과 보호자 접점을 얻는 가설입니다'(화면 '누가 내나' 칸의 '은행 컨소시엄(가설)' 줄에 있음). 단서 줄의 '운영 서버'는 실서비스 지갑·검증 서버 — 공개 시연 서버(Render 1대, 평소 ${PLAN_KO}) 비용은 B20(${ed.N + 20}번)이고 운영 서버 비용과 다르다.`;
 NOTE_EXTRA.closing10 = (ed) => `(운영 메모 — 말하지 않음) 질의응답 5분 동안 이 장을 띄워 둔다. 600초를 넘기면 먼저 깎을 문장: '${CUT_FIRST}' — 같은 내용이 오른쪽 아래 카드에 있다. ${DEMO_URL ? `QR → ${QR_PAYLOAD} · 화면 주소 ${DEMO_HOST}(입구 — 시민 앱 · 담당자 · 단말 카드). 1인 팀이라 질의응답 중에는 승인하지 못한다 — 심사위원의 신청은 질의응답이 끝난 직후 발표자 노트북의 서구청 탭에서 승인하고(대기 신청은 ${PUB.pendingH}시간 뒤 자동 반려), 결제는 단말 탭의 결제 번호로 한다. 자격 있는 데모 주민은 ${RES_OK_TXT} — ${RES_NO_TXT}` : "공개 시연 주소가 아직 없다 — 카드는 '질의응답 동안 노트북으로 세 화면 시연'. 노트북의 같은 브랜치 로컬 서버(/app · /admin · /pos)를 미리 띄워 둔다. 배포 뒤 DEMO_URL(또는 docs/presentation/demo_url.txt)을 넣고 다시 빌드하면 QR 카드로 바뀐다"}. 직접 써 보기 순서는 보조 B27(${ed.N + 27}번).`;
 // 캐릭터가 나오는 장의 노트에 붙는 메모(말하지 않음 — 대본·TIMING·질의응답에는 들어가지 않는다). 화면 출처 줄을 뺀 대신(2026-10-16) 모든 캐릭터 장에
 const IM_NOTE = (ed) => `(iM 캐릭터 — 말하지 않음) 단디·똑디·우디는 팀장이 iM뱅크에서 받은 캐릭터 매뉴얼의 공식 그림을 설명용으로 쓴 것이다. iM뱅크의 보증·제휴·합의가 아니다(${ed.no('biz')}번 '모두 합의 전'과 같음). 물으면: "은행 역할을 알아보기 쉽게 iM뱅크 캐릭터를 빌렸고, 합의된 것은 없습니다."`;
@@ -1905,33 +2124,35 @@ DRAW.cover15 = (s) => {
 
 // 표지 한 줄 서비스 정의 (B1 — README 첫 줄과 같은 뜻)
 const SERVICE_LINE = '구청 증명은 보호자 지갑에, 지원금은 지정 가게에서만 쓰이는 돈으로 — 자격과 돈을 나눕니다';
+// 리디자인(2026-10): 참고 덱 표지 꼴 — 거의 검정 바탕(darkSlide) · 이름 60pt · '[ 구호 ]' 괄호 한 줄(마무리 장과 북엔드) · 사연 상자는 surface 판.
+// 글자 수·문구는 그대로(서비스 정의 한 줄 · 사연 · '시연용 가상 가정' 칩). 세 캐릭터 받침판(imGreet)·사연 상자 안 픽토그램은 손대지 않음
 DRAW.cover10 = (s) => {
-  s.background = { color: C.ink };
+  const t = darkSlide(s);
   seal(s, 0.9, 0.6, 0.8, true); // 어두운 장 — 흰 칸 위 accent 인장(앱 로고와 같은 모양)
-  text(s, '2026 AI Blockchain Challenge in Daegu  ·  공모주제 ⑤ 블록체인 기반 신뢰 인프라', { x: 0.9, y: 1.58, w: 11.5, h: 0.32, fontSize: 14, color: C.onDark });
-  text(s, '대구 증명지갑', { x: 0.9, y: 1.9, w: 11.5, h: 1.0, fontSize: TS.display, bold: true, color: C.white });
-  text(s, '낙인 없는 복지 집행을 위한 신뢰 인프라', { x: 0.9, y: 2.92, w: 7.5, h: 0.45, fontSize: 20, color: 'DDE3E8' });
-  // 기울임 없음 — 맑은 고딕에는 기울임꼴이 없어 PowerPoint 가 한글을 억지로 눕힌다
-  text(s, '덜 보여주고, 더 받는다', { x: 0.9, y: 3.38, w: 7.5, h: 0.5, fontSize: 22, color: 'F0C9C2' });
-  // 서비스 정의 한 줄 — 표지에서 무엇을 만들었는지 바로 보이게
-  rect(s, 0.9, 3.98, 0.06, 0.55, 'F0C9C2');
-  text(s, SERVICE_LINE, { x: 1.15, y: 3.94, w: 11.3, h: 0.62, fontSize: 18, bold: true, color: C.white, valign: 'middle', lineSpacingMultiple: 1.1 });
-  // 사연 상자
-  s.addShape('roundRect', { x: 0.9, y: 4.66, w: 11.55, h: 1.6, fill: { color: C.ink2 }, line: { color: '35434F', width: 0.75 }, rectRadius: 0.12 });
-  const g = pad(s, 1.2, 4.86, 1);
+  text(s, '2026 AI Blockchain Challenge in Daegu  ·  공모주제 ⑤ 블록체인 기반 신뢰 인프라', { x: 0.9, y: 1.58, w: 8.6, h: 0.32, fontSize: 14, color: t.muted });
+  text(s, '대구 증명지갑', { x: 0.9, y: 1.9, w: 8.6, h: 1.15, fontSize: 60, bold: true, color: t.hi }); // 60pt — 받침판(x 9.75~)과 겹치지 않는 5in 안
+  text(s, '낙인 없는 복지 집행을 위한 신뢰 인프라', { x: 0.9, y: 3.08, w: 8.6, h: 0.42, fontSize: 20, color: t.muted });
+  // 구호는 '[ … ]' 괄호 한 줄(민트 괄호 · 흰 글자 24pt) — 기울임 없음(맑은 고딕에는 기울임꼴이 없다)
+  bracketLine(s, 3.52, '덜 보여주고, 더 받는다', { x: 0.9, w: 4.6 }); // 이름(0.9~≈5.5, 60pt) 폭에 가운데 — '[' 가 이름 왼쪽 끝 가까이(≈1.2) 놓인다(수정 2차)
+  // 서비스 정의 한 줄 — 표지에서 무엇을 만들었는지 바로 보이게(민트 막대 + 18pt)
+  rect(s, 0.9, 4.46, 0.06, 0.55, t.accent);
+  text(s, SERVICE_LINE, { x: 1.15, y: 4.42, w: 11.3, h: 0.62, fontSize: 18, bold: true, color: t.hi, valign: 'middle', lineSpacingMultiple: 1.1 });
+  // 사연 상자 — surface 판
+  s.addShape('roundRect', { x: 0.9, y: 5.14, w: 11.55, h: 1.42, fill: { color: t.surface }, line: { color: t.line, width: 0.75 }, rectRadius: 0.12 });
+  const g = pad(s, 1.2, 5.3, 1);
   // 사연 상자 안 인물은 픽토그램 그대로 — 따옴표 인용문('애 아빠가 …') 바로 옆이라 캐릭터를 두면 우디·단디가 그 말을 하는
   // 부모·자녀로 읽힌다(공식 설정은 친구 사이 · iM_브랜딩.md 2절). 우디·단디는 2번 장면부터, 표지는 오른쪽 위 세 캐릭터 인사(마무리와 짝)
   g.person(0.0, 0.05, 1.0, 'DDE3E8');
   g.person(0.7, 0.42, 0.62, 'B9C2CB');
   imGreet(s);
-  text(s, '“', { x: 2.75, y: 4.69, w: 0.5, h: 0.7, fontSize: 40, bold: true, color: 'F0C9C2' }); // accent 는 ink2 위 2.1:1
-  text(s, STORY_LINES.join('\n'), { x: 3.2, y: 4.82, w: 9.0, h: 0.9, fontSize: 17, color: C.white, lineSpacingMultiple: 1.25 });
-  chip(s, 3.2, 5.78, 5.6, 0.36, '시연용 가상 가정 · 김보호 님 · 시연 입력 문구(팀 작성)', C.accent, C.white, { fontSize: 14 });
-  rect(s, 0.9, 6.48, 0.06, 0.4, 'F0C9C2');
+  text(s, '“', { x: 2.75, y: 5.14, w: 0.5, h: 0.7, fontSize: 40, bold: true, color: t.accent });
+  text(s, STORY_LINES.join('\n'), { x: 3.2, y: 5.26, w: 9.0, h: 0.8, fontSize: 17, color: t.body, lineSpacingMultiple: 1.2 });
+  chipDark(s, 3.2, 6.1, 5.6, 0.34, '시연용 가상 가정 · 김보호 님 · 시연 입력 문구(팀 작성)', { tone: 'red' }); // 정직 표기 — 이 장의 빨강 하나
+  rect(s, 0.9, 6.7, 0.06, 0.38, t.accent);
   text(s, [
-    { text: '팀  ', options: { color: C.onDark } },
-    { text: '김수민', options: { color: C.white, bold: true } },
-  ], { x: 1.15, y: 6.48, w: 6, h: 0.4, fontSize: 15, valign: 'middle' });
+    { text: '팀  ', options: { color: t.muted } },
+    { text: '김수민', options: { color: t.hi, bold: true } },
+  ], { x: 1.15, y: 6.7, w: 6, h: 0.38, fontSize: 15, valign: 'middle' });
 };
 
 DRAW.family = (s) => {
@@ -1996,47 +2217,42 @@ DRAW.scene4 = (s) => sceneLayout(s, '장면 4 · 계산대 뒤편', '새는 밥�
   `카드깡은 결제 뒤에야 드러나고\n가맹점 ${DAEGU_SHOPS}곳을\n사람이 다 볼 수 없습니다`,
   ['그 돈은 원래 아이들 밥값입니다', '한도를 넘는 금액을 쪼개 결제하기도 합니다']);
 
+// 리디자인(2026-10): 본편의 밝은 장(11장 중 하나 — 장면 그림이 흰 바탕 전제) · 2줄 머리말이 예전 결론 두 줄("확인받을 것은 … 한 줄" · "자격과 돈이 카드 한 장에")을 흡수 ·
+// 그림 둘은 그대로(글자 바닥 16pt — minFs 17 × k 0.95) · 대본이 세는 ①②는 그림 위 칩 · 가운데 점선 안내선. 단서·출처 없는 장이라 캡션 띠 없음
 DRAW.scenes12 = (s) => {
-  header(s, '장면 1·2 · 신청 창구와 계산대', '서류는 뭉치로, 계산대에서는 드러나고');
-  scenePaperwork(pad(s, 0.55, 1.75, 0.98));
-  sceneCounter(pad(s, 6.95, 1.75, 0.98));
-  rect(s, 6.67, 1.8, 0.02, 4.9, C.line);
-  text(s, "확인받을 것은 '지원 대상이 맞다' 한 줄", { x: 0.55, y: 6.12, w: 5.8, h: 0.5, fontSize: TS.key, bold: true, color: C.ink });
-  text(s, '자격과 돈이 카드 한 장에', { x: 6.95, y: 6.12, w: 5.8, h: 0.5, fontSize: TS.key, bold: true, color: C.ink });
+  lightSlide(s);
+  headline2(s, "기관이 알고 싶은 건 '지원 대상이 맞다' 한 줄인데,", '카드 한 장에 자격과 돈이 붙어 있습니다', { kicker: '장면 1·2 · 신청 창구와 계산대', keyword: '자격과 돈' });
+  const k = 0.95, dw = 5.9 * k, lx = G.x, rx = G.right - dw, ly = 2.14, dy = 2.5;
+  chipDark(s, lx, ly, 1.7, 0.32, '① 신청 창구');
+  chipDark(s, rx, ly, 1.7, 0.32, '② 계산대');
+  scenePaperwork(pad(s, lx, dy, k), { minFs: 17, wide: true });
+  sceneCounter(pad(s, rx, dy, k), { minFs: 17, wide: true, plate: C.white });
+  dottedGuide(s, 6.665, G.ruleY + 0.14, 6.6);
 };
 
 // 정부 집계 (3번 띠 · 국무조정실·보건복지부 2026-06-24, D-F05~D-F08) — '소멸'은 아이가 못 쓴 혜택이라 절감으로 세지 않는다
 // 대본이 읽는 셋(가상 이름 발급 · 부적정 업종 · 심야 — Q44)은 흰 칸 셋(숫자 20pt · 이름 14pt)으로, 나머지 셋은 그 아래 두 줄(13pt)로 — 여섯 항목의 문구·숫자는 그대로
+// 리디자인(2026-10): 어두운 장 — 2줄 머리말(장면 3·4 의 두 문장) + 큰 숫자 넷(가맹점 4,659곳 · 가상의 이름 · 부적정 업종 · 심야) + 단서·출처 한 덩어리.
+// 장면 그림(통보 → 정지 절차 → 계산대 · 카드깡 → 현금)의 글은 머리말로 올렸고 그림 속 물음('반영됐나?' 등)은 노트(NOTE_EXTRA.scenes34)로. 여섯 항목의 문구·숫자는 그대로
+const SCENES34_CAVEAT = '장부가 따로인 일반 구조 기준(현행 대구 급식카드의 기관 간 연동 방식은 확인 중)';
 DRAW.scenes34 = (s) => {
-  header(s, '장면 3·4 · 형편이 바뀐 날과 계산대 뒤편', '결정하는 곳과 돈 내주는 곳이 다르고, 새는 밥값은 뒤늦게 보이고');
-  sceneLedgers(pad(s, 0.55, 1.40, 0.84), true); // 장면 글자 17 × 0.84 → 14.5pt
-  sceneBackroom(pad(s, 6.95, 1.40, 0.98), true); // 16 × 0.98 → 15.5pt
-  rect(s, 6.67, 1.45, 0.02, 3.1, C.line);
-  text(s, '장부가 따로라면 계산대에 닿기까지 따로 절차', { x: 0.55, y: 4.64, w: 5.95, h: 0.36, fontSize: 17, bold: true, color: C.ink });
-  text(s, `카드깡은 결제 뒤에야 · ${DAEGU_SHOPS}곳을 다 볼 수 없음`, { x: 6.95, y: 4.64, w: 5.8, h: 0.36, fontSize: 17, bold: true, color: C.ink });
-  // 단서 — 출처 줄에서 따로 떼어 본문 단서 크기로(같은 문구)
-  text(s, '장부가 따로인 일반 구조 기준(현행 대구 급식카드의 기관 간 연동 방식은 확인 중)', { x: 0.55, y: 5.0, w: 12.23, h: 0.26, fontSize: TS.caveat, color: C.ink });
-  // 문제의 크기 — 정부 공식 수치 (C1)
-  card(s, 0.55, 5.32, 12.23, 1.28, { fill: { color: C.gray }, line: { color: C.gray, width: 0 } });
-  text(s, `전국 급식카드\n정부 집계\n${GOV.ym}`, { x: 0.75, y: 5.32, w: 1.7, h: 1.28, fontSize: 14, bold: true, color: C.accent, valign: 'middle', lineSpacingMultiple: 1.1 }); // 세 줄 — 두 줄이면 렌더에서 '2026-' / '06' 으로 끊긴다
-  const tiles = [
-    [{ text: '가상의 이름으로', options: { fontSize: 17, bold: true, color: C.accent, breakLine: true } }, { text: '카드 발급 가능', options: { fontSize: 14, color: C.ink } }],
-    [{ text: `${GOV.improperEok}억 원`, options: { fontSize: 20, bold: true, color: C.accent } }, { text: `(${GOV.improperPct}%)`, options: { fontSize: 14, color: C.accent, breakLine: true } }, { text: '부적정 업종 결제', options: { fontSize: 14, color: C.ink } }],
-    [{ text: `${GOV.night}억 원`, options: { fontSize: 20, bold: true, color: C.accent } }, { text: `(${GOV.nightPct}%)`, options: { fontSize: 14, color: C.accent, breakLine: true } }, { text: '심야 결제', options: { fontSize: 14, color: C.ink } }],
-  ];
-  tiles.forEach((runs, i) => {
-    const x = 2.55 + i * (3.27 + 0.12);
-    // 칸 높이 0.69 — 20pt + 14pt 두 줄이 칸 테두리에 붙지 않게(위아래 약 0.06in)
-    s.addShape('roundRect', { x, y: 5.38, w: 3.27, h: 0.69, fill: { color: C.white }, line: { color: C.edge, width: 0.75 }, rectRadius: 0.08 });
-    text(s, runs, { x, y: 5.38, w: 3.27, h: 0.69, align: 'center', valign: 'middle', lineSpacingMultiple: 1.0 });
-  });
-  // 첫 칸(가상의 이름) 바로 아래에서 시작하는 '허위 결제 …명 약 …억 원'은 첫 칸의 수치라 굵은 빨강(Q44 메모의 짝) · 줄 끝 ' ·'는 줄바꿈 자리라 뺐다
-  text(s, [
-    { text: `허위 결제 ${GOV.fakeN}명 약 ${GOV.fakeEok}억 원`, options: { bold: true, color: C.accent } },
-    { text: ` · 미집행 소멸 ${GOV.unspentEok}억 원(${GOV.unspentPct}% — 아이가 못 쓴 혜택, 절감 아님)`, options: { color: C.ink, breakLine: true } },
-    { text: `급식카드 운영 ${GOV.govs}개 지자체 — 정부 개선안(등록 의무화 · 변동 알림 개선 · 결제제한 확대)으로 시스템이 바뀔 시점(팀 해석)`, options: { color: C.ink } }, // 개선안 세 가지 = business_extra.json gov_plan.what(발급 뒤 등록 의무 · 자격변동 알림 · 결제제한) — 13pt 한 줄 안에 맞춘 짧은 꼴
-  ], { x: 2.55, y: 6.10, w: 10.05, h: 0.45, fontSize: 13, lineSpacingMultiple: 0.95, valign: 'middle' });
-  text(s, `가맹점 수: 공공데이터포털, ${SHOP_DATE} 기준 · 정부 집계: 국무조정실·보건복지부 ${GOV.date} 보도자료(docs/business/출처.md D-F05~D-F08)`, { x: 0.55, y: 6.66, w: 12.23, h: 0.26, fontSize: TS.source, color: C.muted });
+  const t = darkSlide(s);
+  headline2(s, '장부가 따로라면 구청의 결정은 통보·정지 절차를 거쳐야 계산대에 닿고,', '카드깡은 결제 뒤에야 보입니다',
+    { kicker: '장면 3·4 · 형편이 바뀐 날과 계산대 뒤편', keyword: '결제 뒤에야' });
+  // 문제의 크기 — 공공데이터(가맹점 수)와 정부 공식 수치(C1). 대본이 읽는 넷이 큰 숫자, 나머지 둘은 아래 한 줄
+  text(s, `< 문제의 크기 — 대구 가맹점 공공데이터 · 전국 급식카드 정부 집계 ${GOV.ym} >`, { x: G.x, y: G.bodyY, w: G.w, h: 0.34, fontSize: 14, color: t.body, align: 'center', valign: 'middle' }); // 수정 3차: 2.28 → 2.2(4·5·8·10번과 같은 윗선)
+  const tw = (G.w - 3 * 0.25) / 4, ty = G.bodyY + 0.48, th = 2.1; // 타일 2.68~4.78 — 아래 두 칸(5.02)은 그대로
+  heroNumber(s, G.x, ty, tw, th, DAEGU_SHOPS, '곳', '대구 아동급식카드 가맹점', { sub: '담당자 한 명이 다 볼 수 없음' });
+  heroNumber(s, G.x + (tw + 0.25), ty, tw, th, '가상의 이름으로', null, '카드 발급 가능', { textHero: true, sub: `허위 결제 ${GOV.fakeN}명 약 ${GOV.fakeEok}억 원` });
+  heroNumber(s, G.x + 2 * (tw + 0.25), ty, tw, th, GOV.improperEok, '억 원', '부적정 업종 결제', { sub: `(${GOV.improperPct}%)` });
+  heroNumber(s, G.x + 3 * (tw + 0.25), ty, tw, th, GOV.night, '억 원', '심야 결제', { sub: `(${GOV.nightPct}%)` });
+  // 나머지 둘(미집행 소멸 · 지자체 수) — 같은 문구, 16pt 두 칸(왼쪽·오른쪽). 줄은 직접 끊는다(수정 2차 — '아님)' · '해석)' 한 낱말이 다음 줄에 홀로 남지 않게)
+  text(s, `미집행 소멸 ${GOV.unspentEok}억 원\n(${GOV.unspentPct}% — 아이가 못 쓴 혜택, 절감 아님)`, { x: G.x, y: 5.02, w: G.w / 2 - 0.2, h: 0.95, fontSize: TS.label, color: t.body, valign: 'middle', lineSpacingMultiple: 1.1 });
+  text(s, `급식카드 운영 ${GOV.govs}개 지자체 — 정부 개선안\n(등록 의무화 · 변동 알림 개선 · 결제제한 확대)으로\n시스템이 바뀔 시점(팀 해석)`, // 개선안 세 가지 = business_extra.json gov_plan.what
+    { x: G.x + G.w / 2 + 0.2, y: 5.02, w: G.w / 2 - 0.2, h: 0.95, fontSize: TS.label, color: t.body, valign: 'middle', lineSpacingMultiple: 1.1 });
+  s.addShape('line', { x: G.x + G.w / 2, y: 5.12, w: 0, h: 0.75, line: { color: t.line, width: 0.75 } });
+  // 단서(같은 문구) + 출처 줄 — 캡션 띠
+  captionLine(s, [SCENES34_CAVEAT, `가맹점 수: 공공데이터포털, ${SHOP_DATE} 기준 · 정부 집계: 국무조정실·보건복지부 ${GOV.date} 보도자료(docs/business/출처.md D-F05~D-F08)`], { y: 6.3, h: 0.66 });
 };
 
 // 같은 하루, 증명지갑으로 — 네 칸 전/후
@@ -2084,55 +2300,50 @@ const BA_SHOTS10 = [
   { f: 'apps/admin-issuer.png', pw: 1440, ph: 900, crop: { x: 234, y: 62, w: 504, h: 242 }, cap: '서구청 — 발급 신청·폐기' }, // 설명 문장 끝(…반려합니다. x≈730)과 필터 줄 아래(y≈285)까지 — 글자가 잘리지 않게
   { f: 'apps/admin-operator-review.png', pw: 1440, ph: 900, crop: { x: 884, y: 373, w: 509, h: 274 }, cap: 'iM뱅크 — 정지 권고와 이유' }, // 분석 뒤 첫 '정지 권고' 가맹점 상세(scripts/capture_app_screens.py) — 머리(이름 · 정지 권고 칩 · 사건 번호) · 탭 · 걸린 규칙 표 2행(이 가맹점 vs 같은 업종 중앙값), 2행 아래 선(y=647)에서 자름. 화면에 'AI' 글자 없음(방법 줄은 '규칙 점수 + 이상치 순위')
 ];
+// 리디자인(2026-10): 어두운 장 — 2줄 머리말('네 순간' 민트) + 카드 넷(① ~ ④: 제목 · 캡처 그림판(캡션은 캡처에 보이는 것) · '전' 흐린 글자 / '후' 흰 굵게 · ① 의 '4가지만' 은 민트 큰 글자).
+// '위 네 화면은 지금 앱의 화면(합성 데이터) …' 와 '쓴 데이터와 AI' 띠(공공데이터 1종 + 정부 집계 · AI 2가지 · 규칙 기반)와 '장부에는 이름·소득·아이 정보를 쓰지 않습니다' 는 같은 문구로
+// 캡션 띠(12.5pt)에 — 전체 문장은 노트(NOTE_EXTRA.after10) 맨 앞에도. ① 의 긴 '후' 글("AI가 사정 글을 읽고 받을 지원과 보여 줄 4가지를 골라 줌")은 줄여 썼고 원문은 노트
+// 수정 1차(2026-10): 캡션 띠를 세 줄(~170자)로 — 괄호 세부(대표자·전화·사업자번호 버림 · ①② 번호 · '이름 대신 쓰는')는 노트(NOTE_EXTRA.after10 — 같은 문장이 이미 있음)에만. 낱말은 그대로(Q&A 가 가리키는 '쓴 데이터 · AI' · '공공데이터 1종 + 정부 집계' · 'AI 2가지' · '규칙 기반' · '정지는 담당자' · '샘플 8건')
+const AFTER10_DATA_LINE = () => `공공데이터 1종 + 정부 집계 — 급식카드 가맹점 ${DAEGU_SHOPS}곳 → 서구 ${SEOGU_SHOPS}곳 허용 목록 · 정부 집계는 보정 비교(B24) · 복지 목록은 샘플 ${WELFARE_N}건`; // 12.5pt 한 줄(≤ 약 85자)
+const AFTER10_AI_LINE = 'AI 2가지 — 미리 넣은 목록 안에서만 고름(영상·공개 서버는 규칙 기반) · 같은 업종과 비교해 권고만, 정지는 담당자'; // 모델 이름(Isolation Forest)은 B15 · Q6(8번 화면에는 없음 — 노트에만)
+const AFTER10_SCREEN_LINE = () => '네 화면은 지금 앱의 화면(합성 데이터) · 시연 영상은 그 전 통합 화면'; // 화면(한 줄에 맞춤) — '공개 시연 서버와 같은 코드'는 7번 캡션 첫 줄과 노트(아래 FULL)에
+const AFTER10_SCREEN_FULL = () => `위 네 화면은 지금 앱의 화면(합성 데이터) — 공개 시연 서버${DEMO_URL ? '' : '(배포 준비)'}와 같은 코드 · 시연 영상은 그 전 통합 화면`; // 노트(원문) — 배포 전에는 '(배포 준비)' — 서버가 돌고 있는 것처럼 읽히지 않게
+const AFTER10_LEDGER_LINE = (ed) => `장부에는 이름·소득·아이 정보를 쓰지 않습니다 — 지갑 번호의 기록은 남습니다(${ed.no('limits')}번)`;
+const AFTER10_LEDGER_FULL = (ed) => `장부에는 이름·소득·아이 정보를 쓰지 않습니다 — 이름 대신 쓰는 지갑 번호의 기록은 남습니다(${ed.no('limits')}번)`; // 노트(원문)
+const AFTER10_ONE_FULL = () => `AI가 사정 글을 읽고 받을 지원과 보여 줄 ${N_SHOWN}가지를 골라 줌 · 증명 ${N_CLAIMS}가지 중 ${N_SHOWN}가지만`;
 function drawAfter10(s, ed) {
   // 자르기 좌표는 원본 크기 기준 — 캡처를 다시 찍어 크기가 바뀌면 엉뚱한 곳을 자르므로 멈춘다
   must(BA_SHOTS10.every((sh) => { const z = pngSize(imgPath(sh.f)); return z.w === sh.pw && z.h === sh.ph; }), '4번 썸네일 원본 크기');
-  header(s, '같은 하루, 증명지갑으로', '네 순간이 이렇게 바뀝니다');
+  const t = darkSlide(s);
+  headline2(s, '같은 하루를 증명지갑으로 다시 보면,', '네 순간이 이렇게 바뀝니다', { kicker: '같은 하루, 증명지갑으로', keyword: '네 순간' });
   const cols = [
-    { h: '① 신청 창구', before: '서류 뭉치로 소득·가족까지', after: `AI가 사정 글을 읽고 받을 지원과 보여 줄 ${N_SHOWN}가지를 골라 줌\n· 증명 ${N_CLAIMS}가지 중 ${N_SHOWN}가지만`, afs: 14 }, // 가장 긴 글 — 15pt 로는 네 줄이라 14pt 세 줄 · ' · ' 자리에서 줄을 정해 끊음(④와 같은 모양)
-    { h: '② 계산대', before: '카드를 내밀면\n지원 대상임이 드러남', after: '단말엔 금액과 승인번호만' }, // '드러남' 한 낱말만 다음 줄로 떨어지지 않게
-    { h: '③ 형편이 바뀐 날', before: '장부가 따로면 통보·정지 절차를 거쳐야', after: '구청이 장부에 "끝났다"\n→ 다음 결제부터 멈춤' },
-    { h: '④ 계산대 뒤편', before: `담당자가 ${DAEGU_SHOPS}곳을\n다 볼 수 없음`, after: 'AI가 가게 결제를 살펴\n이유와 함께 알림\n· 정지는 담당자' }, // 줄을 정해 끊어 '담당자' 한 낱말만 셋째 줄로 떨어지지 않게(같은 글자) // 줄바꿈을 정해 '다 볼 / 수 없음'으로 끊기지 않게
+    { h: '① 신청 창구', before: '서류 뭉치로 소득·가족까지', after: [{ text: `AI가 지원과 보여 줄 ${N_SHOWN}가지를 골라 줌 · 증명 ${N_CLAIMS}가지 중 ` }, { text: `${N_SHOWN}가지만`, options: { color: t.accent, fontSize: 20 } }] },
+    { h: '② 계산대', before: '카드를 내밀면 지원 대상임이 드러남', after: '단말엔 금액과 승인번호만' },
+    { h: '③ 형편이 바뀐 날', before: '장부가 따로면 통보·정지 절차를 거쳐야', after: '구청이 장부에 "끝났다" → 다음 결제부터 멈춤' },
+    { h: '④ 계산대 뒤편', before: `담당자가 ${DAEGU_SHOPS}곳을 다 볼 수 없음`, after: 'AI가 가게 결제를 살펴 이유와 함께 알림 · 정지는 담당자' },
   ];
-  const w = 2.93, gap = 0.167;
+  const gap = 0.25, cw = (G.w - 3 * gap) / 4, y = 2.2, h = 3.85, imgH = 1.42; // 카드 위 2.2(그림 띠 공통) · 아래 끝 6.05 · 본문 자리 1.7in(16pt 여섯 줄 — ① ④ 는 다섯 줄)
   cols.forEach((c, i) => {
-    const x = 0.55 + i * (w + gap);
-    chip(s, x, 1.38, w, 0.40, c.h, MOMENT_CHIP[0], MOMENT_CHIP[1], { fontSize: 16 });
-    // 전 — 맥락이라 회색 글자, '전' 머리만 빨강
-    card(s, x, 1.84, w, 0.62, { fill: { color: C.soft }, line: { color: C.soft, width: 0 } });
-    text(s, [{ text: '전  ', options: { bold: true, color: C.accent } }, ...hl(c.before, [], { color: C.muted })], { x: x + 0.15, y: 1.84, w: w - 0.3, h: 0.62, fontSize: 14, valign: 'middle', lineSpacingMultiple: 1.0 });
-    s.addShape('downArrow', { x: x + w / 2 - 0.15, y: 2.50, w: 0.3, h: 0.18, fill: { color: C.im }, line: { color: C.im, width: 0 } });
-    whiteCard(s, x, 2.72, w, 1.78);
+    const x = G.x + i * (cw + gap);
+    s.addShape('roundRect', { x, y, w: cw, h, fill: { color: t.surface }, line: { color: t.line, width: 0.75 }, rectRadius: 0.12 });
+    text(s, c.h, { x: x + 0.2, y: y + 0.1, w: cw - 0.4, h: 0.4, fontSize: TS.cardTitle, bold: true, color: t.accent, valign: 'middle' });
     const sh = BA_SHOTS10[i];
-    cropImg(s, sh.f, sh.pw, sh.ph, sh.crop, { x: x + 0.1, y: 2.78, w: w - 0.2, h: 1.34 });
-    text(s, sh.cap, { x: x + 0.03, y: 4.15, w: w - 0.06, h: 0.32, fontSize: 14, color: C.ink, align: 'center', valign: 'middle' });
-    // 후 — '전'과 짝인 옅은 파랑 판 + iM 막대
-    card(s, x, 4.56, w, 0.84, { fill: { color: C.blueSoft }, line: { color: C.blueSoft, width: 0 } });
-    rect(s, x + 0.05, 4.64, 0.05, 0.68, C.im); // 막대를 왼쪽으로(끝 x+0.10) — 글자(x+0.18)와 0.08in 띄움 · 글자 자리는 그대로(①의 둘째 줄이 넘치지 않게)
-    text(s, [{ text: '후  ', options: { bold: true, color: C.blue } }, { text: c.after, options: { bold: true, color: C.blue } }], { x: x + 0.18, y: 4.56, w: w - 0.24, h: 0.84, fontSize: c.afs || 15, valign: 'middle', lineSpacingMultiple: 1.0 });
+    imagePanel(s, sh.f, sh.pw, sh.ph, sh.crop, { x: x + 0.16, y: y + 0.52, w: cw - 0.32, h: imgH }, { caption: sh.cap });
+    const by = y + 0.52 + imgH + 0.1;
+    const after = (Array.isArray(c.after) ? c.after : [{ text: c.after }]).map((r) => ({ text: r.text, options: Object.assign({ bold: true, color: t.hi }, r.options || {}) }));
+    text(s, [
+      { text: '전  ', options: { bold: true, color: t.dim } },
+      { text: c.before, options: { color: t.dim, breakLine: true, paraSpaceAfter: 4 } },
+      { text: '후  ', options: { bold: true, color: t.hi } }, // 흰 굵게 — 민트는 카드 제목 넷과 '4가지만' 에만(강조 하나)
+      ...after,
+    ], { x: x + 0.2, y: by, w: cw - 0.4, h: y + h - by - 0.1, fontSize: TS.cardBody, valign: 'top', lineSpacingMultiple: 1.1 });
   });
-  // 배포 전(DEMO_URL 없음)에는 서버가 돌고 있는 것처럼 읽히지 않게 '(배포 준비)'를 붙인다 · '(합성 데이터)'는 진하게
-  text(s, [
-    { text: '위 네 화면은 지금 앱의 화면', options: { color: C.muted } },
-    { text: '(합성 데이터)', options: { bold: true, color: C.ink } },
-    { text: ` — 공개 시연 서버${DEMO_URL ? '' : '(배포 준비)'}와 같은 코드 · 시연 영상은 그 전 통합 화면`, options: { color: C.muted } },
-  ], { x: 0.55, y: 5.44, w: 12.23, h: 0.28, fontSize: 14, valign: 'middle' }); // 본문 하한 14pt(13.5 → 14 — 한 줄 그대로)
-  // 쓴 데이터 · AI (A1 — 무엇을 어디에 썼나 한눈에) — 왼쪽 머리 칸 + 두 줄
-  const dy = 5.78, dh = 0.76, lw = 1.25;
-  card(s, 0.55, dy, 12.23, dh, { fill: { color: C.paper }, line: { color: C.edge, width: 1 } });
-  text(s, '쓴 데이터와\nAI', { x: 0.7, y: dy, w: lw, h: dh, fontSize: 14, bold: true, color: C.blue, valign: 'middle', lineSpacingMultiple: 1.0 });
-  text(s, [
-    // 실데이터는 가맹점 공공데이터 1종 + 정부 집계(보정표 B24) — 복지서비스 목록은 샘플 8건(data/samples, 실제 API 응답이 아님)이라 '2종'이라 하지 않는다
-    { text: '공공데이터 1종 + 정부 집계 — ', options: { bold: true, color: C.ink } },
-    { text: `급식카드 가맹점 ${DAEGU_SHOPS}곳(대표자·전화 버림 → 서구 ${SEOGU_SHOPS}곳 허용 목록) · 전국 급식카드 정부 집계(보정 비교 B24) · 복지 목록은 샘플 ${WELFARE_N}건`, options: { color: C.ink, breakLine: true } },
-    { text: 'AI 2가지 — ', options: { bold: true, color: C.ink } },
-    { text: '① 미리 넣은 목록 안에서만 고름(영상·공개 서버는 규칙 기반) ② 같은 업종과 비교해 권고만, 정지는 담당자', options: { color: C.ink } }, // 모델 이름(Isolation Forest)은 8번 '방법' 줄에 — 여기 넣으면 둘째 줄이 넘친다
-  ], { x: 0.55 + lw + 0.2, y: dy, w: 12.23 - lw - 0.35, h: dh, fontSize: 14, valign: 'middle', lineSpacingMultiple: 1.0 }); // 데이터 줄이 두 줄로 감겨 세 줄(14pt × 3 = 0.70in) — 줄 간격 1.0 으로 0.76in 안
-  card(s, 0.55, 6.60, 12.23, 0.35, { fill: { color: C.blueSoft }, line: { color: C.im, width: 0.75 } }); // 아래 끝 6.95
-  text(s, [
-    { text: '장부에는 이름·소득·아이 정보를 쓰지 않습니다', options: { bold: true, color: C.blue } },
-    { text: `  —  이름 대신 쓰는 지갑 번호의 기록은 남습니다(${ed.no('limits')}번)`, options: { color: C.ink } },
-  ], { x: 0.8, y: 6.60, w: 11.8, h: 0.35, fontSize: 14, valign: 'middle' });
+  // 캡션 띠(세 줄 · 자리는 G.captionY) — 이 장의 정직 표기 모두(합성 데이터 · 배포 준비 · 규칙 기반 · 지갑 번호 기록) + 쓴 데이터·AI(A1 — Q&A 가 "'쓴 데이터 · AI' 띠"로 가리킨다)
+  captionLine(s, [
+    `${AFTER10_SCREEN_LINE()} · ${AFTER10_LEDGER_LINE(ed)}`,
+    `쓴 데이터 · AI  ${AFTER10_DATA_LINE()}`,
+    AFTER10_AI_LINE,
+  ], { marks: [['(합성 데이터)', { color: t.hi, bold: true }], ['쓴 데이터 · AI', { color: t.hi, bold: true }], ['장부에는 이름·소득·아이 정보를 쓰지 않습니다', { color: t.body, bold: true }]] });
 }
 DRAW.after10 = (s, ed) => drawAfter10(s, ed);
 
@@ -2187,71 +2398,74 @@ function drawWhy(s, ed) {
 }
 DRAW.why15 = (s, ed) => drawWhy(s, ed);
 // 10분판 — 아래 띠를 '기존 것과 다른 점'(현행 급식카드 · 지역화폐 앱 · 모바일 신분증 → 증명지갑)으로 (A2 차별성)
+// 리디자인(2026-10): 어두운 장 — 2줄 머리말('둘' 민트) + '< 은행 서버로도 되는 것 … >' 한 줄 + 카드 셋(장부가 따로라면 · 은행 서버 하나라면 · 함께 보는 장부라면 = 민트 테두리, ①②) +
+// 아래 한 줄(기관이 하나면 … 충분 · 대가 — 대본이 읽음) + 빨간 칩('은행 혼자 되돌리는 구멍 → 9번' — 대본이 예고). '기존 것과 다른 점' 네 칸(A2)과 '일반 구조 가정' 단서는 같은 문구로
+// 캡션 띠에(전체 문장은 노트 NOTE_EXTRA.why10 · 항목별 비교는 B3). 가게 수수료 0.15%는 금융위 영세가맹점 체크카드 우대수수료율(C-F01) + 급식 가맹점이 영세 구간이라는 가정 — 급식카드 고유 요율은 미확인
+const WHY10_SERVER_LINE = '은행 서버로도 되는 것 — 필요한 것만 보여 주기 · 단말에 금액만 · 중복 지급 막기 · 수상한 가게 찾기';
+const WHY10_CELLS = () => [
+  // 현행이 자격 변동을 어떻게 주고받는지는 조사 전(Q12) — 출처가 있는 것만: 변동 알림 개선은 정부안(business_extra.json gov_plan '자격변동 알림 연내 개선')
+  ['현행 급식카드', `자격과 돈이 카드 한 장 · 변동 알림 개선은 정부안 · 가게 수수료 ${CARD_FEE_PCT}(영세 체크카드 기준 가정)`],
+  ["지역화폐 앱 · '착'", '돈만 · 자격 확인 없음'], // 조폐공사 '착(chak)' — business_extra.json alternatives[0]
+  ['모바일 신분증', "'누구인지'만 — 본인확인에 그대로 씀"],
+  ['→ 증명지갑', '구청 서명 자격 증명 + 지정 가게 전용 지원금 + 자격 종료 확인을 장부 규칙으로'],
+];
+const WHY10_ASSUME = '① 은 일반 구조 가정 — 현행 연동 방식은 확인 중';
+const WHY10_ENOUGH = (ed) => `기관이 하나면 은행 서버로 충분  ·  대가: 기록마다 수수료, 규칙 고치기 어려움(B2 · ${ed.N + 2}번)`;
 function drawWhy10(s, ed) {
-  header(s, '왜 블록체인인가', '대부분은 은행 서버로도 됩니다. 블록체인 몫은 두 가지');
-  card(s, 0.55, 1.42, 12.23, 0.52, { fill: { color: C.gray }, line: { color: C.gray, width: 0 } });
+  const t = darkSlide(s);
+  headline2(s, '대부분은 은행 서버로도 됩니다.', '블록체인 몫은 둘입니다', { kicker: '왜 블록체인인가', keyword: '둘' });
+  text(s, `< ${WHY10_SERVER_LINE} >`, { x: G.x, y: 2.2, w: G.w, h: 0.32, fontSize: 14, color: t.body, align: 'center', valign: 'middle' });
+  const y0 = 2.6, h = 2.72, gap = 0.3, cw = (G.w - 2 * gap) / 3, iy = y0 + 0.66, ih = 0.5, by = y0 + 1.36; // 카드 아래 끝 5.32 · 본문 자리 1.24in(16pt 네 줄 + 문단 간격)
+  const cardAt = (i, title, key) => {
+    const x = G.x + i * (cw + gap);
+    s.addShape('roundRect', { x, y: y0, w: cw, h, fill: { color: key ? t.surface2 : t.surface }, line: { color: key ? t.accent : t.line, width: key ? 1.25 : 0.75 }, rectRadius: 0.12 });
+    text(s, title, { x: x + 0.2, y: y0 + 0.14, w: cw - 0.4, h: 0.4, fontSize: TS.cardTitle, bold: true, color: key ? t.accent : t.body, valign: 'middle' });
+    if (i) s.addShape('chevron', { x: x - gap / 2 - 0.06, y: y0 + h / 2 - 0.2, w: 0.12, h: 0.4, fill: { color: key ? t.accent : t.dotted }, line: { color: key ? t.accent : t.dotted, width: 0 } });
+    return x;
+  };
+  // ① 장부가 따로라면 — 장부 셋(구청 · 대구시 · 은행)이 따로
+  let x = cardAt(0, '장부가 따로라면');
+  [['구청', 0], ['대구시', 1], ['은행', 2]].forEach(([n, i]) => {
+    const bx = x + 0.2 + i * ((cw - 0.4 - 2 * 0.12) / 3 + 0.12), bw = (cw - 0.4 - 2 * 0.12) / 3;
+    s.addShape('roundRect', { x: bx, y: iy, w: bw, h: ih, fill: { color: t.surface2 }, line: { color: t.line, width: 0.75 }, rectRadius: 0.06 });
+    rect(s, bx, iy, 0.08, ih, t.dotted); // 책등
+    text(s, n, { x: bx + 0.08, y: iy, w: bw - 0.08, h: ih, fontSize: TS.label, bold: true, color: t.body, align: 'center', valign: 'middle' });
+  });
+  text(s, lines(['통보·보고서로 맞춤', '다른 기관 기록은 사본으로 확인'], { color: t.body }), { x: x + 0.2, y: by, w: cw - 0.4, h: y0 + h - by - 0.12, fontSize: TS.cardBody, color: t.body, lineSpacingMultiple: 1.15 });
+  // ② 은행 서버 하나라면 — 구청 → [은행 장부] → 결제
+  x = cardAt(1, '은행 서버 하나라면');
+  const a0 = x + 0.2, aw = cw - 0.4, lw2 = 0.62, arw = 0.4, bxw = aw - 2 * lw2 - 2 * arw;
+  text(s, '구청', { x: a0, y: iy, w: lw2, h: ih, fontSize: TS.label, bold: true, color: t.body, align: 'center', valign: 'middle' });
+  arrowLine(s, a0 + lw2 + 0.04, iy + ih / 2, arw - 0.08, 0, t.dotted);
+  s.addShape('roundRect', { x: a0 + lw2 + arw, y: iy, w: bxw, h: ih, fill: { color: t.surface2 }, line: { color: t.line, width: 0.75 }, rectRadius: 0.06 });
+  rect(s, a0 + lw2 + arw, iy, 0.08, ih, t.dotted);
+  text(s, '은행 장부', { x: a0 + lw2 + arw + 0.08, y: iy, w: bxw - 0.08, h: ih, fontSize: TS.label, bold: true, color: t.body, align: 'center', valign: 'middle' });
+  arrowLine(s, a0 + lw2 + arw + bxw + 0.04, iy + ih / 2, arw - 0.08, 0, t.dotted);
+  text(s, '결제', { x: a0 + aw - lw2, y: iy, w: lw2, h: ih, fontSize: TS.label, bold: true, color: t.body, align: 'center', valign: 'middle' });
+  text(s, lines(['은행이 쓰고, 은행이 고칠 수 있음', '감사기관은 사본 요청'], { color: t.body }), { x: x + 0.2, y: by, w: cw - 0.4, h: y0 + h - by - 0.12, fontSize: TS.cardBody, color: t.body, lineSpacingMultiple: 1.15 });
+  // ③ 함께 보는 장부라면(키 카드) — 한 장부에 세 칸(구조색 iM 파랑 테두리) + ①②(대본이 읽는 둘)
+  x = cardAt(2, '함께 보는 장부라면', true);
+  s.addShape('roundRect', { x: x + 0.2, y: iy, w: cw - 0.4, h: ih, fill: { color: t.surface }, line: { color: t.structure, width: 1.25 }, rectRadius: 0.06 });
+  ['구청 칸', '대구시 칸', '은행 칸'].forEach((n, i) => {
+    const cx = x + 0.2 + i * ((cw - 0.4) / 3);
+    text(s, n, { x: cx, y: iy, w: (cw - 0.4) / 3, h: ih, fontSize: TS.label, bold: true, color: t.hi, align: 'center', valign: 'middle' });
+    if (i) s.addShape('line', { x: cx, y: iy + 0.1, w: 0, h: ih - 0.2, line: { color: t.structure, width: 1 } });
+  });
+  // 줄은 예전 화면과 같은 자리에서 끊는다('구청의 / "끝났다"' — 따옴표가 줄 끝에 홀로 남지 않게)
+  const p1 = hl('결제 때마다 장부가 구청의\n"끝났다" 표시를 직접 확인', [], { bold: true, color: t.hi });
+  p1[p1.length - 1].options = Object.assign({}, p1[p1.length - 1].options, { breakLine: true, paraSpaceAfter: 6 });
   text(s, [
-    { text: '은행 서버로도 되는 것   ', options: { bold: true, color: C.ink } }, // 제목 주장의 앞 절반 — 회색이 아니라 ink
-    { text: '필요한 것만 보여 주기 · 단말에 금액만 · 중복 지급 막기 · 수상한 가게 찾기', options: { color: C.ink } },
-  ], { x: 0.8, y: 1.42, w: 11.8, h: 0.52, fontSize: 15, valign: 'middle' });
-  const y0 = 2.06, h = 2.6;
-  card(s, 0.55, y0, 3.55, h);
-  text(s, '장부가 따로라면', { x: 0.8, y: y0 + 0.12, w: 3.1, h: 0.4, fontSize: 17, bold: true, color: C.muted });
-  const g1 = pad(s, 0.85, y0 + 0.6, 0.9);
-  [['구청', 0.0], ['대구시', 1.05], ['은행', 2.1]].forEach(([n, x]) => g1.book(x + 0.15, 0, 0.6, 0.55, C.muted, n, 16)); // k 0.9 → 14.5pt
-  text(s, lines(['통보·보고서로 맞춤', '다른 기관 기록은 사본으로 확인']), { x: 0.8, y: y0 + 1.5, w: 3.15, h: 0.58, fontSize: 14, lineSpacingMultiple: 1.2 });
-  // 단서 — 본편 단서 크기(13pt) 두 줄, 본문(… y0+2.06) 아래 · 판(y0+2.6) 안
-  text(s, '일반 구조 가정 —\n현행 연동 방식은 확인 중', { x: 0.8, y: y0 + 2.12, w: 3.15, h: 0.44, fontSize: TS.caveat, color: C.muted, lineSpacingMultiple: 1.0 });
-  s.addShape('chevron', { x: 4.17, y: y0 + 1.25, w: 0.25, h: 0.45, fill: { color: C.edge }, line: { color: C.edge, width: 0 } });
-  card(s, 4.5, y0, 3.55, h);
-  text(s, '은행 서버 하나라면', { x: 4.75, y: y0 + 0.12, w: 3.1, h: 0.4, fontSize: 17, bold: true, color: C.ink });
-  const g2 = pad(s, 4.7, y0 + 0.62, 0.9);
-  g2.label('구청', 0.0, 0.08, 0.7, 0.4, { fontSize: 16, bold: true });
-  g2.arrow(0.7, 0.28, 0.45, 0, C.muted);
-  g2.book(1.2, 0.0, 0.6, 0.55, C.ink, '은행 장부', 16);
-  g2.arrow(1.85, 0.28, 0.45, 0, C.muted);
-  g2.label('결제', 2.3, 0.08, 0.7, 0.4, { fontSize: 16, bold: true });
-  text(s, lines(['은행이 쓰고, 은행이 고칠 수 있음', '감사기관은 사본 요청']), { x: 4.75, y: y0 + 1.5, w: 3.15, h: 0.95, fontSize: 14, lineSpacingMultiple: 1.2 });
-  s.addShape('chevron', { x: 8.12, y: y0 + 1.25, w: 0.25, h: 0.45, fill: { color: C.im }, line: { color: C.im, width: 0 } });
-  card(s, 8.45, y0, 4.33, h, { fill: { color: C.blueSoft }, line: { color: C.im, width: 1.5 } });
-  text(s, '함께 보는 장부라면', { x: 8.7, y: y0 + 0.12, w: 3.9, h: 0.4, fontSize: 17, bold: true, color: C.blue });
-  const g3 = pad(s, 8.7, y0 + 0.6, 1);
-  g3.box(0.0, 0.0, 3.85, 0.5, C.white, C.im, 0.06);
-  ['구청 칸', '대구시 칸', '은행 칸'].forEach((n, i) => { g3.label(n, 0.03 + i * 1.27, 0.0, 1.25, 0.5, { fontSize: 14, bold: true, color: C.blue }); if (i) g3.shape('line', { x: i * 1.28, y: 0.08, w: 0, h: 0.34, line: { color: C.line, width: 1 } }); });
-  [['①', '결제 때마다 장부가 구청의\n"끝났다" 표시를 직접 확인'], ['②', '남긴 기록은 은행도 몰래 못 고침\n감사기관이 원본을 읽음']].forEach(([n, t], i) => {
-    const y = y0 + 1.2 + i * 0.7;
-    circleGlyph(s, 8.7, y + 0.04, 0.42, n, C.im, C.white, 14);
-    text(s, t, { x: 9.2, y, w: 3.5, h: 0.72, fontSize: 16, bold: true, color: C.ink, lineSpacingMultiple: 1.08 });
-  });
-  // 기존 것과 다른 점 — 이름을 대고 비교 (A2) · 빨강은 9번 구멍 상자에만 남기고 머리는 파랑
-  const cy = 4.76, ch = 1.46, lw = 1.3;
-  card(s, 0.55, cy, 12.23, ch, { fill: { color: C.paper }, line: { color: C.line, width: 0.75 } });
-  text(s, '기존 것과\n다른 점', { x: 0.7, y: cy, w: lw, h: ch, fontSize: 14, bold: true, color: C.blue, valign: 'middle', lineSpacingMultiple: 1.1 });
-  // 가게 수수료 0.15%는 금융위 영세가맹점 체크카드 우대수수료율(C-F01) + 급식 가맹점이 영세 구간이라는 가정 — 급식카드 고유 요율은 미확인(정부 조사 구절은 3번 띠에 있음)
-  const cells = [
-    // 현행이 자격 변동을 어떻게 주고받는지는 조사 전(Q12) — 출처가 있는 것만: 변동 알림 개선은 정부안(business_extra.json gov_plan '자격변동 알림 연내 개선')
-    ['현행 급식카드', `자격과 돈이 카드 한 장 · 변동 알림 개선은 정부안 · 가게 수수료\n${CARD_FEE_PCT}(영세 체크카드 기준 가정)`], // 수치 앞에서 줄을 정해 '(' 가 줄 끝에 남지 않게
-    ["지역화폐 앱 · '착'", '돈만 · 자격 확인 없음'], // 조폐공사 '착(chak)' — business_extra.json alternatives[0]
-    ['모바일 신분증', "'누구인지'만 — 본인확인에 그대로 씀"], // 2.25in 두 줄(끝 글자 '씀'이 홀로 셋째 줄로 내려가지 않게)
-    ['증명지갑', '구청 서명 자격 증명 + 지정 가게 전용 지원금 + 자격 종료 확인을 장부 규칙으로'],
-  ];
-  // 칸 폭을 글 길이에 맞춰 나눈다(14pt 기준 3 / 1 / 2~3 / 3줄 — 현행 칸이 4줄로 넘치지 않게 0.2 더: 3.05 → 3.25, 모바일 신분증 2.45 → 2.25) · 마지막 칸은 12.68 에서 끝
-  // 쉐브론은 칸 머리 줄(짧은 머리 뒤 빈자리)에 — 본문 줄 사이 틈에 두면 앞 칸 글과 이어져 한 줄로 읽힌다
-  const CW = [3.25, 1.9, 2.25, 2.88];
-  let x = 0.55 + lw + 0.25;
-  cells.forEach(([hd, body], i) => {
-    const cw = CW[i], last = i === cells.length - 1;
-    if (last) card(s, x - 0.05, cy + 0.06, cw + 0.07, ch - 0.14, { fill: { color: C.blueSoft }, line: { color: C.im, width: 1 } });
-    else if (i) s.addShape('chevron', { x: x - 0.12, y: cy + 0.15, w: 0.1, h: 0.3, fill: { color: C.edge }, line: { color: C.edge, width: 0 } });
-    text(s, (last ? '→ ' : '') + hd, { x: x + 0.05, y: cy + 0.14, w: cw - 0.1, h: 0.32, fontSize: 14, bold: true, color: last ? C.blue : C.ink });
-    text(s, body, { x: x + 0.05, y: cy + 0.48, w: cw - 0.1, h: ch - 0.54, fontSize: 14, color: C.ink, lineSpacingMultiple: 1.04 });
-    x += cw + 0.1;
-  });
-  card(s, 0.55, 6.3, 9.3, 0.58, { fill: { color: C.gray }, line: { color: C.gray, width: 0 } });
-  text(s, `기관이 하나면 은행 서버로 충분  ·  대가: 기록마다 수수료, 규칙 고치기 어려움(보조 B2 · ${ed.N + 2}번)`, { x: 0.8, y: 6.3, w: 8.9, h: 0.58, fontSize: 14, bold: true, color: C.ink, valign: 'middle' });
-  card(s, 10.0, 6.3, 2.78, 0.58, { fill: { color: C.white }, line: { color: C.accent, width: 1.25 } });
-  // 14pt 한 줄이면 상자 폭의 97% — 테두리에 붙어 두 줄로
-  text(s, `은행 혼자 되돌리는 구멍\n→ ${ed.no('limits')}번`, { x: 10.05, y: 6.3, w: 2.68, h: 0.58, fontSize: 14, bold: true, color: C.accent, align: 'center', valign: 'middle', lineSpacingMultiple: 1.0 });
+    { text: '① ', options: { bold: true, color: t.accent } }, ...p1,
+    { text: '② ', options: { bold: true, color: t.accent } }, ...hl('남긴 기록은 은행도 몰래 못 고침\n감사기관이 원본을 읽음', [], { bold: true, color: t.hi }),
+  ], { x: x + 0.2, y: by, w: cw - 0.4, h: y0 + h - by - 0.12, fontSize: TS.cardBody, lineSpacingMultiple: 1.15 });
+  // 아래 한 줄(대본: '기관이 하나면 은행 서버로 충분합니다') + 빨간 칩(대본: '은행 혼자 되돌리는 구멍은 9번에서')
+  const ry = y0 + h + 0.16, rh = 0.56, chipW = 2.95; // 한 줄(맑은 고딕) — Noto 로 두 줄이 돼도 0.56in 안
+  text(s, WHY10_ENOUGH(ed), { x: G.x, y: ry, w: G.w - chipW - 0.1, h: rh, fontSize: TS.label, color: t.body, valign: 'middle', lineSpacingMultiple: 1.05 });
+  chipDark(s, G.right - chipW, ry + 0.09, chipW, 0.38, `은행 혼자 되돌리는 구멍 → ${ed.no('limits')}번`, { tone: 'red' });
+  // 캡션 띠(세 줄 · 자리는 G.captionY) — 단서(일반 구조 가정 · 확인 중) + 기존 것과 다른 점(A2 · 같은 문구 · 네 칸은 ' | ' 로 나눔 · 항목별 비교는 B3)
+  captionLine(s, [
+    `${WHY10_ASSUME} · 기존 것과 다른 점(B3 · ${ed.N + 3}번)  ${WHY10_CELLS().map(([hd, body]) => `${hd}: ${body}`).join('  |  ')}`,
+  ], { marks: [['확인 중', { color: t.red, bold: true }], ['기존 것과 다른 점', { color: t.hi, bold: true }]] }); // 머리 낱말은 흰 굵게(4·7·10번과 같은 규칙) — 이 장의 민트는 '둘'과 키 카드 ③
 }
 DRAW.why10 = (s, ed) => drawWhy10(s, ed);
 
@@ -2266,25 +2480,23 @@ function videoNotes(ed, t) {
     `(운영 메모, 말하지 않음) 영상 시작이 늦어 클릭 여유를 넘기면 [재생 후] 말은 생략한다 — 같은 내용이 이 슬라이드 띠('${DEPLOY_DATE} 공개 시험용 블록체인')와 Q11에 있고, 다음 슬라이드로 옮기면 그 슬라이드가 4글자/초를 넘긴다. 영상은 별도 회차다(${DEPLOY_DATE} ${VIDEO_RUN.time}, 블록 ${VIDEO_RUN.blocks} — 영상 프레임 기준). 대표 기록 ${SUM.tx_count}건 표(${EV_FIRST}~${EV_LAST})에는 없다. 영상 속 결제 가스 ${fmt(VIDEO_RUN.payGas)}, 표의 결제 ${fmt(PAY_GAS)}. 영상 속 해시의 Polygonscan 링크는 발표 전에 따로 준비한다. ③ 구간 기록은 새 지급이 아니라 '기존 지원금 연결(추가 지급 없음)'이다 — 이전 증명을 폐기하지 않은 채 옮겼고, 그 잔액은 ${RT.nR}번에서 구청이 폐기한 증명의 잔액을 ${RT.nA}번에서 은행 혼자 이은 것이다(Q43 메모 · docs/deck/rebind_trace.json). '정상 재발급'이라고 말하지 않는다. 녹화 모드의 정지 버튼은 1순위 정지 권고 가게를 자동으로 고른다. 영상이 재생되지 않으면 보조 B1(${ed.N + 1}번)으로 간다.${VIDEO_IS_FIXED ? ` 이 영상은 정정판(${path.basename(VIDEO_PATH)})이다 — 발표와 반대이던 자막·화면 ${VFIX_PLACES}곳을 '정정' 표시와 함께 편집에서 고쳤고 프레임·길이·거래는 원본과 같다(docs/presentation/video_fixes.json). 물으면 '편집에서 고친 문구'라고 그대로 말한다(Q39).` : ''}${RF.ok ? ` 아래 띠의 보강 회차(${RF.date}, 블록 ${RF.blocks})는 영상과 다른 회차다 — 같은 배포에서 서구청 관리 계정을 나누고(대구시·은행은 아직 한 계정), 폐기된 증명과 정지된 가게의 결제를 장부가 거절한 기록 ${RF.nRev}건(status 0)과 정산 1건을 남겼다. 해시는 B10(${ed.N + 10}번).` : ''}`);
   return L.join('\n');
 }
-function drawVideo(s, ed, t) {
-  if (IM_STYLE) rect(s, 0.55, 0.39, 0.05, 0.17, C.mint); // 머리말 민트 막대(header() 와 같은 높이 — 글자 높이 안에)
-  text(s, '시연 영상', { x: IM_STYLE ? 0.67 : 0.55, y: 0.3, w: 1.3, h: 0.34, fontSize: TS.kicker, bold: true, color: KICKER, valign: 'middle' });
-  // 제목 — 앞 절(장 이름)은 크게, 뒤 절(어디서 · 몇 단계 · 길이)은 작고 회색으로(같은 글자)
-  text(s, [
-    { text: '같은 하루, 실제 화면', options: { fontSize: 22, bold: true, color: C.ink } },
-    { text: ` — 공개 시험용 블록체인(${ON_TESTNET ? 'Polygon Amoy 테스트넷' : '로컬 장부'}) ${N_STEPS}단계 · ${mmss(VIDEO_DURATION)}`, options: { fontSize: 15, bold: true, color: C.muted } },
-  ], { x: 1.85, y: 0.22, w: 10.9, h: 0.46, valign: 'middle' });
-  // 영상은 211초 동안 화면에 있다 — 왼쪽에 붙여 9.1in(이전 8.3in 의 약 1.2배 면적), '볼 것 넷'은 오른쪽 세로 칸으로
-  const vw = 9.1, vh = vw * 9 / 16, vx = 0.55, vy = 0.74;
+// 리디자인(2026-10): 어두운 장 — 머리 라벨(시연 영상 · 어디서 · 몇 단계 · 길이, G.kickerY) + 한 줄 머리말('실제 화면' 민트 — 다른 장의 둘째 줄 자리 1.18 · 규칙선 G.ruleY 2.00) +
+// 영상(7.31in — 그림 띠 2.16~6.27, 211초 동안 화면에 있다) + 오른쪽 '볼 것 넷' 네 판(16pt · 머리 민트) + 캡션 띠 세 줄(실제로 돌려 본 것 · 시험망 보강 · 자동 점검 — 같은 문구, 머리 낱말은 흰 굵게).
+// 수정 2차(2026-10): 1차의 '머리말 0.76 · 규칙선 1.58 · 영상 8.05in' 은 5→6→7 넘길 때 머리가 0.42in 뛰어 격자(1.18 · 2.00)로 되돌렸다(영상 −9%). 영상·포스터 호출(addMedia · PDF_VARIANT 포스터)은 그대로
+function drawVideo(s, ed, t0) {
+  const t = darkSlide(s);
+  kicker2(s, `시연 영상  ·  공개 시험용 블록체인(${ON_TESTNET ? 'Polygon Amoy 테스트넷' : '로컬 장부'}) ${N_STEPS}단계 · ${mmss(VIDEO_DURATION)}`); // 다른 장과 같은 자리(0.40)
+  headline2(s, '', '같은 하루, 실제 화면', { y: G.h1Y + TS.h1 * 1.5 / 72, keyword: '실제 화면' }); // 한 줄뿐이라 둘째 줄 자리(1.18)에 — 규칙선은 G.ruleY
+  const vy = 2.16, vh = 6.27 - vy, vw = vh * 16 / 9, vx = G.x; // 7.31 × 4.11 — 아래 끝 6.27 은 1차와 같다(캡션 띠 6.37~)
   const hasVideo = fs.existsSync(VIDEO_PATH);
   // 테두리는 영상 '뒤'에 둔다 — 예전에는 영상 위에 투명 도형을 얹어 테두리를 그려, 쇼 모드에서 영상 클릭이 그 도형에 막혔다(재생 버튼이 안 눌림)
-  s.addShape('rect', { x: vx - 0.012, y: vy - 0.012, w: vw + 0.024, h: vh + 0.024, fill: { color: C.line }, line: { color: C.line, width: 0 } });
+  s.addShape('rect', { x: vx - 0.012, y: vy - 0.012, w: vw + 0.024, h: vh + 0.024, fill: { color: t.line }, line: { color: t.line, width: 0 } });
   const hasPoster = fs.existsSync(POSTER_PATH);
   const coverFile = hasPoster ? POSTER_PATH : imgPath('09_present_mode.png');
   if (PDF_VARIANT) {
     // PDF 인쇄본: 영상 대신 포스터 한 장 + 파일 안내 (영상을 PDF 에 넣으면 17MB 가 넘고 재생도 안 된다)
     s.addImage({ path: coverFile, x: vx, y: vy, w: vw, h: vh });
-    chip(s, vx + 0.04, vy + vh - 0.34, 7.0, 0.34, /* 포스터 맨 아래 검은 띠(아래 0.32in — 쪽 표시·자막 줄)를 통째로 덮는다: 반쯤 가려진 자막 글자가 남지 않게 */ `시연 영상 ${Math.floor(VIDEO_DURATION / 60)}분 ${Math.round(VIDEO_DURATION % 60)}초${VIDEO_IS_FIXED ? ` · 자막·화면 ${VFIX_PLACES}곳 정정판` : ''} — 발표 파일(PPTX)에서 재생`, C.ink, C.white, { fontSize: 14, bold: false }); // 본편 14pt
+    chip(s, vx + 0.04, vy + vh - 0.34, vw - 0.08, 0.34, /* 포스터 맨 아래 검은 띠(아래 0.32in — 쪽 표시·자막 줄)를 통째로 덮는다: 반쯤 가려진 자막 글자가 남지 않게 */ `시연 영상 ${Math.floor(VIDEO_DURATION / 60)}분 ${Math.round(VIDEO_DURATION % 60)}초${VIDEO_IS_FIXED ? ` · 자막·화면 ${VFIX_PLACES}곳 정정판` : ''} — 발표 파일(PPTX)에서 재생`, C.ink, C.white, { fontSize: 14, bold: false }); // 본편 14pt
     videoStatus = `pdf-variant (poster only; cover:${path.relative(ROOT, coverFile)})`;
   } else if (hasVideo) {
     const cover = 'image/png;base64,' + fs.readFileSync(coverFile).toString('base64');
@@ -2299,25 +2511,25 @@ function drawVideo(s, ed, t) {
     text(s, 'docs/presentation/시연영상_초안.mp4 가 생기면 다시 빌드', { x: bx, y: by + 0.62, w: bw, h: 0.35, fontSize: 11, align: 'center', color: C.muted });
     videoStatus = `poster-only (cover:${path.relative(ROOT, coverFile)}; 영상 파일 없음: ${path.relative(ROOT, VIDEO_PATH)})`;
   }
-  // 볼 것 넷 — 영상 오른쪽 세로 칸(영상과 같은 높이)
-  card(s, 9.8, vy, 2.98, vh);
-  text(s, '볼 것 넷', { x: 10.0, y: vy + 0.12, w: 2.6, h: 0.42, fontSize: 18, bold: true, color: IM_STYLE ? C.blue : C.accent }); // 문제·주의가 아니라 빨강을 쓰지 않음
-  // 항목마다 낱말 묶음 자리에서 줄을 정해 끊는다(빈칸 하나가 같은 문단 안 줄바꿈으로 — 글자는 그대로) · '10가지'처럼 수와 단위가 갈리지 않게
+  // 볼 것 넷 — 영상 오른쪽 세로 칸(영상과 같은 높이) · 항목마다 판 하나(머리 민트 · 본문 흰 16pt) — 글자는 그대로
+  const rx = vx + vw + 0.35, rw = G.right - rx;
+  text(s, '< 볼 것 넷 >', { x: rx, y: vy, w: rw, h: 0.3, fontSize: 14, color: t.body, align: 'center', valign: 'middle' });
   const see = [['① 증명을 받을 땐', '장부에 아무것도 안 남음'], ['② 은행에 가는 건', `${N_CLAIMS}가지 중 ${N_SHOWN}가지`], ['③ 단말엔', '금액과 승인번호만'], ['④ 끝난 자격·정지된', '가게는 결제 거절']];
-  const sp = { paraSpaceAfter: 30 }; // 네 항목이 칸 아래쪽까지 고르게(20 → 30pt)
-  text(s, see.flatMap(([a, b], i) => [{ text: a, options: Object.assign({}, sp) }, { text: b, options: Object.assign({ softBreakBefore: true, breakLine: i < see.length - 1 }, sp) }]),
-    { x: 10.0, y: vy + 0.66, w: 2.62, h: 4.3, fontSize: 17, color: C.ink, lineSpacingMultiple: 1.1, valign: 'top' });
-  // 실제로 돌려 본 것 — 자동 점검이 무엇을 거절하는지, 표준 형식 교차 검증 (A2). 근거: tests/test_sdjwt.py · tests/test_contracts.py · tests/e2e · README 'SD-JWT 선택적 공개'
+  const sy = vy + 0.4, sgap = 0.12, sh = (vh - 0.4 - 3 * sgap) / 4;
+  see.forEach(([a, b], i) => {
+    const y = sy + i * (sh + sgap);
+    s.addShape('roundRect', { x: rx, y, w: rw, h: sh, fill: { color: t.surface }, line: { color: t.line, width: 0.75 }, rectRadius: 0.1 });
+    text(s, [{ text: a, options: { bold: true, color: t.accent, breakLine: true } }, { text: b, options: { color: t.hi } }],
+      { x: rx + 0.18, y, w: rw - 0.36, h: sh, fontSize: TS.label, valign: 'middle', lineSpacingMultiple: 1.1 });
+  });
+  // 캡션 띠 — 실제로 돌려 본 것(자동 점검이 무엇을 거절하는지, 표준 형식 교차 검증 — A2. 근거: tests/test_sdjwt.py · tests/test_contracts.py · tests/e2e · README 'SD-JWT 선택적 공개')
   // 둘째 줄: 시험망 보강 회차(docs/deck/testnet_reinforce.json) — 서구청 계정 분리 · 장부 거절 기록 2건 · 정산 1건(해시는 B10). 대구시·은행은 아직 한 계정
-  card(s, 0.55, 5.98, 12.23, 0.97, { fill: { color: C.paper }, line: { color: C.edge, width: 1 } }); // 아래 끝 6.95
-  text(s, [
-    { text: '실제로 돌려 본 것  ', options: { bold: true, color: C.ok } },
-    { text: `${DEPLOY_DATE} 공개 시험용 블록체인 · 서구 ${SEOGU_SHOPS}곳 허용 목록 · 국제 표준 증명(SD-JWT · 외부 구현과 교차 검증)`, options: { color: C.ink, breakLine: true } }, // tests/test_sdjwt_interop.py
-    { text: RF.ok ? `${RF_MMDD} 시험망 보강  ` : '시험망 보강  ', options: { bold: true, color: C.ok } },
-    { text: RF.ok ? `${RF_LINE}(해시 B10) — ${RF_STILL}` : `${RF_LINE} — 서구청 계정 분리 · 장부 거절 기록 · 정산`, options: { color: C.ink, breakLine: true } },
-    { text: `자동 점검 ${TESTS}개  `, options: { bold: true, color: C.ok } },
-    { text: `위조·재사용·끝난 자격·정지된 가게 거절 · 실제 브라우저(Chromium) 시험 ${TESTS_E2E_RUN}개 — 세 화면 한 바퀴 포함`, options: { color: C.ink } }, // 15개 중 세 화면을 끝까지 누르는 것은 1개(test_full_flow, 같은 파일의 동의 두 번 누름 회귀 1개는 ③ 화면까지) — Q41 메모
-  ], { x: 0.75, y: 6.02, w: 11.83, h: 0.89, fontSize: 14.5, valign: 'middle', lineSpacingMultiple: 1.1 });
+  const lead1 = '실제로 돌려 본 것', lead2 = RF.ok ? `${RF_MMDD} 시험망 보강` : '시험망 보강', lead3 = `자동 점검 ${TESTS}개`;
+  captionLine(s, [
+    `${lead1}  ${DEPLOY_DATE} 공개 시험용 블록체인 · 서구 ${SEOGU_SHOPS}곳 허용 목록 · 국제 표준 증명(SD-JWT · 외부 구현과 교차 검증)`, // tests/test_sdjwt_interop.py
+    `${lead2}  ${RF.ok ? `${RF_LINE}(해시 B10) — ${RF_STILL}` : `${RF_LINE} — 서구청 계정 분리 · 장부 거절 기록 · 정산`}`,
+    `${lead3}  위조·재사용·끝난 자격·정지된 가게 거절 · 실제 브라우저(Chromium) 시험 ${TESTS_E2E_RUN}개 — 세 화면 한 바퀴 포함`, // 15개 중 세 화면을 끝까지 누르는 것은 1개(test_full_flow, 같은 파일의 동의 두 번 누름 회귀 1개는 ③ 화면까지) — Q41 메모
+  ], { y: vy + vh + 0.1, h: G.captionBottom - (vy + vh + 0.1), marks: [[lead1, { color: t.hi, bold: true }], [lead2, { color: t.hi, bold: true }], [lead3, { color: t.hi, bold: true }]] }); // 머리 낱말 흰 굵게(4·7·10번과 같은 규칙)
 }
 DRAW.video = (s, ed, t) => drawVideo(s, ed, t);
 
@@ -2422,83 +2634,60 @@ if (!CAP15) throw new Error('exp_children.json cap_policy 에 limit/1.5 가 없�
 const CAP_HIT_PCT = CAP15.legit_beneficiaries_hit_pct; // 26.0
 const CAP_1IN = Math.round(100 / CAP_HIT_PCT); // 4집 중 1집
 must(CAP_HIT_PCT >= 20 && CAP15.legit_payments_rejected_pct > 1, '결제 차단은 정상 가구 5집 중 1집 이상이 거절돼 기각');
-DRAW.ai10 = (s) => {
-  header(s, 'AI 부정탐지', '가짜 한 달로 시험하고, 따로 만든 문제로 다시 쟀습니다');
-  const lw = 5.25;
-  card(s, 0.55, 1.42, lw, 0.5, { fill: { color: C.soft }, line: { color: C.soft, width: 0 } });
-  text(s, '장부는 카드깡을 못 막음 → 그래서 AI', { x: 0.75, y: 1.42, w: lw - 0.4, h: 0.5, fontSize: 16, bold: true, color: C.accent, valign: 'middle' });
-  const pr = [['가게를 판정 · 개인정보 더 안 모음', 3.55], ['정지는 사람이', 1.6]];
-  let px = 0.55;
-  pr.forEach(([p, w]) => { chip(s, px, 2.0, w, 0.42, p, C.blueSoft, C.blue, { fontSize: 15 }); px += w + 0.1; });
-  text(s, [{ text: '방법  ', options: { bold: true, color: C.blue } }, { text: '같은 업종 가게와 비교해 튀는 정도로', options: { color: C.ink, breakLine: true } }, { text: '순위(Isolation Forest) · 읽을 수 있는 이유가 붙은 것만 권고', options: { color: C.ink } }],
-    { x: 0.55, y: 2.52, w: lw, h: 0.6, fontSize: 14, lineSpacingMultiple: 1.0 }); // '정도로' 뒤에서 끊음 — 모델 이름(Isolation Forest)을 넣고도 2줄('이상 점수'까지 붙이면 셋째 줄이 아래 상자에 닿는다)
-  // 쓴 데이터 3겹 (A1 — 외부·공개 데이터를 어디에 썼나. 숫자는 docs/ai/*.json)
-  card(s, 0.55, 3.18, lw, 2.18, { fill: { color: C.blueSoft }, line: { color: C.blueSoft, width: 0 } });
-  // 머리(①②③)는 제 줄에 — 본문이 '급식카드 / 조사' · '다른 / 도메인이라' · '오른쪽 / 표를 잼'처럼 갈리지 않게(글자는 그대로)
-  // 제목 뒤 6pt · ②③ 앞 4pt 문단 간격 — 제목이 제목으로, 세 겹이 세 덩어리로 읽히게(상자 2.18in 안 여유 ≈0.35in 중 0.19in 씀)
-  text(s, [
-    { text: '쓴 데이터 3겹', options: { bold: true, color: C.blue, fontSize: 15, breakLine: true, paraSpaceAfter: 6 } },
-    { text: '① 공개 데이터', options: { bold: true, color: C.blue, breakLine: true } },
-    { text: `대구 가맹점 ${DAEGU_SHOPS}곳 · 정부 급식카드 조사 —`, options: { color: C.ink, breakLine: true } },
-    { text: '가짜 데이터가 현실과 어디서 다른지(B24)', options: { color: C.ink, breakLine: true } },
-    { text: `② 라벨 있는 공개 사기 데이터 ${X_FAMILIES}종`, options: { bold: true, color: C.blue, breakLine: true, paraSpaceBefore: 4 } },
-    { text: '방법만 점검 · 다른 도메인이라 우리 성능 아님(B24)', options: { color: C.ink, breakLine: true } },
-    { text: `③ 가상 가게 ${N_SIM_SHOPS}곳의 한 달 × ${SEEDS}`, options: { bold: true, color: C.blue, breakLine: true, paraSpaceBefore: 4 } },
-    { text: `부정 ${korN(AIM.patterns.length)}을 심어 오른쪽 표를 잼(수법은 팀이 가정)`, options: { color: C.ink } },
-  ], { x: 0.75, y: 3.22, w: lw - 0.4, h: 2.10, fontSize: 14, valign: 'middle', lineSpacingMultiple: 1.0 });
-  // 이 장의 빨간 단서 상자는 이것 하나(빨강 = 위 문제 띠 · 이 상자 · 표에서 대본이 '모자람'으로 읽는 두 칸)
-  s.addShape('roundRect', { x: 0.55, y: 5.44, w: lw, h: 0.78, fill: { color: C.soft }, line: { color: C.accent, width: 2 }, rectRadius: RADIUS.card });
-  text(s, [{ text: CIRCULAR, options: { bold: true, fontSize: 16, breakLine: true } }, { text: '자동 차단이 아니라 담당자가 볼 목록으로만', options: { bold: false, fontSize: 14 } }],
-    { x: 0.72, y: 5.44, w: lw - 0.3, h: 0.78, fontSize: 14, color: C.accent, valign: 'middle', lineSpacingMultiple: 1.05 });
-  // 숨김 10%의 정지 권고가 무엇이었나(docs/ai/ablation_if.json camo_10_suspend_breakdown) — 예전 줄 '기본(포화)은 기존 집계와 같음'은 표의 기본 열과 같아 바꿨다(노트에 남김)
-  const bp = ABL_BRK.current_suspend_by_pattern;
-  text(s, [
-    { text: `숨기고 10분의 1의 정지 권고 ${ST10_REC}건은 모두 월말 몰아 쓰기`, options: { bold: true, color: C.ink, breakLine: true } }, // 결과라 ink(단서 빨강과 구분)
-    { text: `카드깡 ${bp.card_cashing[0]}/${bp.card_cashing[1]} · 쪼개기 ${bp.split_payment[0]}/${bp.split_payment[1]} — 남은 돈을 다 쓰게 심은 탓`, options: { color: C.muted } },
-  ], { x: 0.55, y: 6.3, w: lw, h: 0.6, fontSize: 14, valign: 'middle', lineSpacingMultiple: 1.0 });
-  // 오른쪽 — 표준 지표 표 (docs/ai/metrics.json · redteam.json). 레드팀 열도 합성 열과 같은 모집단 A(판정 대상)
-  const rx = 6.0, rw = 6.78;
-  whiteCard(s, rx, 1.42, rw, 5.46);
-  text(s, [{ text: '표준 지표  ', options: { bold: true, color: C.blue } }, { text: `합성 데이터 기준 · 가맹점-월 · 한 달 × ${SEEDS}`, options: { color: C.muted, bold: false } }],
-    { x: rx + 0.2, y: 1.5, w: rw - 0.4, h: 0.38, fontSize: 14, valign: 'middle' });
-  const cols = [AM_BASE, AM_C50, AM_C10, RT_BA];
+// 8번 표(표준 지표 네 열)를 글로 — 리디자인에서 표는 화면에서 빼고 노트에 두며 화면은 'B23' 을 가리킨다(전체 표 · 95% 구간 · 혼동행렬)
+const AI10_COLS = () => [AM_BASE, AM_C50, AM_C10, RT_BA];
+const AI10_TABLE_TEXT = () => {
+  const cols = AI10_COLS(), names = ['기본(포화)', '숨기고 절반', '숨기고 10분의 1', `따로 만든 새 수법 ${RT_N}종`];
   const negOf = (c, k) => op(c, k).fp + op(c, k).tn;
-  const grey = (t) => ({ t, o: { color: C.muted } });
-  // 대본이 읽는 세 칸만 강조 — 대본이 '모자람'으로 읽는 28/120(정지 권고·부정 · 숨기고 10분의 1) · 60/120(검토 목록·부정 · 새 수법)은 ANS_RED(B16 과 같은 색),
-  // 0.77(PR AUC · 숨기고 10분의 1)은 성과도 문제도 아닌 '읽는 값'이라 중립(굵은 ink · 회색 면) — 해결 파랑을 쓰지 않는다
-  const hi = { 'PR AUC(AP)\n(95% 구간)': [2], '정지 권고·부정': [2], '검토 목록·부정': [3] };
-  const ANS_NEUTRAL = { bold: true, color: C.ink, fill: { color: C.gray } };
-  const cellR = (label, c, i, t) => (i === 0 ? grey(t) : (hi[label] || []).includes(i)
-    ? { t, o: label.startsWith('PR') ? Object.assign({}, ANS_NEUTRAL) : Object.assign({}, ANS_RED, { fontSize: 16 }) } : t);
-  const ci2 = (L, i) => (i >= 2 ? `${f2(L.ap)}\n(${f2(L.ap_ci[0])}–${f2(L.ap_ci[1])})` : f2(L.ap));
-  const rows = [
-    [`운영 순서\n양성 ${FRAUD_PER_MONTH}/${SCORED_PER_MONTH}곳`, '기본\n(포화)', '숨기고\n절반', '숨기고\n10분의 1', `따로 만든\n새 수법 ${RT_N}종`],
-    ['ROC AUC', ...cols.map((c, i) => cellR('ROC AUC', c, i, f2(lvl(c).roc)))],
-    ['PR AUC(AP)\n(95% 구간)', ...cols.map((c, i) => cellR('PR AUC(AP)\n(95% 구간)', c, i, ci2(lvl(c), i)))],
-    ['정지 권고·부정', ...cols.map((c, i) => cellR('정지 권고·부정', c, i, `${op(c, 'suspend').tp}/${op(c, 'suspend').tp + op(c, 'suspend').fn}`))],
-    ['정지 권고·정상', ...cols.map((c, i) => cellR('정지 권고·정상', c, i, `${op(c, 'suspend').fp}/${fmt(negOf(c, 'suspend'))}`))],
-    ['검토 목록·부정', ...cols.map((c, i) => cellR('검토 목록·부정', c, i, `${op(c, 'review').tp}/${op(c, 'review').tp + op(c, 'review').fn}`))],
-    ['검토 목록·정상', ...cols.map((c, i) => cellR('검토 목록·정상', c, i, `${op(c, 'review').fp}/${fmt(negOf(c, 'review'))}`))],
-  ];
-  const c3 = { align: 'center' };
-  smallTable(s, rows, { fs: 14, hfs: 14, colOpts: { 0: { bold: true, fontSize: 14 }, 1: c3, 2: c3, 3: c3, 4: c3 }, // 레드팀 열도 ink — 빨강은 단서에만
-    // '숨기고 10분의 1' 열을 0.12in 넓힘 — 굵은 '(0.74–0.81)'이 한 줄에 들어가게(첫 열·마지막 열에서 덜어 냄)
-    // 줄 높이 0.4 → 0.36 · 두 줄 머리 0.6 → 0.56(14pt 한 줄 0.23in + 여백 0.06 안) — 아래 상자에 여덟 줄 자리를 준다
-    table: { x: rx + 0.12, y: 1.92, w: rw - 0.24, colW: [1.54, 1.02, 1.08, 1.48, 1.42], rowH: [0.56, 0.36, 0.56, 0.36, 0.36, 0.36, 0.36] } }); // 아래 끝 약 4.84
-  must(cols.every((c) => op(c, 'suspend').fp === 0), '8번 표: 네 열 모두 정상 가게 정지 권고 0');
-  must(RT_BA.unscored.pos === 0, '8번 표: 레드팀 모집단 A — 판정 보류된 양성이 없다(보류 = 놓침이 없음)');
-  // 표 아래 — 각주(분수 = 재현율·오탐) · AI(이상치 모델)의 몫은 IF 를 뺀 비교(ablation_if.json)와 유병률 민감도(metrics.json)로 ·
-  // 예전 '규칙 점수만 0.29 · AI 점수만 0.90' 두 줄은 뺐다(운영 순서 0.77 과 다른 셈이라 섞어 읽혔음 — 그 표는 B15·B23, 규칙 점수만은 B15 표) · 레드팀 줄에 경계 사례를 뺀 집계
-  text(s, [
-    { text: `PR AUC = AP(무작위 ${f2(PR_BASE_LO)}~${f2(PR_BASE_HI)}) · 분수 = 잡은 부정/전체(재현율) · 잘못 올린 정상/전체(오탐) · 검토 목록 = 확인 필요 이상`, options: { color: C.muted, fontSize: 14, breakLine: true } }, // 본문 하한 14pt
-    { text: 'AI(이상치 모델)의 몫  ', options: { bold: true, color: C.blue } },
-    { text: `IF를 빼면 정지 권고는 ${ABL_N}개 조건 모두 그대로 · 순위 PR AUC는 숨긴 조건 ${f2(ABL_AP10[0])} → ${f2(ABL_AP10[1])}(B15)`, options: { color: C.ink, breakLine: true } },
-    { text: `유병률 ${FRAUD_PER_MONTH}/${SCORED_PER_MONTH}→1/${SCORED_PER_MONTH}곳이면 ${f2(lvl(AM_C10).ap)} → ${f2(PS10['level:ap'].mean)}(Q30) · AI 점수만 ${f2(AM_C10.auc.anomaly_pct.ap)} — 운영 순서가 낮은 이유는 Q27`, options: { color: C.ink, breakLine: true } },
-    { text: '오른쪽 열  ', options: { bold: true, color: C.blue } },
-    { text: `블라인드 레드팀(패턴 설계자가 특징을 보지 않음 · 별도 AI 세션) — 잡힌 둘은 부록에 드러난 축, 경계 사례를 빼면 ${korN(RT_N_STRICT)} 중 ${korN(RT_HIT_STRICT)}(B25)`, options: { color: C.ink } },
-  ], { x: rx + 0.2, y: 4.96, w: rw - 0.4, h: 1.88, fontSize: 14, valign: 'top', lineSpacingMultiple: 1.0 }); // 표 아래 끝(약 4.84)과 0.12in 띄움 · 아래 끝 6.84(카드 6.88 안)
+  return cols.map((c, i) => `${names[i]}: ROC AUC ${f2(lvl(c).roc)} · PR AUC(AP) ${f2(lvl(c).ap)}${i >= 2 ? `(95% 구간 ${f2(lvl(c).ap_ci[0])}–${f2(lvl(c).ap_ci[1])})` : ''} · 정지 권고 부정 ${op(c, 'suspend').tp}/${op(c, 'suspend').tp + op(c, 'suspend').fn} · 정상 ${op(c, 'suspend').fp}/${fmt(negOf(c, 'suspend'))} · 검토 목록 부정 ${op(c, 'review').tp}/${op(c, 'review').tp + op(c, 'review').fn} · 정상 ${op(c, 'review').fp}/${fmt(negOf(c, 'review'))}`).join(' / ');
 };
-
+// 리디자인(2026-10): 어두운 장 — 2줄 머리말 + 왼쪽 막대 그래프(숨기면 정지 권고가 어디까지 — 10% 막대만 민트) + 오른쪽 KPI 셋(대본이 읽는 0.77 · 28/120 · 60/120) +
+// 쓴 데이터 한 줄 + 단서 덩어리(실제 성능 아님 · 담당자가 볼 목록으로만 · 합성 데이터 기준 · 외부 데이터는 방법만). 표준 지표 표 전체는 노트와 B23
+DRAW.ai10 = (s) => {
+  const t = darkSlide(s);
+  headline2(s, '장부 규칙이 못 막는 카드깡 — 가게를 판정하고, 정지는 사람이 누릅니다', '가짜 한 달로 시험하고, 따로 만든 문제로 다시 쟀습니다',
+    { kicker: 'AI 부정탐지', keyword: '따로 만든 문제' });
+  // 원칙·방법 칩 셋(글자는 그대로 — 모델 이름은 B15·Q6)
+  const chips = ['가게를 판정 · 개인정보 더 안 모음', '같은 업종보다 튀는 정도로 순위 · 이유가 붙은 것만 권고', '정지는 사람이'];
+  const cws = [3.55, 5.58, 2.3], cgap = 0.2; // 합 11.83 = G.w — 칩 줄이 막대·타일·캡션과 같은 왼쪽(G.x)에서 시작해 G.right 에서 끝난다
+  must(Math.abs(cws.reduce((a, b) => a + b, 0) + cgap * 2 - G.w) < 0.01, '8번 칩 너비 합 = 그림 띠 너비');
+  let cx = G.x;
+  chips.forEach((c, i) => { chipDark(s, cx, 2.2, cws[i], 0.38, c, { tone: i === 2 ? 'mint' : undefined }); cx += cws[i] + cgap; });
+  // 왼쪽 — 숨기면 어디까지 잡히나(fraud_eval.json stress_camouflaged) · 10% 막대 = 대본이 읽는 28건
+  // 막대 그래프는 타일보다 0.5in 높게(수정 2차 — 그림 높이 0.64→1.14in, 120건 막대가 옆 KPI 숫자보다 작지 않게) · KPI 타일 셋은 2.32 그대로
+  const lx = G.x, lw = 5.0, by = 2.7, bh = 2.32, ch = bh + 0.5;
+  statBars(s, lx, by, lw, ch, STRESS.map((r) => ({ label: r.label, value: r.value, key: r.label === '10%' })),
+    { title: `< 정상 손님 속에 숨기고 부정 규모를 줄이면 >\n정지 권고(${FR_ALL}건 중)`, titleH: 0.56, max: FR_ALL, fmt: (v) => `${v}건`, note: '막대 아래 % = 남긴 부정 규모' });
+  // 오른쪽 — KPI 셋(합성 데이터 · 가맹점-월 · 한 달 × 30 — 표의 세 칸)
+  // 수정 3차: 타일은 막대 그래프보다 0.18in 더 높게(2.7~5.2 — 작은 줄 칸 0.84→1.02in · 넉 줄이 바닥에 닿지 않게) · '쓴 데이터' 줄(5.64)과 캡션 띠(6.38)는 그대로
+  const rx = lx + lw + 0.45, rw = G.right - rx, kw = (rw - 2 * 0.2) / 3, ky = by, kh = bh + 0.18;
+  const ci = lvl(AM_C10).ap_ci;
+  // 첫 타일 작은 줄(수정 2차): 95% 구간 + 유병률 단서(0.77 → 0.61, Q30 — B23 에는 없는 값) + 'AI 점수만'(Q6 메모가 "8번 … 'AI 점수만 0.90'" 으로 가리키는 값 · Q27) — 1차에서 노트로만 갔던 둘을 화면에 되살림
+  // 수정 3차: 줄은 직접 끊는다(낱말이 줄 사이에서 갈리지 않게 — 넉 줄, 가장 긴 줄 ≈1.56in < 1.75in Noto 기준) · 0.77 이 전제하는 유병률(4/110 — 기본 집계 · Q30)을 '4→1/110' 로 되살림
+  const kpi1Sub = `95% 구간 ${f2(ci[0])}–${f2(ci[1])}\n유병률 ${FRAUD_PER_MONTH}→1/${SCORED_PER_MONTH}이면\n${f2(PS10['level:ap'].mean)}(Q30)\nAI 점수만 ${f2(AM_C10.auc.anomaly_pct.ap)}(Q27)`;
+  must(/AI 점수만/.test(kpi1Sub) && /유병률/.test(kpi1Sub), '8번: Q6 메모가 가리키는 AI 점수만 값과 유병률 단서가 화면에 있다');
+  kpiTile(s, rx, ky, kw, kh, f2(lvl(AM_C10).ap), 'PR AUC\n숨기고 10분의 1', { sub: kpi1Sub });
+  kpiTile(s, rx + kw + 0.2, ky, kw, kh, `${op(AM_C10, 'suspend').tp}/${op(AM_C10, 'suspend').tp + op(AM_C10, 'suspend').fn}`, '정지 권고\n숨기고 10분의 1', { sub: '모두 월말 몰아 쓰기' });
+  // 셋째 타일 작은 줄: 경계 사례 단서(잡힌 둘 중 하나는 경계 — 빼면 셋 중 하나 · B25)를 화면에 남긴다(수정 2차)
+  // 수정 3차: 블라인드 단서('패턴 설계자가 특징을 보지 않음' → '특징 안 본')를 화면에 되살리고 줄을 직접 끊는다(세 줄 · '세션' 한 낱말이 홀로 남지 않게 · B25 에 원문)
+  kpiTile(s, rx + 2 * (kw + 0.2), ky, kw, kh, `${op(RT_BA, 'review').tp}/${op(RT_BA, 'review').tp + op(RT_BA, 'review').fn}`, `검토 목록\n새 수법 ${RT_N}종`, { sub: `${korN(RT_N)} 중 ${korN(RT_HIT)}(경계 사례 빼면\n${korN(RT_N_STRICT)} 중 ${korN(RT_HIT_STRICT)})\n특징 안 본 별도 AI 세션` });
+  must(op(AM_C10, 'suspend').tp === ST10_REC && op(RT_BA, 'review').tp === RT_HIT * 30 && op(RT_BA, 'review').tp + op(RT_BA, 'review').fn === FR_ALL, '8번 KPI: 28/120 · 60/120 — 대본과 같은 값');
+  // 쓴 데이터 3겹 — 한 줄(A1 — 숫자는 docs/ai/*.json). 어디에 어떻게 썼는지(B24 · 다른 도메인 · 수법은 팀이 가정)는 아래 단서 덩어리에. 머리 낱말은 흰 굵게(4·7·10번과 같은 규칙)
+  text(s, [
+    { text: '쓴 데이터  ', options: { bold: true, color: t.hi } },
+    { text: `공개 데이터 · 라벨 있는 공개 사기 데이터 ${X_FAMILIES}종(방법만 점검) · 가상 가게 ${N_SIM_SHOPS}곳의 한 달 × ${SEEDS}(부정 ${korN(AIM.patterns.length)}을 심음)`, options: {} },
+  ], { x: G.x, y: by + ch + 0.12, w: G.w, h: 0.7, fontSize: TS.label, color: t.body, valign: 'top', lineSpacingMultiple: 1.12 }); // 5.64~ — 캡션 띠(6.38) 위
+  // 단서 덩어리(두 줄 · 자리는 G.captionY) — 이 장의 정직 표기는 모두 여기(빨간 글자는 '실제 성능 아님' 하나). 수정 1차(2026-10): KPI 타일·'쓴 데이터' 줄과 겹치던 문구(월말 몰아 쓰기 · 한 달 × 30)는 뺐고,
+  // 기본 조건의 AUC 는 metrics.json 에서 읽는다(must 로 포화 확인). 표 가리킴은 실제 자리대로 — 기본·숨김 열은 B23, 새 수법 열(0.90 · 0.52 · 9/120 · 60/120)은 B25, 숨김 10% 수법별 건수(카드깡·쪼개기)는 B16, 95% 구간·검토 정상 50/3,086 은 노트
+  captionLine(s, [
+    `${CIRCULAR} · 수법은 팀이 가정 · 자동 차단이 아니라 담당자가 볼 목록으로만 · 기본 조건은 포화(AUC ${f2(lvl(AM_BASE).roc)})라 하한 확인일 뿐`,
+    `모두 합성 데이터 기준 · 공개 데이터(대구 가맹점 ${DAEGU_SHOPS}곳 · 정부 급식카드 조사)는 가짜 데이터가 현실과 어디서 다른지 보는 데(B24)`,
+    `외부 사기 데이터 ${X_FAMILIES}종은 다른 도메인이라 우리 성능 아님(B24) · 전체 표 B23(기본·숨김)·B25(새 수법 ${RT_N}종) · 숨김 10% 수법별 B16 · 이상치 모델 몫 B15`,
+  ], { marks: [['실제 성능 아님', { color: t.red, bold: true }]] });
+  must(lvl(AM_BASE).roc >= 0.995 && lvl(AM_BASE).ap >= 0.995, '8번 캡션: 기본 조건이 포화(AUC ≈ 1.00)');
+  must(AI10_COLS().every((c) => op(c, 'suspend').fp === 0), '8번 표: 네 열 모두 정상 가게 정지 권고 0');
+  must(RT_BA.unscored.pos === 0, '8번 표: 레드팀 모집단 A — 판정 보류된 양성이 없다(보류 = 놓침이 없음)');
+};
 // 아직 부족한 점 — 칸마다 제목 + 한두 줄 + 고칠 방법 (세부는 대본·노트·보조 B5·B6·B7·B18)
 const LIMITS15 = [
   { h: '장부에 남는 것', b: '이름·소득은 없음.\n지갑 번호별 지원 금액·결제한 가게·시각은 남음', fix: '기간마다 새 지갑 번호 · 법률 검토' },
@@ -2506,43 +2695,66 @@ const LIMITS15 = [
   { h: 'AI 수치', b: '가짜 데이터, 우리가 낸 문제로 잰 값.\n실제 성능은 아직 모름', fix: '실제 결제 데이터 · 외부인이 낸 문제로 다시 시험' },
   { h: '시연용 · 아직 안 해 본 것', b: '자격 판정·금액은 시연용. 아이 혼자 결제는 설계 전.\n가게 정산·잔액 회수는 시험용 블록체인에서 안 해 봄', fix: '실제 기관 연계 · 장부를 새로 올린 뒤 실행' },
 ];
-// 10분판 — 합본 브랜치의 사실(지갑 열쇠 보관 · 장부 권한 · 소명 접수 칸 · 공개 시연 서버). 근거: README '무엇이 실제이고 무엇이 모의인가' · ARCHITECTURE L1·L2·L3
+// 10분판(리디자인 2026-10) — 합본 브랜치의 사실(지갑 열쇠 보관 · 장부 권한 · 소명 접수 칸 · 공개 시연 서버). 근거: README '무엇이 실제이고 무엇이 모의인가' · ARCHITECTURE L1·L2·L3
+// 칸의 글(b)은 대본·질의응답이 읽는 문장만(①~④ 번호는 Q&A 가 '9번 ②·④'로 가리킨다) · 나머지 단서(영상 ③ 재연결 함수 · 시험망 계정 분리 · 폐기 확인 앱에만 ·
+// 복지 목록 샘플 · 옛 시연 화면 열쇠 · 시험망 정산 날짜 · 공개 서버 로컬 장부·메모리 초기화)는 같은 장 아래 캡션 띠(LIMITS10_CAPTION) — 화면에서 빠진 것은 없다
+// w: 칸 너비(②·④ 는 고칠 방법·본문이 길어 넓게) · fixLines: '고칠 방법' 줄 수(16pt — 칸 아래 점선 위 높이, LibreOffice(Noto Sans CJK · 약 10% 넓음) 렌더 기준으로 센다)
 const LIMITS10 = [
-  { h: '장부에 남는 것', b: '이름·소득은 없음.\n지갑 번호별 지원 금액·결제한 가게·시각은 남음', fix: '기간마다 새 지갑 번호 · 법률 검토' },
-  { h: '은행 혼자 되돌리기', b: `은행이 남은 지원금을 다른 증명에 옮겨 붙이면 구청이 끝낸 가정도 다시 결제됨(영상 ③과 같은 재연결 함수).\n${RF.ok ? `시험망은 ${RF_MMDD}에 서구청 폐기 계정만 분리 — ${RF_STILL} · ` : '장부 권한은 은행 계정 하나 · '}재연결 전 폐기 확인은 앱에만`,
-    // 고칠 설계(design_bank_hole.json — 계약 코드는 그대로): 구청 승인 서명 = C1 · 폐기 확인 = C2 · 기관별 열쇠는 완료 조건(B5 — 범위 밖의 멀티시그와 별개, C3 은 가게 등록 대구시라 여기 이름 붙이지 않는다)
-    // 가스는 C1 서명 확인 몫이고 로컬 시험 사본 추정(결제 그대로 · 지급·재연결 +4~7%) — '추정'을 본편에도 남긴다 · 두 줄(fixLines)
-    fix: `구청 승인 서명(지급·재연결 가스 ${BH_GAS_SPAN} 추정) · 폐기 확인 · 기관별 열쇠 — 시험 ${BH_XFAIL}개로 고정`, fixLines: 2 },
-  { h: 'AI 수치', b: '합성 데이터, 우리가 낸 문제로 잰 값 · 실제 성능은 아직 모름.\n복지서비스 목록은 샘플, 매칭 품질은 평가 전', fix: '대구로 반출본(가명·집계) · 외부인 문제로 재시험' },
-  // 잔액 회수(사업 종료 뒤 소각)는 로컬 장부에서 돌렸고(tests/e2e/test_full_flow.py 16단계) 시험망에서는 미실행 — '미실행' 낱말은 MARKS10 강조
-  { h: '시연용 · 아직 안 해 본 것', b: `자격 판정·금액은 시연용 · 아이 혼자 결제는 설계 전 · 옛 시연 화면은 지갑 열쇠를 서버에 둠.\n${RF.ok ? `시험망 정산은 ${RF_MMDD}에 1건, 잔액 회수(소각)는 로컬만, 시험망 미실행` : '정산·잔액 회수(소각)는 로컬만, 시험망 미실행'} · 소명은 콘솔 접수 칸(절차 검증 전) · 공개 서버는 로컬 장부, 기관 기록은 메모리(매일 ${String(PUB.resetHour).padStart(2, '0')}시 초기화)`, fix: '실제 기관 연계 · 기록 보존 · 장부를 새로 올려 실행' }, // 15pt 다섯 줄 안 — '은행 콘솔'·'공개 시연 서버'는 '콘솔'·'공개 서버'로 줄임(4번 띠와 같은 말)
+  { h: '① 장부에 남는 것', w: 2.3, b: '이름·소득은 없음.\n지갑 번호별 지원 금액·결제한 가게·시각은 남음', fix: '기간마다 새 지갑 번호 · 법률 검토', fixLines: 3 },
+  // 고칠 설계(design_bank_hole.json — 계약 코드는 그대로): 구청 승인 서명 = C1 · 폐기 확인 = C2 · 기관별 열쇠는 완료 조건(B5 — 범위 밖의 멀티시그와 별개, C3 은 가게 등록 대구시라 여기 이름 붙이지 않는다)
+  // 가스는 C1 서명 확인 몫이고 로컬 시험 사본 추정(결제 그대로 · 지급·재연결 +4~7%) — '추정'을 본편에도 남긴다. key: 5번 대본이 '9번'으로 예고하는 구멍이라 민트 테두리
+  { h: '② 은행 혼자 되돌리기', w: 3.1, key: true, b: '은행이 남은 지원금을 다른 증명에 옮겨 붙이면 구청이 끝낸 가정도 다시 결제됨',
+    fix: `구청 승인 서명(지급·재연결 가스 ${BH_GAS_SPAN} 추정) · 폐기 확인 · 기관별 열쇠 — 시험 ${BH_XFAIL}개로 고정`, fixLines: 4 },
+  { h: '③ AI 수치', w: 2.3, b: '합성 데이터, 우리가 낸 문제로 잰 값 · 실제 성능은 아직 모름', fix: '대구로 반출본(가명·집계) · 외부인 문제로 재시험', fixLines: 4 },
+  // 잔액 회수(사업 종료 뒤 소각)는 로컬 장부에서 돌렸고(tests/e2e/test_full_flow.py 16단계) 시험망에서는 미실행 — '미실행' 낱말은 MARKS10 강조. 정산 날짜(RF_MMDD)는 캡션 띠
+  { h: '④ 시연용 · 아직', w: 3.5, b: `자격 판정·금액은 시연용 · 아이 혼자 결제는 설계 전 · ${RF.ok ? '시험망 정산 1건 · 잔액 회수(소각)는 로컬만, 시험망 미실행' : '정산·잔액 회수(소각)는 로컬만, 시험망 미실행'} · 소명은 콘솔 접수 칸(절차 검증 전)`, fix: '실제 기관 연계 · 기록 보존 · 장부를 새로 올려 실행', fixLines: 2 },
 ];
+// 9번 캡션 띠(12.5pt · 한 덩어리가 두세 줄로 흐름) — 칸에서 뺀 단서 전부 + 보조 가리킴. '아직 한 계정'은 붙는 공백(U+00A0 — 줄 끝에서 갈리지 않게, 글자는 그대로)
+// 수정 1차(2026-10): 줄마다 끊던 네 항목을 ' · ' 로 이어 한 덩어리로, 보조 가리킴은 번호만(보조 제목 넷은 B5~B18 머리에 있다)
+const LIMITS10_CAPTION = (ed) => [[
+  `② 영상 ③과 같은 재연결 함수 · ${RF.ok ? `시험망은 ${RF_MMDD}에 서구청 폐기 계정만 분리 — ${RF_STILL.replace('아직 한 계정', '아직 한 계정')}` : '장부 권한은 은행 계정 하나'} · 재연결 전 폐기 확인은 앱에만`,
+  '③ 복지서비스 목록은 샘플, 매칭 품질은 평가 전',
+  `④ 옛 시연 화면은 지갑 열쇠를 서버에 둠${RF.ok ? ` · 시험망 정산은 ${RF_MMDD}에 1건` : ''} · 공개 서버는 로컬 장부, 기관 기록은 메모리(매일 ${String(PUB.resetHour).padStart(2, '0')}시 초기화)`,
+  `자세히 B5·B6·B7·B18(${ed.N + 5}·${ed.N + 6}·${ed.N + 7}·${ed.N + 18}번)`,
+].join(' · ')];
+// 15분판 — 예전 밝은 네 칸 그대로
 function drawLimits(s, items, fs) {
   header(s, '아직 부족한 점', '숨기지 않고, 고칠 방법과 함께 말씀드립니다');
-  // 10분판(fs ≤ 14) — 본문·고칠 방법 15pt, 칸마다 '모자란 곳' 낱말만 굵은 빨강(글자는 그대로). 15분판(16.5)은 예전 그대로
-  // 10분판 칸은 위 1.40 · 사이 0.12 · 높이 2.715(아래 끝 6.95) — 15pt 다섯 줄(④)이 맑은 고딕의 큰 줄 높이에서도 구분선 위에 들어가게
-  const v10 = fs <= 14;
-  const w = 6.04, h = v10 ? 2.715 : 2.48, top = v10 ? 1.40 : 1.45, gap = v10 ? 0.12 : 0.14;
-  const MARKS10 = [['지갑 번호별 지원 금액·결제한 가게·시각은 남음'], ['다시 결제됨'], ['실제 성능은 아직 모름'], ['시연용', '미실행']];
-  // 줄 끝에서 갈리면 어색한 낱말 묶음 — 이 자리에서만(RF_STILL 등 공용 문구는 그대로): '아직 한 계정'은 붙는 공백(U+00A0),
-  // '옛 시연 / 화면은'은 LibreOffice 가 붙는 공백에서도 끊어 그 앞(' · ' 뒤)에서 줄을 바꾼다(공백 하나가 줄바꿈으로 — 글자는 그대로)
-  const keep = (t) => t.replace(' · 옛 시연 화면은', ' ·\n옛 시연 화면은').replace('아직 한 계정', '아직\u00a0한\u00a0계정');
-  if (v10) must(items.every((it, i) => (MARKS10[i] || []).every((n) => keep(it.b).includes(n))), '9번 강조 낱말이 칸 본문에 그대로 있다');
+  const w = 6.04, h = 2.48, top = 1.45, gap = 0.14;
   items.forEach((it, i) => {
     const x = 0.55 + (i % 2) * (w + 0.15), y = top + Math.floor(i / 2) * (h + gap);
     card(s, x, y, w, h);
     circleGlyph(s, x + 0.25, y + 0.2, 0.44, String(i + 1), C.accent, C.white, 15);
     text(s, it.h, { x: x + 0.85, y: y + 0.18, w: w - 1.1, h: 0.48, fontSize: 19, bold: true, valign: 'middle' });
-    // 고칠 방법이 두 줄(fixLines 2 — 10분판 ②)이면 구분선을 0.3in 올리고 본문 칸을 그만큼 줄인다(② 본문은 네 줄이라 여유 있음)
-    const fx = v10 && it.fixLines === 2 ? 0.3 : 0;
-    if (v10) text(s, hl(keep(it.b), MARKS10[i].map((n) => [n, { bold: true, color: C.accent }]), { color: C.ink }), { x: x + 0.3, y: y + 0.72, w: w - 0.5, h: h - 1.24 - fx, fontSize: 15, color: C.ink, lineSpacingMultiple: 1.05 });
-    else text(s, it.b, { x: x + 0.3, y: y + 0.72, w: w - 0.5, h: h - 1.24, fontSize: fs, color: C.ink, lineSpacingMultiple: fs <= 14 ? 1.04 : 1.12 });
-    rect(s, x + 0.3, y + h - 0.5 - fx, w - 0.6, 0.015, v10 ? C.edge : C.line);
-    text(s, [{ text: '고칠 방법  ', options: { bold: true, color: C.blue } }, { text: it.fix, options: { color: C.blue } }], { x: x + 0.3, y: y + h - 0.48 - fx, w: v10 ? w - 0.45 : w - 0.55, h: 0.44 + fx, fontSize: v10 ? 15 : fs < 14 ? 13 : fs < 16 ? 14 : 15, valign: 'middle', lineSpacingMultiple: 1.0 }); // 10분판: 칸 오른쪽 끝 0.15in 앞까지(한 줄 여유)
+    text(s, it.b, { x: x + 0.3, y: y + 0.72, w: w - 0.5, h: h - 1.24, fontSize: fs, color: C.ink, lineSpacingMultiple: 1.12 });
+    rect(s, x + 0.3, y + h - 0.5, w - 0.6, 0.015, C.line);
+    text(s, [{ text: '고칠 방법  ', options: { bold: true, color: C.blue } }, { text: it.fix, options: { color: C.blue } }], { x: x + 0.3, y: y + h - 0.48, w: w - 0.55, h: 0.44, fontSize: 15, valign: 'middle', lineSpacingMultiple: 1.0 });
   });
 }
+// 10분판(리디자인) — 어두운 장: 2줄 머리말 + 카드 넷(cards3 · ②·④ 넓게) — 칸마다 '모자란 곳' 낱말만 redOnDark(이 장만 빨강 넷 — 주제가 '부족한 점'), 칸 아래 점선 위 '고칠 방법'(민트 머리 + 16pt)
+function drawLimits10(s, ed) {
+  const t = darkSlide(s);
+  headline2(s, '아직 부족한 점 넷 — 숨기지 않고,', '고칠 방법과 함께 말씀드립니다', { kicker: '아직 부족한 점', keyword: '고칠 방법' });
+  const MARKS10 = [['지갑 번호별 지원 금액·결제한 가게·시각은 남음'], ['다시 결제됨'], ['실제 성능은 아직 모름'], ['시연용', '미실행']];
+  must(LIMITS10.every((it, i) => MARKS10[i].every((n) => it.b.includes(n))), '9번 강조 낱말이 칸 본문에 그대로 있다');
+  must(LIMITS10.every((it) => /^[①②③④] /.test(it.h)) && /아이 혼자 결제는 설계 전/.test(LIMITS10[3].b) && /절차 검증 전/.test(LIMITS10[3].b) && /\+\d+~\d+%/.test(LIMITS10[1].fix), '9번: Q&A 가 가리키는 ①~④ 번호 · ④ 설계 전·절차 검증 전 · ② 가스 범위가 칸에 있다');
+  const y = G.bodyY, h = 3.88, gap = 0.2, lineH = TS.cardBody * 1.12 * 1.2 / 72; // 칸 2.2~6.08(수정 3차: 윗선을 4·5·8·10번과 같은 2.2 로) — 캡션 띠(6.2~ · 아래 맞춤 두세 줄) 위
+  must(Math.abs(LIMITS10.reduce((a, it) => a + it.w, 0) + gap * (LIMITS10.length - 1) - G.w) < 0.05, '9번 칸 너비 합 = 그림 띠 너비');
+  // '고칠 방법' 칸 높이는 네 칸 공통(가장 긴 fixLines 기준 — 수정 2차: 점선이 칸마다 다른 높이에 있던 것을 한 수평선 ≈4.57 로). 수정 3차: 글은 위 맞춤 — 민트 머리 넷이 점선 바로 아래 한 높이에서 시작(남는 자리는 칸 바닥)
+  const fhAll = 0.12 + Math.max(...LIMITS10.map((it) => it.fixLines)) * lineH;
+  let x = G.x;
+  LIMITS10.forEach((it, i) => {
+    cards3(s, y, h, [{ title: it.h, key: !!it.key, body: hl(it.b, MARKS10[i].map((n) => [n, { color: t.red, bold: true }]), { color: t.body }) }], { x, w: it.w });
+    // 고칠 방법 — 칸 아래 점선 위(공통 높이). 본문 칸(cards3)은 칸 끝까지 뻗지만 글은 점선 위에서 끝난다(본문 ≤ 5줄)
+    const fh = fhAll, fy = y + h - 0.12 - fh;
+    s.addShape('line', { x: x + 0.2, y: fy - 0.08, w: it.w - 0.4, h: 0, line: { color: t.dotted, width: 0.75, dashType: 'sysDot' } });
+    text(s, [{ text: '고칠 방법  ', options: { bold: true, color: t.accent } }, { text: it.fix, options: { color: t.body } }], { x: x + 0.2, y: fy, w: it.w - 0.4, h: fh, fontSize: TS.cardBody, valign: 'top', lineSpacingMultiple: 1.12 }); // 위 맞춤 — fhAll 이 가장 긴 칸(fixLines 4) 높이라 칸 밖으로 나가지 않는다
+    x += it.w + gap;
+  });
+  captionLine(s, LIMITS10_CAPTION(ed), { y: 6.2, h: 0.76 });
+}
 DRAW.limits15 = (s) => drawLimits(s, LIMITS15, 16.5);
-DRAW.limits10 = (s) => drawLimits(s, LIMITS10, 14);
+DRAW.limits10 = (s, ed) => drawLimits10(s, ed);
 
 // 하루가 이렇게 달라집니다
 const EFFECTS = [
@@ -2669,81 +2881,57 @@ const BIZ_MINI = () => [
   { h: '얼마 되나(인건비 전)', color: C.ok, b: [`급식만 ${BD.seogu_fee_0_1}(사업 아님)`, `대구로페이 한 지갑 ${BD.drp_fee_0_1}`, `전국 지역화폐 ${FEE_PCT} ${BD.tam_local_0_1}`] },
   { h: '아직', color: C.accent, b: ['인건비·정산 미산정', '은행·대구시와 합의 전', '선불·가상자산·개인정보', '규제는 법률 검토 전'] },
 ];
-// 돈은 이렇게 돌고, 이렇게 넓힙니다 — 10분판 10번 (C1 · C2). '달라지는 하루' 4칸은 4번·7번과 겹쳐 뺐다. 수치는 사업화_수치.json
-// 본편 14pt — 네 칸 안 회색 각주(가게 0원 ${MERCHANT_FEE_SAVED} · 가스 변동 · 충전금 ${PREPAID_PRIVATE_PCT})는 노트(NOTE_EXTRA.biz10)와 보조 B20~B22로 옮겼다
+// 돈은 이렇게 돌고, 이렇게 넓힙니다 — 10분판 10번 (C1 · C2). 수치는 사업화_수치.json · business_extra.json
+// 리디자인(2026-10): 어두운 장 — 2줄 머리말 + '누가 내나' 세 칸 + KPI 셋(대본이 읽는 연 368만 · 연 3억 · 83%) + 넓히는 길 쉐브론 셋 + 단서 덩어리.
+// '얼마 드나'(결제 1건 · 10만 원당 · 서구 1년 · 가스 변동)와 '얻는 것' 줄, 광역시 1곳 등록비는 노트(NOTE_EXTRA.biz10)와 B20·B21 로 — 화면은 B20·B21 을 가리킨다
+const BIZ10_WHO = () => [
+  ['지자체', '지원금 본체 지방비 · 구축비 + 연 운영료'],
+  ['은행 컨소시엄(가설)', '운영료 받는 곳 · 집행·정산 · 체인 수수료 · 가맹점·보호자 접점'],
+  ['저희 · 시민 · 가게', '기술 공급(합의 전) · 시민 0원 · 가게 0원(목표)'],
+];
 DRAW.biz10 = (s, ed) => {
-  // 부제 = 수익 구조 한 줄(business_extra.json) — (가설) 발급·충전 은행(iM뱅크) 등과 컨소시엄을 꾸려 기술 공급, 참여·배분 모두 합의 전
-  header(s, '사업화 · 넓히는 길', '돈은 이렇게 돌고, 이렇게 넓힙니다', `수익 구조${BX_REV.replace(/^\(가설\) /, '(가설): ')}`);
-  const y0 = 1.72, h0 = 2.12, mw = (12.23 - 3 * 0.15) / 4;
-  const cols = [
-    { h: '누가 내나', color: C.ink, b: ['지원금 본체 지방비', '운영료 지자체→은행(가설)', '저희는 기술 공급(합의 전)', '체인 수수료 은행 부담', '시민 0원 · 가게 0원 목표'] },
-    { h: '얼마 드나', color: C.blue, b: [`결제 1건 ${BD.pay_krw_spoken}`, `지원금 10만 원당 ${BD.per_100k}`, `서구 1년 ${BD.seogu_year_chain}`, `(가스 따라 ${BD.seogu_chain_range})`, `3인 인건비 ${BX_L.display.replace('연 약 ', '연 ')}(가정)`] }, // 범위 없이 한 값만 보이지 않게 · 인건비는 business_extra.json(2025 SW기술자 평균임금)
-    { h: '얼마 되나(인건비 전)', color: C.blue, b: [`급식만 ${BD.seogu_fee_0_1}\n(사업 아님)`, `대구로페이 한 지갑 ${BD.drp_fee_0_1}`, `전국 지역화폐 ${FEE_PCT} ${BD.tam_local_0_1}`, '→ 컨소시엄과 배분(가설)'] }, // 초록(ok) 대신 파랑 — 빨강 '아직'과 색약에서 겹치지 않게 · 굵은 값 뒤 '(사업 아님)'은 제 줄로(괄호 안이 갈리지 않게)
-    { h: '아직', color: C.accent, b: ['대구 한 지갑만으론', '인건비 대기 어려움', `(운영료 ${BE_PCT} 이상 필요)`, '→ 복제(②③)가 전제', '서버·규제 검토 전'] },
-  ];
+  const t = darkSlide(s);
+  headline2(s, '급식 하나로는 사업이 아니고,', '한 지갑에 얹을 때 사업이 됩니다', { kicker: '사업화 · 넓히는 길', keyword: '한 지갑' });
   must(/^\d+만~\d+만 원$/.test(BD.seogu_chain_range), '10번 서구 1년 가스 범위 표기');
-  // 칸 안 값(대본이 읽는 수치)만 굵게 · 머리 색 — 같은 글자(hl)
-  const vals = [[], [BD.pay_krw_spoken, BD.per_100k, BD.seogu_year_chain, BD.seogu_chain_range, BX_L.display.replace('연 약 ', '연 ')], [BD.seogu_fee_0_1, BD.drp_fee_0_1, BD.tam_local_0_1], [`(운영료 ${BE_PCT} 이상 필요)`]]; // '아직' 칸은 % 하나가 아니라 줄 전체 — 굵은 수치들 사이에서 '운영료 83%'가 요율로 읽히지 않게
-  cols.forEach((m, i) => {
-    const x = 0.55 + i * (mw + 0.15);
-    card(s, x, y0, mw, h0);
-    text(s, m.h, { x: x + 0.15, y: y0 + 0.1, w: mw - 0.3, h: 0.36, fontSize: 17, bold: true, color: m.color });
-    const body = m.b.flatMap((ln, j) => {
-      const r = hl(ln, vals[i].filter((v) => ln.includes(v)).map((v) => [v, { bold: true, color: m.color }]), { color: C.ink });
-      if (j < m.b.length - 1) r[r.length - 1].options.breakLine = true;
-      return r;
-    });
-    text(s, body, { x: x + 0.15, y: y0 + 0.52, w: mw - 0.22, h: 1.52, fontSize: 14, color: C.ink, lineSpacingMultiple: 1.12 });
-  });
-  // 얻는 것 — 가설 · 합의 전 (C1: 은행이 왜 참여하나 · 지자체 통제 · 시민)
-  const gy = y0 + h0 + 0.1, gh = 0.92, glw = 1.45;
-  card(s, 0.55, gy, 12.23, gh, { fill: { color: C.paper }, line: { color: C.edge, width: 1 } });
-  text(s, [{ text: '얻는 것', options: { bold: true, color: C.blue, breakLine: true } }, { text: '(가설·합의 전)', options: { bold: true, color: C.accent } }],
-    { x: 0.7, y: gy, w: glw, h: gh, fontSize: 14, valign: 'middle', lineSpacingMultiple: 1.05 }); // 머리는 파랑, 단서만 빨강
-  // 은행 선례(iM뱅크 급식카드 운영사 · 대구행복페이 운영대행 계약 — 발행은 2023 중단)는 화면에 두지 않고 노트·Q18 메모에서 물으면 말한다
-  // 14pt 두 줄 안에 괄호·낱말이 갈리지 않게 짧게(지역 은행 선례는 노트 · Q18 메모에서 물으면)
-  const gains = [
-    ['지자체', '발급·사용처·잔액 통제가 장부에 · 가게 수수료 0원(목표)'],
-    ['은행', '집행·정산 수탁\n가맹점·보호자 계좌 접점'], // 줄바꿈만(낱말이 갈리지 않게) · 줄바꿈이 항목을 나누므로 줄 끝 ' ·' 없음
-    ['시민', '서류 대신 증명 · 낙인 완화'],
+  // 누가 내나 — 왼쪽 한 판(세 줄: 민트 이름 + 본문) · 오른쪽 KPI 셋 이 한 띠
+  const wy = 2.2, cy = wy + 0.32, ch = 1.78, lw = 5.55;
+  text(s, '< 누가 내나 >', { x: G.x, y: wy, w: lw, h: 0.3, fontSize: 14, color: t.body, valign: 'middle' });
+  s.addShape('roundRect', { x: G.x, y: cy, w: lw, h: ch, fill: { color: t.surface }, line: { color: t.line, width: 0.75 }, rectRadius: 0.12 });
+  text(s, BIZ10_WHO().flatMap(([who, body], i, a) => [
+    { text: `${who}  `, options: { bold: true, color: t.hi } }, // 흰 굵게 — 이 장의 민트는 키 타일 83% 와 613원 둘(강조 하나 규칙)
+    { text: body, options: { color: t.body, breakLine: i < a.length - 1, paraSpaceAfter: 2 } },
+  ]), { x: G.x + 0.2, y: cy + 0.06, w: lw - 0.4, h: ch - 0.12, fontSize: TS.cardBody, valign: 'middle', lineSpacingMultiple: 1.06 });
+  // KPI 셋 — 대본: '급식만으론 연 368만 원이라 사업이 아니고, 대구로페이 한 지갑도 연 3억 원이라 3인 인건비만으로 그 83%'
+  const kx = G.x + lw + 0.4, kw0 = G.right - kx, kw = (kw0 - 2 * 0.18) / 3;
+  text(s, `< 얼마 되나 — 연 운영료 ${FEE_PCT} · 인건비 전 >`, { x: kx, y: wy, w: kw0, h: 0.3, fontSize: 14, color: t.body, valign: 'middle' });
+  kpiTile(s, kx, cy, kw, ch, BD.seogu_fee_0_1.replace('연 ', ''), '급식만 — 사업 아님', { fs: 26, labelH: 0.58, color: t.hi }); // 흰 — 민트는 키 타일(83%)만
+  kpiTile(s, kx + kw + 0.18, cy, kw, ch, BD.drp_fee_0_1.replace('연 ', ''), '대구로페이 한 지갑', { fs: 26, labelH: 0.58, color: t.hi });
+  kpiTile(s, kx + 2 * (kw + 0.18), cy, kw, ch, BE_PCT, `${BX_L.assumption.team}인 인건비 ÷\n한 지갑 운영료`, { fs: 26, labelH: 0.58, sub: `${BX_L.display.replace('연 약 ', '연 ')}(가정) → 복제가 전제`, key: true }); // 팀 인원은 business_extra.json(수정 3차 — must 가 3 을 확인)
+  must(BD.seogu_fee_0_1.startsWith('연 ') && BD.drp_fee_0_1.startsWith('연 '), "10번 KPI: 운영료 표기는 '연 …'");
+  // 넓히는 길 — 연도는 docs/business/사업화_계획.md 5.3 단계표(2 = 2028)와 6절(2027 공모 → 2028)에 맞춘다. 글은 쉐브론 안 14자 한 줄씩
+  const py = 4.74, ph = 0.92; // 수정 2차: 4.66 → 4.74 — '< 넓히는 길 >' 라벨(py − 0.34 = 4.40)이 위 판·타일 아래 끝(4.30)과 0.10in 떨어진다 · 613원 줄은 5.69~6.11(캡션 띠 6.38 위)
+  text(s, '< 넓히는 길 >', { x: G.x, y: py - 0.34, w: G.w, h: 0.3, fontSize: 14, color: t.body, align: 'center', valign: 'middle' });
+  stepChevrons(s, G.x, py, G.w, ph, [
+    { head: '① 2027 서구 시범', body: '아동급식 1개\n발급기관 서구청' },
+    { head: '② 2028 대구 전역', body: '대구로페이 한 지갑', key: true },
+    { head: '③ 2029~ 타 광역시 복제', body: '증명·가게 목록만 바꿈' },
+  ], { headFs: 16 });
+  // '천 원이 안 됩니다'(대본)가 가리키는 값 — 민트 큰 글자 한 줄 + 손익 전제(수수료 없는 대구체인 이식 — C1 · Q&A 카드가 '10번'을 가리킴).
+  // 수정 2차(2026-10): 1차에서 광역시 1곳 등록비와 함께 빠졌던 '대구체인 이식이 전제' 를 되살림(등록비 9.5만 원만 노트·B21) · ② 공모·협약은 아래 단서 줄
+  const chainRuns = [
+    { text: '사업 1개 추가 체인비 약 ', options: { color: t.body } },
+    { text: BD.setup_one_program, options: { color: t.accent, bold: true, fontSize: 24 } },
+    { text: ' · 수수료 없는 대구체인 이식이 전제', options: { color: t.body } },
   ];
-  const gw = (12.23 - glw - 0.3 - 2 * 0.15) / 3;
-  gains.forEach(([hd, body], i) => {
-    const x = 0.55 + glw + 0.2 + i * (gw + 0.15);
-    text(s, [{ text: hd + ' — ', options: { bold: true, color: C.ink } }, ...hl(body, [], { color: C.ink })], { x, y: gy + 0.04, w: gw, h: gh - 0.08, fontSize: 14, valign: 'middle', lineSpacingMultiple: 1.02 });
-  });
-  // 넓히는 길 — 사업 경로 (C2: 무엇을 바꾸면 다른 사업·지자체로 가나, 언제 누구와)
-  const py = gy + gh + 0.1, ph = 0.8;
-  text(s, '넓히는 길', { x: 0.55, y: py, w: 1.3, h: ph, fontSize: 15, bold: true, color: C.blue, valign: 'middle' });
-  // 연도는 docs/business/사업화_계획.md 5.3 단계표(2 = 2028)와 6절(2027 공모 → 2028)에 맞춘다
-  const steps = [
-    ['① 2027 서구 시범', '아동급식 1개 · 발급기관 서구청'],
-    ['② 2028 대구 전역·대구로페이', '한 지갑 · 2027~ 공모 · 협약 3년'],
-    ['③ 2029~ 타 광역시 복제', '증명·가게 목록만 바꿔 다시 씀'],
-  ];
-  // 쉐브론의 왼쪽 홈과 오른쪽 끝은 높이의 절반(기본 모양값). 두 줄 글은 가운데 ±0.23in 안이라 그 높이의 홈(약 0.17in)보다
-  // 안쪽 — 글은 홈 깊이 + 0.04in 에서 시작하고, 오른쪽은 끝점에서 0.22in 앞까지(잘리지 않게 · 한 줄씩 들어가게)
-  const sx0 = 1.85, sgap = -0.1, sw = (12.78 - sx0 - 2 * sgap) / 3, notch = ph / 2;
-  steps.forEach(([hd, body], i) => {
-    const x = sx0 + i * (sw + sgap);
-    const tx = x + (i === 0 ? 0.15 : notch + 0.04), tw = x + sw - 0.22 - tx;
-    // ①·③ 옅은 면은 iM 파랑 테두리 — 프로젝터에서도 쉐브론 모양이 보이게(② 진한 면은 그대로)
-    s.addShape(i === 0 ? 'homePlate' : 'chevron', { x, y: py, w: sw, h: ph, fill: { color: i === 1 ? C.im : STEP_SOFT }, line: i === 1 ? { color: C.white, width: 1.5 } : { color: C.im, width: 1 } });
-    text(s, [{ text: hd, options: { bold: true, breakLine: true } }, { text: body, options: {} }], { x: tx, y: py, w: tw, h: ph, fontSize: 14, color: i === 1 ? C.white : C.ink, valign: 'middle', lineSpacingMultiple: 1.0 });
-  });
-  // '천 원이 안 됩니다'(대본)가 가리키는 값 — 16pt 굵은 파랑
-  text(s, [
-    { text: `사업 1개 추가 체인비 약 ${BD.setup_one_program}`, options: { fontSize: 16, bold: true, color: C.blue } },
-    { text: ` · 광역시 1곳 등록 약 ${CITY_ADD_MANW}(광주 가맹점 ${CITY_ADD_SHOPS}곳 기준) · 수수료 없는 대구체인 이식이 전제`, options: { fontSize: 14, color: C.ink } },
-  ], { x: 0.55, y: py + ph + 0.1, w: 12.23, h: 0.32, fontSize: 14, color: C.ink, valign: 'middle' });
-  // 단서 두 줄 — 위 수치가 '출처 수치에 가정을 얹은 시나리오'임을 화면에 둔다(docs/business/사업화_계획.md 의 띠 규칙). 시연 설정값·단가 스냅샷 같은 세부는 노트(NOTE_EXTRA.biz10)와 B20·B21
-  // '(시연 서버 비용은 B20)'은 B20 에 금액이 있을 때(demo_server.json)만 붙인다 — PDF 에는 숨김 장이 없어 가리키는 곳이 비지 않게
-  const cyv = py + ph + 0.48;
-  text(s, '단서', { x: 0.55, y: cyv, w: 0.6, h: 0.3, fontSize: 14, bold: true, color: C.accent });
-  text(s, lines([
-    `출처 수치에 가정을 얹은 시나리오(운영료 ${FEE_PCT}는 부산 2022 조건) · 모두 합의 전 · 법률 검토 전`,
-    `현행보다 싸다고 하지 않음 · ${BIZ_NOT_COUNTED}${DEMO_SERVER ? '(시연 서버 비용은 B20)' : ''}`,
-  ]), { x: 1.15, y: cyv, w: 11.63, h: 0.62, fontSize: 14, valign: 'top', lineSpacingMultiple: 1.0 });
+  must(/대구체인 이식이 전제/.test(chainRuns.map((r) => r.text).join('')), '10번: 대구체인 이식 전제가 화면에 있다');
+  text(s, chainRuns, { x: G.x, y: py + ph + 0.03, w: G.w, h: 0.42, fontSize: TS.label, align: 'center', valign: 'middle' });
+  // 단서 덩어리(두세 줄 · 자리는 G.captionY) — 수익 구조 한 줄(가설 · 합의 전)과 이 장의 정직 표기 모두 여기(docs/business/사업화_계획.md 의 띠 규칙). 세부 수치·식·출처는 노트와 B20·B21·B22
+  // 수정 1차(2026-10): 광역시 1곳 등록비(화면에 없는 수치의 단서)는 노트(NOTE_EXTRA.biz10)와 B21 로 · '아직 서버·규제·법률 검토 전'(예전 '아직' 칸의 표기)을 되살림 · 대구로페이 2026 은 '발행 계획'(C-F24-2026 의 이름대로)
+  captionLine(s, [
+    `수익 구조${BX_REV.replace(/^\(가설\) /, '(가설): ')} · ② 는 2027~ 공모 · 협약 3년`,
+    `단서  출처 수치에 가정을 얹은 시나리오(운영료 ${FEE_PCT}는 부산 2022 조건 · 대구로페이는 2026 발행 계획 ${DRP_BASE_CHEON} 원 기준) · 모두 합의 전 · 아직 서버·규제·법률 검토 전 · 현행보다 싸다고 하지 않음 · ${BIZ_NOT_COUNTED} · 식·출처 B20·B21(${ed.N + 20}·${ed.N + 21}번)${DEMO_SERVER ? ' · 시연 서버 비용 B20' : ''} · 규제 B22`,
+  ], { marks: [['(가설)', { color: t.red, bold: true }], ['단서', { color: t.red, bold: true }]] });
+  must(/발행 계획/.test(biz('C-F24-2026').label), "10번 단서: 대구로페이 2026 은 '발행 계획'(사업화_수치.json C-F24-2026)");
 };
 
 // 사람마다 자기 화면 — 10분판 7번 (B2 완결성). 캡처는 합본 브랜치의 /app · /pos · /admin(docs/screens/apps) = 공개 시연 서버와 같은 코드.
@@ -2797,52 +2985,56 @@ function drawScreens10Static(s, ed) {
 // 7번 — 지금 제품이 움직이는 클립(docs/presentation/media/live_clip.mp4, 25.7초 · 무음)이 정지 캡처(시민 앱 두 장 · 가게 단말)를 대신한다.
 // 기관 콘솔 캡처 두 장(iM뱅크 '소명 접수' 칸 · 감사 대조)은 남긴다 — 핵심(C7)·Q 답이 이 칸을 가리킨다. PDF_VARIANT 는 클립 대신 포스터(1장면 1.57초)
 // 클립은 눌러야 재생된다(PowerPoint) — 말은 28초 그대로, 클립과 함께 시작
+// 리디자인(2026-10) — 어두운 장: 2줄 머리말(대본 첫 문장 '방금 영상은 옛 통합 화면 … 지금 코드') · 왼쪽 큰 클립 판(폰·콘솔 목업 16:9 그대로) ·
+// 오른쪽 기관 콘솔 캡처 둘('콘솔 목업' 그림판 — 핵심 C7·Q 답이 iM뱅크 칸을 가리킨다) + 직접 써 보기 칩. 클립·포스터 경로와 addMedia 호출은 그대로(규칙 6).
+// 예전 아래 카드 세 줄(한 바퀴 전부 · 역할마다 · 예외 절차)과 SCREENS10_SUB 는 캡션 띠 네 줄(12.5pt)로 — 화면에서 빠진 것은 없다
 function drawScreens10Clip(s, ed) {
-  header(s, '사람마다 자기 화면', '시민 앱 · 기관 콘솔(역할 4) · 가게 단말', SCREENS10_SUB, { subFs: 15 }); // 15pt — 16 이면 오른쪽 '(시연 역할)' 글과 닿는다
-  if (imPlace(s, 'bank', { x: 11.72, y: 0.34, w: 1.06, h: 1.24 }, 'right')) text(s, 'iM뱅크 집행 담당\n(시연 역할)', { x: 9.6, y: 0.74, w: 2.05, h: 0.56, fontSize: 14, color: C.muted, align: 'right', lineSpacingMultiple: 1.0 });
-  const top = 1.75, ty = top + 0.36;
-  // 왼쪽 — 클립(16:9)
-  const cw = 6.75, ch = cw * 9 / 16, cx = 0.55;
-  text(s, [{ text: '지금 제품 — 실제로 누른 화면 ', options: { bold: true, color: C.blue } }, { text: `${CLIP_LEN} · 시민 앱 · 서구청 · 가게 단말`, options: { color: C.muted } }], { x: cx, y: top, w: cw, h: 0.32, fontSize: 14 });
-  s.addShape('rect', { x: cx - 0.012, y: ty - 0.012, w: cw + 0.024, h: ch + 0.024, fill: { color: C.line }, line: { color: C.line, width: 0 } }); // 테두리는 클립 뒤에(클릭이 클립에 가게)
+  const t = darkSlide(s);
+  // 똑디(iM뱅크 집행 담당 · 시연 역할) — 오른쪽 위. 어두운 바탕이라 밝은 받침판 위(imGreet 와 같은 규칙 · 캐릭터 자체는 그대로 · 말풍선 없음)
+  const pl = { x: 11.42, y: 0.34, w: 1.16, h: 1.34 };
+  if (imAsset('bank')) {
+    s.addShape('roundRect', { x: pl.x, y: pl.y, w: pl.w, h: pl.h, fill: { color: C.mintSoft }, line: { color: C.mintSoft, width: 0 }, rectRadius: 0.12 });
+    imPlace(s, 'bank', { x: pl.x + 0.08, y: pl.y + 0.08, w: pl.w - 0.16, h: pl.h - 0.16 }, 'center');
+    text(s, 'iM뱅크 집행 담당 · 시연 역할', { x: 9.4, y: 1.7, w: 3.18, h: 0.26, fontSize: TS.caption, color: t.dim, align: 'right', valign: 'middle' });
+  }
+  headline2(s, '방금 영상은 옛 통합 화면이고, 이건 지금 코드입니다', `실제로 누른 화면 ${CLIP_LEN}`,
+    { kicker: '사람마다 자기 화면 — 시민 앱 · 기관 콘솔(역할 4) · 가게 단말', keyword: '실제로 누른' });
+  // 왼쪽 — 클립 판(16:9, 그림 띠 높이 가득). 판 → 클립 순서로 그려 클릭이 클립에 가게 한다(테두리 도형을 클립 위에 얹지 않음)
+  const by = 2.2, bb = 5.97, capH = 0.34, pad = 0.08;
+  const ph = bb - by, ch = ph - 2 * pad - capH, cw = ch * 16 / 9, pw = cw + 2 * pad, px = G.x;
+  s.addShape('roundRect', { x: px, y: by, w: pw, h: ph, fill: { color: t.surface }, line: { color: t.line, width: 0.75 }, rectRadius: 0.1 });
+  const cx = px + pad, cy = by + pad;
   if (PDF_VARIANT) {
-    s.addImage({ path: CLIP_POSTER, x: cx, y: ty, w: cw, h: ch });
-    chip(s, cx + 0.12, ty + ch - 0.84, 5.4, 0.38, `실제 화면 녹화 ${CLIP_LEN} — 발표 파일(PPTX)에서 재생`, C.ink, C.white, { fontSize: 14, bold: false }); // 포스터 아래 띠(로컬 장부 · 합성 데이터 · 본인확인 모의)를 가리지 않게 그 위로
+    s.addImage({ path: CLIP_POSTER, x: cx, y: cy, w: cw, h: ch });
+    chip(s, cx + 0.12, cy + ch - 0.8, 4.9, 0.38, `실제 화면 녹화 ${CLIP_LEN} — 발표 파일(PPTX)에서 재생`, C.ink, C.white, { fontSize: 14, bold: false }); // 포스터 아래 띠(로컬 장부 · 합성 데이터 · 본인확인 모의)를 가리지 않게 그 위로
     clipStatus = `pdf-variant (poster: ${path.relative(ROOT, CLIP_POSTER)})`;
   } else {
-    s.addMedia({ type: 'video', path: CLIP_MP4, cover: 'image/png;base64,' + fs.readFileSync(CLIP_POSTER).toString('base64'), x: cx, y: ty, w: cw, h: ch });
+    s.addMedia({ type: 'video', path: CLIP_MP4, cover: 'image/png;base64,' + fs.readFileSync(CLIP_POSTER).toString('base64'), x: cx, y: cy, w: cw, h: ch });
     clipStatus = `video: ${path.relative(ROOT, CLIP_MP4)} (${CLIP_LEN}, sha256 ${CLIP.video.sha256.slice(0, 12)}…)`;
   }
-  // 캡션은 클립 바로 아래 한 줄(아래 끝 6.18) — 아래 카드(6.2~)와 닿지 않게 0.02 띄움 · 데모 주민 이름은 녹화 스크립트에서 읽음(실존 인물 아님 — 노트)
-  // 칸을 좌우 0.15 씩 넓혀(0.40~7.45) 가운데 맞춤 한 줄 — LibreOffice 의 문장부호 공백에서도 '(가상)'이 둘째 줄로 떨어지지 않게
-  text(s, `로컬 장부 · 합성 데이터 · 본인확인 모의 · 금액은 시연 설정 · 데모 주민 ${CLIP_RESIDENT}`, { x: cx - 0.15, y: ty + ch + 0.02, w: cw + 0.3, h: 0.26, fontSize: 14, color: C.muted, align: 'center', valign: 'middle' });
-  // 오른쪽 — 기관 콘솔 두 장 + 직접 써 보기. 캡처는 캡션이 말하는 칸만 잘라 크게(왼쪽 맞춤 — 캡션도 왼쪽)
-  const rx = 7.5, rw = 12.78 - rx;
-  const cap = (r, t) => text(s, t, { x: rx, y: r.y + r.h + 0.04, w: rw, h: 0.3, fontSize: 14, color: C.ink, align: 'left', valign: 'middle' });
-  text(s, '기관 콘솔 — 서구청 · iM뱅크 · 대구시 · 감사', { x: rx, y: top, w: rw, h: 0.32, fontSize: 14, bold: true, color: C.blue });
-  // iM뱅크 — 네 칸(정지 권고 미결정 · 소명 접수 대기 · 지원 신청 보류 · 30일 넘은 정산 대기)이 다 보이게 · 칸 이름 줄(y≈352) 바로 아래에서 자른다(설명 문장이 첫 줄에서 끊기지 않게)
-  const r5 = cropImg(s, 'apps/admin-operator.png', 1440, 900, { x: 236, y: 268, w: 1190, h: 92 }, { x: rx, y: ty, w: rw, h: 0.42 }, { top: true, left: true });
-  cap(r5, 'iM뱅크 — 정지 권고 · 소명 접수 · 정산 대기');
-  // 감사 — '감사 · 읽기 전용' 표시와 '체인 기록과 기관 기록이 맞지 않는 지급·재연결을 찾습니다' 부제
-  // 왼쪽 끝 241 은 머리 띠의 '콘솔' 글자(원본 x 210–240) 바로 뒤 · 오른쪽은 빈 머리 띠·회색 바탕(703–785)까지 넓혀 높이 1.30 에서 칸 너비 5.28 을 채운다(비율 그대로)
-  const r6 = cropImg(s, 'apps/admin-auditor.png', 1440, 900, { x: 241, y: 4, w: 544, h: 134 }, { x: rx, y: 3.12, w: rw, h: 1.3 }, { top: true, left: true });
-  cap(r6, '감사(읽기 전용) — 체인과 기관 기록 대조');
-  const ly = 4.92, lh = 0.99; // 아래 끝 5.91 — 클립 아래 끝과 같은 높이
-  card(s, rx, ly, rw, lh, { fill: { color: C.blueSoft }, line: { color: C.im, width: 0.75 } });
-  text(s, [
-    { text: DEMO_URL ? '직접 써 보기 → 마지막 장 QR' : '직접 시연은 질의응답 때', options: { bold: true, color: C.blue, breakLine: true } },
-    { text: DEMO_URL ? '승인·결제는 질의응답 직후 발표자 노트북' : '발표 노트북에서 같은 코드로 세 화면', options: { color: C.ink } },
-  ], { x: rx + 0.18, y: ly, w: rw - 0.36, h: lh, fontSize: 15, valign: 'middle', lineSpacingMultiple: 1.05 });
-  // 아래 카드 세 줄(13pt — 본편 단서 바닥) — 첫 줄은 세 화면 한 바퀴를 실제 브라우저 시험 1개(tests/e2e/test_full_flow.py 1~17단계)가 끝까지 누른다는 것
-  card(s, 0.55, 6.2, 12.23, 0.75, { fill: { color: C.paper }, line: { color: C.edge, width: 1 } }); // 아래 끝 6.95
-  text(s, [
-    { text: '한 바퀴 전부  ', options: { bold: true, color: C.blue } },
-    { text: `신청 → 발급 → 동의 → 지급 → 결제 → 폐기 → 거절 → 분석 → 정지 → 정산 → 종료·소각 → 감사 대조 (실제 브라우저 자동 시험 ${N_FULL_FLOW}개)`, options: { color: C.ink, breakLine: true } },
-    { text: '역할마다 로그인과 권한이 다름  ', options: { bold: true, color: C.blue } },
-    { text: `구청 발급·폐기 · 은행 집행 · 대구시 사업 · 감사(읽기 전용, 조치 못 함) · ${SCREENS10_SIGN}`, options: { color: C.ink, breakLine: true } },
-    { text: '예외 절차  ', options: { bold: true, color: C.blue } },
-    { text: '분실 재발급 · 소명 → 정지 해제 · 정산 보류 · 감사가 사후 대조 (절차는 기관과 검증 전)', options: { color: C.ink } },
-  ], { x: 0.75, y: 6.2, w: 11.85, h: 0.75, fontSize: 13, valign: 'middle', lineSpacingMultiple: 1.0 });
+  // 클립 판의 얇은 캡션 줄(13pt 흐린 글자) — 데모 주민 이름은 녹화 스크립트에서 읽음(실존 인물 아님 — 노트)
+  text(s, `로컬 장부 · 합성 데이터 · 본인확인 모의 · 데모 주민 ${CLIP_RESIDENT}`, { x: px + 0.1, y: by + ph - capH - 0.02, w: pw - 0.2, h: capH, fontSize: TS.chip, color: t.dim, align: 'center', valign: 'middle' });
+  // 오른쪽 — 기관 콘솔 '목업' 그림판 둘(캡션이 말하는 칸만 잘라 크게) + 직접 써 보기 칩
+  const rx = px + pw + 0.33, rw = G.right - rx;
+  text(s, '< 기관 콘솔 — 서구청 · iM뱅크 · 대구시 · 감사 >', { x: rx, y: by, w: rw, h: 0.3, fontSize: 14, color: t.body, align: 'center', valign: 'middle' });
+  // iM뱅크 — 수정 1차(2026-10): 네 칸을 다 넣으면 칸 이름이 약 4pt 라 읽히지 않아, 핵심 C7·Q 답이 가리키는 '소명 접수 대기' 칸과 '정지 권고 미결정' 칸 둘만(x 236~836) 1.3in 판에(≈115px/in — 칸 이름 ≈10pt · 숫자 ≈20pt).
+  // 캡션은 보이는 칸만('정산 대기' 칸은 화면 밖 — 정산은 B18·B4). 칸 이름 줄(y≈352) 바로 아래에서 자른다
+  imagePanel(s, 'apps/admin-operator.png', 1440, 900, { x: 236, y: 268, w: 600, h: 92 }, { x: rx, y: by + 0.36, w: rw, h: 1.3 }, { caption: 'iM뱅크 — 정지 권고 미결정 · 소명 접수 대기' });
+  // 감사 — '감사 · 읽기 전용' 표시와 '체인 기록과 기관 기록이 맞지 않는 지급·재연결을 찾습니다' 부제(왼쪽 241 = 머리 띠 '콘솔' 글자 바로 뒤). 판 1.45in → ≈154px/in(예전 104)
+  // 수정 3차: 아래를 150 까지(부제 글자가 134 에서 끝나 테두리에 닿아 보였다 — 134~155 는 빈 바탕, 다음 카드는 156 부터)
+  imagePanel(s, 'apps/admin-auditor.png', 1440, 900, { x: 241, y: 4, w: 544, h: 146 }, { x: rx, y: by + 1.78, w: rw, h: 1.45 }, { caption: '감사(읽기 전용) — 체인과 기관 기록 대조' });
+  // 직접 써 보기 — 주소가 있으면 마지막 장의 QR 을 가리키고(발급 승인은 1인 팀이라 질의응답 직후 발표자 노트북 — 캡션 첫 줄), 없으면 질의응답 때 노트북으로(마무리 대본과 같은 말)
+  chipDark(s, rx, bb - 0.42, rw, 0.42, DEMO_URL ? '직접 써 보기 → 마지막 장 QR · 승인·결제는 질의응답 직후' : '직접 시연은 질의응답 때 — 발표 노트북에서 세 화면', { tone: 'mint' });
+  // 캡션 띠 네 줄(12.5pt) — 구현 완료·공개 서버 줄 · 역할 줄 · 예외 절차 줄 · 한 바퀴 줄(실제 브라우저 시험 1개 = tests/e2e/test_full_flow.py 1~17단계).
+  // 역할 줄은 대본("역할마다 권한이 다릅니다")이, 한 바퀴 줄은 Q&A("실제 브라우저 자동 시험이 끝까지 누릅니다" → §screens)가 가리켜 화면에 남긴다.
+  // 첫 줄의 괄호(로컬 장부 · 합성 데이터 · 본인확인 모의)는 클립 판 캡션 줄에 있어 되풀이하지 않고, 대신 '승인·결제는 … 발표자 노트북에서'(예전 카드 문장 · Q41)를 둔다
+  const lead = (w) => [w, { color: t.body, bold: true }];
+  captionLine(s, [
+    `구현 완료 · 공개 시연 서버${DEMO_URL ? '' : '(배포 준비)'}는 같은 코드 · 시연 영상은 그 전 통합 화면 · 금액은 시연 설정${DEMO_URL ? ' · 승인·결제는 질의응답 직후 발표자 노트북에서' : ''}`,
+    `역할마다 로그인과 권한이 다름 — 구청 발급·폐기 · 은행 집행 · 대구시 사업 · 감사(읽기 전용, 조치 못 함) · ${SCREENS10_SIGN}`,
+    '예외 절차 — 분실 재발급 · 소명 → 정지 해제 · 정산 보류 · 감사가 사후 대조(절차는 기관과 검증 전)',
+    `한 바퀴 전부 — 신청 → 발급 → 동의 → 지급 → 결제 → 폐기 → 거절 → 분석 → 정지 → 정산 → 종료·소각 → 감사 대조(실제 브라우저 자동 시험 ${N_FULL_FLOW}개)`,
+  ], { y: 6.2, h: 0.76, marks: [lead('구현 완료'), lead('역할마다 로그인과 권한이 다름'), lead('예외 절차'), lead('한 바퀴 전부')] });
 }
 let clipStatus = 'none (docs/presentation/media/live_clip.json 없음 — 정지 캡처판)';
 DRAW.screens10 = (s, ed) => (CLIP ? drawScreens10Clip(s, ed) : drawScreens10Static(s, ed));
@@ -2886,8 +3078,54 @@ function drawClosing(s) {
     text(s, lines(['로컬 장부 · 합성 데이터', '본인확인 모의']), { x: cx + 0.08, y: cy + 1.84, w: cw - 0.16, h: 0.52, fontSize: 14, color: C.muted, align: 'center', valign: 'middle', lineSpacingMultiple: 1.0 });
   }
 }
+// 10분판 마무리(리디자인 2026-10) — 어두운 장: 왼쪽 칸(0.9~9.3) 가운데 맞춤 — 작은 머리 라벨 · 2줄 머리말(낱말 민트) · 사업 한 줄 · [ 덜 보여주고, 더 받는다 ] 북엔드(1번과 짝) ·
+// 저장소·팀 줄은 캡션 띠. 오른쪽은 세 캐릭터 받침판(imGreet)과 QR 카드(흰 바탕 · QR 2.3in ≥ 2.0 — 크기 그대로). 질의응답 5분 동안 떠 있는 화면.
+// 수정 2차(2026-10): 오른쪽 열은 받침판·QR 카드가 같은 양끝(9.35~12.58 = G.right, 바닥글 쪽 번호와 같은 오른쪽 끝) — 받침판만 3.23in 으로 넓히고 그림 크기는 그대로(표지는 2.7in 판 그대로)
+const CLOSING_PLATE = { x: 9.35, y: IM_GREET_PLATE.y, w: 3.23, h: IM_GREET_PLATE.h };
+must(Math.abs(CLOSING_PLATE.x + CLOSING_PLATE.w - G.right) < 0.01, '마무리 오른쪽 열의 오른쪽 끝 = G.right');
+function drawClosing10(s, ed) {
+  const t = darkSlide(s);
+  seal(s, 0.9, 0.5, 0.72, true); // 어두운 장 — 흰 칸 위 accent 인장(앱 로고와 같은 모양)
+  imGreet(s, CLOSING_PLATE); // 세 캐릭터 〈인사〉 — 공식 묶음 그림 그대로(2.46 × 2.01in · 가운데), 말풍선 없음
+  const lx = 0.9, lw = 8.4;
+  dottedGuide(s, lx + lw / 2, 0.42, 1.14); // 참고 덱의 점선 안내선 + × — 머리말 위
+  kicker2(s, '저희가 만들고 싶은 하루', { x: lx, y: 1.3, w: lw });
+  headline2(s, '아이가 끼니를 거르지 않으면서,', '그 사실이 계산대에서 드러나지 않는 하루', { x: lx, w: lw, y: 1.66, fs2: 34, keyword: '계산대에서 드러나지 않는', rule: false });
+  text(s, '급식 하나가 아니라 대구의 지원금을 한 지갑에 담을 때,\n이 하루는 사업이 됩니다.', { x: lx, y: 3.08, w: lw, h: 0.85, fontSize: 18, color: t.body, align: 'center', lineSpacingMultiple: 1.2 });
+  bracketLine(s, 4.42, '덜 보여주고, 더 받는다', { x: lx, w: lw });
+  captionLine(s, [
+    { text: '저장소  ', options: { color: t.dim } }, { text: REPO, options: { fontFace: MONO, color: t.body, breakLine: true } },
+    { text: '(비공개 — 요청 시 접근 권한 제공)  ·  팀 김수민  ·  공모주제 ⑤ 블록체인 기반 신뢰 인프라', options: { color: t.dim } },
+  ], { x: lx, w: lw, y: 6.3, h: 0.66 });
+  // QR 카드 — 세 캐릭터 받침판(위, 2.87in 까지)과 겹치지 않게 오른쪽 아래 흰 카드(아래 끝 고정, 높이는 내용대로 · 양끝은 받침판과 같음). QR 은 흰 바탕 위 어두운 모듈(규칙 6)
+  // 아래 끝: QR 카드 6.98in(QR 2.3in 를 받침판과 겹치지 않게 넣으려고 바닥글 7.08 바로 위까지) · 주소 없는 카드는 예전 6.92in
+  const cx = CLOSING_PLATE.x, cw = CLOSING_PLATE.w, cb = DEMO_URL ? 6.98 : 6.92;
+  if (DEMO_URL) {
+    // 주소가 있으면 QR(→ /app)을 크게 — 1인 팀이라 발급 승인은 질의응답 직후(대본의 마무리 문장과 같은 말)
+    const qd = 2.3, al = addrLines(cw - 0.12, 14), ah = al.length * ADDR_LINE_H(14) + 0.04, nl = 0.74;
+    const ch = 0.1 + 0.32 + 0.06 + qd + 0.06 + ah + 0.04 + nl + 0.1, cy = cb - ch;
+    must(cy >= CLOSING_PLATE.y + CLOSING_PLATE.h + 0.08, '마무리 QR 카드가 캐릭터 받침판과 겹치지 않는다');
+    s.addShape('roundRect', { x: cx, y: cy, w: cw, h: ch, fill: { color: C.white }, line: { color: C.white, width: 0 }, rectRadius: 0.12 });
+    text(s, '폰으로 시민 앱 — 신청까지', { x: cx, y: cy + 0.1, w: cw, h: 0.32, fontSize: 15, bold: true, color: C.ink, align: 'center', valign: 'middle' }); // ink(흰 카드 위 14.8:1) — 이 장의 강조색은 민트 하나(수정 3차: 옛 남색 C.blue 제거)
+    demoQr(s, cx + (cw - qd) / 2, cy + 0.48, qd);
+    demoAddr(s, cx + 0.06, cy + 0.48 + qd + 0.06, cw - 0.12, ah, { align: 'center' });
+    // '발급 승인은 질의응답 직후'(대본의 마무리 문장)만 ink, 나머지 둘은 muted
+    text(s, [
+      { text: `데모 주민은 ${RES_OK[0].name} 선택`, options: { color: C.muted, breakLine: true } },
+      { text: '발급 승인은 질의응답 직후', options: { color: C.ink, breakLine: true } },
+      { text: '로컬 장부 · 합성 데이터', options: { color: C.muted } },
+    ], { x: cx + 0.08, y: cy + 0.48 + qd + 0.06 + ah + 0.04, w: cw - 0.16, h: nl, fontSize: 14, color: C.muted, align: 'center', valign: 'middle', lineSpacingMultiple: 1.0 });
+  } else {
+    // 주소가 없으면 자리 표시(점선 QR)를 그리지 않는다 — 질의응답 동안 노트북으로 세 화면을 보여 준다(대본의 마무리 문장과 같은 말)
+    const ch = 2.5, cy = cb - ch;
+    s.addShape('roundRect', { x: cx, y: cy, w: cw, h: ch, fill: { color: C.white }, line: { color: C.white, width: 0 }, rectRadius: 0.12 });
+    text(s, lines(['질의응답 동안', '노트북으로 세 화면 시연']), { x: cx, y: cy + 0.12, w: cw, h: 0.56, fontSize: 14, bold: true, color: C.blue, align: 'center', valign: 'middle', lineSpacingMultiple: 1.0 });
+    text(s, lines(['시민 앱 — 보호자 폰', '기관 콘솔 — 역할 4', '가게 단말']), { x: cx + 0.1, y: cy + 0.78, w: cw - 0.2, h: 0.96, fontSize: 16, bold: true, color: C.ink, align: 'center', valign: 'middle', lineSpacingMultiple: 1.05 });
+    text(s, lines(['로컬 장부 · 합성 데이터', '본인확인 모의']), { x: cx + 0.08, y: cy + 1.84, w: cw - 0.16, h: 0.52, fontSize: 14, color: C.muted, align: 'center', valign: 'middle', lineSpacingMultiple: 1.0 });
+  }
+}
 DRAW.closing15 = (s) => drawClosing(s);
-DRAW.closing10 = (s) => drawClosing(s);
+DRAW.closing10 = (s, ed) => drawClosing10(s, ed);
 
 // ---------------------------------------------------------------- 숨김 보조 슬라이드 B1~B27 (두 판 공통)
 // 머리 칸: ink 글자(본문보다 작지 않게) · 열 정렬(colOpts[ci].align) · 아래 파란 선(o.headRule === false 면 없음) · { t, o } 칸도 받음
@@ -2911,10 +3149,37 @@ function smallTable(s, rows, o) {
   }));
   s.addTable(data, Object.assign({ border: { type: 'solid', color: C.line, pt: 0.75 }, margin: [0.03, 0.07, 0.03, 0.07], autoPage: false }, o.table));
 }
+// ---- 숨김 보조의 리디자인 변형(2026-10) — 머리 띠만 본편(어두운 장)과 같은 bgDark 위에: 민트 막대 + 민트 kicker · 흰 제목 · '한 줄 답'은 낱말 하나(b.kw)만 민트.
+// 몸통은 흰 바탕 그대로(표·긴 글이 많은 질의응답 백업이라 인쇄·110dpi 가독성이 우선 — styleguide §G). 몸통 내용·크기는 손대지 않고 모양만 맞춘다:
+// 칩은 bChip(알약 · 13pt), 출처·단서 줄은 bSource(≥12pt · muted), 큰 숫자는 bKpi(흰 판 · 파랑 값 · key 는 민트 테두리). 본편 kit(T)는 _light 표시로 밝은 테마를 읽고 바닥글은 muted.
+const BV = { band: 1.58, caption: 12 }; // 머리 띠 아래 끝(몸통은 1.68 부터 — 예전 자리 그대로) · 몸통 출처 줄의 바닥 크기
 function bHeader(s, b, title, when) {
-  header(s, `보조 ${b.id} · 질의응답·멘토링용 (숨김)`, title);
-  if (b.answer) text(s, [{ text: '한 줄 답  ', options: { color: KICKER } }, { text: b.answer, options: { color: C.ink } }], { x: 0.55, y: 1.22, w: 12.23, h: 0.42, fontSize: 18, bold: true, valign: 'middle' });
-  else text(s, `꺼낼 때: ${when}`, { x: 0.55, y: 1.27, w: 12.2, h: 0.3, fontSize: 12, color: C.muted });
+  s.background = { color: C.white }; s._light = true; s._dark = false;
+  rect(s, 0, 0, 13.33, BV.band, C.bgDark);
+  rect(s, 0.55, 0.37, 0.05, 0.17, C.accentDark); // 민트 막대 — 13pt 글자 높이 안에(본편 header 와 같은 자리)
+  text(s, `보조 ${b.id} · 질의응답·멘토링용 (숨김)`, { x: 0.67, y: 0.33, w: 12.08, h: 0.30, fontSize: TS.kicker, bold: true, color: C.accentDark, charSpacing: 1 });
+  text(s, title, { x: 0.55, y: 0.58, w: 12.2, h: 0.62, fontSize: TS.title, bold: true, color: C.onDarkHi });
+  if (b.answer) {
+    must(!b.kw || b.answer.includes(b.kw), `${b.id} 한 줄 답의 민트 낱말이 답 안에 있어야 한다: ${b.kw}`);
+    text(s, [{ text: '한 줄 답  ', options: { color: C.onDarkDim } }, ...hl(b.answer, b.kw ? [[b.kw, { color: C.accentDark }]] : [], { color: C.onDark })],
+      { x: 0.55, y: 1.12, w: 12.23, h: 0.42, fontSize: TS.bAnswer, bold: true, valign: 'middle' });
+  } else text(s, `꺼낼 때: ${when}`, { x: 0.55, y: 1.2, w: 12.2, h: 0.3, fontSize: 12, color: C.onDarkDim });
+}
+// 몸통의 알약 칩 — tone 'mint'(민트 면 + ink 글자 7.4:1 · IM_STYLE=0 은 ink 면 + 흰 글자) · 'red'(옅은 빨강 면 + accent 글자) · 기본(회색 면 + ink 글자 · edge 테두리). TS.chip 13pt 굵게
+function bChip(s, x, y, w, h, label, tone, o) {
+  const [fill, col, ln] = tone === 'mint' ? (IM_STYLE ? [C.mint, C.ink, C.mint] : [C.ink, C.white, C.ink]) : tone === 'red' ? [C.soft, C.accent, C.accent] : [C.card, C.ink, C.edge];
+  s.addShape('roundRect', { x, y, w, h, fill: { color: fill }, line: { color: ln, width: 0.75 }, rectRadius: h / 2 });
+  text(s, label, Object.assign({ x, y, w, h, align: 'center', valign: 'middle', fontSize: TS.chip, bold: true, color: col }, o || {}));
+}
+// 출처·단서 줄 — 크기 바닥 BV.caption(12) · muted(흰 바탕 7.6:1). 자리(o.x·y·w·h)는 부르는 쪽이 예전 그대로 준다
+function bSource(s, str, o) { text(s, str, Object.assign({ fontSize: BV.caption, color: C.muted, lineSpacingMultiple: 1.0 }, o || {})); }
+// 밝은 몸통의 큰 숫자 타일 — 본편 heroNumber 와 같은 꼴(둥근 판 r 0.12 · 값 굵게 · 이름 줄). kit 의 민트 글자는 흰 판 위 2.0:1 이라 값은 파랑(해결 색 · 흰 바탕 7.5:1),
+// o.key 타일만 민트 테두리(대본·한 줄 답이 읽는 값). o.fs 값 크기(기본 28) · o.labelFs 이름 줄(기본 14) · o.fill 판 색(기본 흰)
+function bKpi(s, x, y, w, h, value, label, o) {
+  const oo = o || {}, fs = oo.fs || 28, vh = fs * 1.35 / 72;
+  s.addShape('roundRect', { x, y, w, h, fill: { color: oo.fill || C.white }, line: { color: oo.key ? C.accentDark : C.line, width: oo.key ? 1.5 : 0.75 }, rectRadius: 0.12 });
+  text(s, String(value), { x: x + 0.2, y: y + 0.14, w: w - 0.4, h: vh, fontSize: fs, bold: true, color: oo.color || C.blue, valign: 'middle', lineSpacingMultiple: 1.0 });
+  text(s, label, { x: x + 0.2, y: y + 0.14 + vh + 0.06, w: w - 0.4, h: y + h - (y + 0.14 + vh + 0.06) - 0.08, fontSize: oo.labelFs || 14, color: C.ink, valign: 'top', lineSpacingMultiple: 1.05 });
 }
 function box(s, x, y, w, h, title, body, o) {
   const oo = o || {};
@@ -2926,7 +3191,7 @@ function box(s, x, y, w, h, title, body, o) {
 
 const HIDDEN = [
   {
-    id: 'B1', answer: '영상 대신 실제 시연 화면 다섯 장으로 같은 순서를 보여 드립니다', title: '시연 화면 — 영상이 재생되지 않을 때', when: '발표 PC에서 영상이 재생되지 않을 때(시연 슬라이드 시간 안에서) · "실제 화면을 다시 보여 달라"',
+    id: 'B1', kw: '실제 시연 화면 다섯 장', answer: '영상 대신 실제 시연 화면 다섯 장으로 같은 순서를 보여 드립니다', title: '시연 화면 — 영상이 재생되지 않을 때', when: '발표 PC에서 영상이 재생되지 않을 때(시연 슬라이드 시간 안에서) · "실제 화면을 다시 보여 달라"',
     note: (ed) => `영상 구간 ③④⑦⑪ 내레이션을 이 순서로 말한다. 필요하면 같은 브랜치 로컬 서버 http://127.0.0.1:8700/demo?present=1 (옛 주소 /?present=1 도 이동 · 로컬 장부 12단계)로 직접 시연한다 — 이 컴퓨터에서만 열린다.${ed.no('screens') ? ` "구체적으로 어떻게 운영되나"에는 이 보조보다 본편 ${ed.no('screens')}번(사람마다 자기 화면)을 먼저 띄운다.` : ''} 화면 속 은행 이름은 시연 표기라서 말로는 '은행'이라고 부른다. ③ 화면(파일 06b_pay_after_revoke_pos.png)은 이름과 달리 시험망 ${PAY_NO}번 결제의 승인 화면이다. ③ 캡처는 승인 칸만 잘라 '받지 않은 정보: 급식 지원 대상 여부' 칸은 화면에 없다 — 지원금 전용 결제라 가게는 지원금 결제인 줄 알므로 말로도 덧붙이지 않는다.`,
     draw(s) {
       // 가시성: ②④ 는 캡션이 가리키는 줄만(6단계 확인 · 빨간 실패 줄) 약 2.1~2.4배로, ③⑤ 는 가게 이름·결과 띠만 잘라 크게 — 같은 파일, 같은 순서 ①~⑤
@@ -2944,7 +3209,7 @@ const HIDDEN = [
     },
   },
   {
-    id: 'B2', answer: '체인을 빼면 사라지는 것은 둘 — 기관 간 직접 확인, 몰래 못 고치는 기록', title: '왜 블록체인 ① — 빼면 무엇이 사라지나, 왜 못 고치나', when: '"은행 DB로 하면 안 되나요?" · "DB에 수정 금지를 걸면 되지 않나?" · 교수 피드백 (1)',
+    id: 'B2', kw: '사라지는 것은 둘', answer: '체인을 빼면 사라지는 것은 둘 — 기관 간 직접 확인, 몰래 못 고치는 기록', title: '왜 블록체인 ① — 빼면 무엇이 사라지나, 왜 못 고치나', when: '"은행 DB로 하면 안 되나요?" · "DB에 수정 금지를 걸면 되지 않나?" · 교수 피드백 (1)',
     note: '맺음말을 먼저 말한다: 블록체인을 빼면 사라지는 것은 두 가지(기관 간 공유와 결제 때 직접 확인, 아무도 몰래 못 고치는 기록)뿐이다. DB 감사 로그와의 차이는 관리자가 고칠 수 있느냐다.',
     draw(s) {
       const stays = { t: '남음', o: { color: C.muted } };
@@ -2983,7 +3248,7 @@ const HIDDEN = [
     },
   },
   {
-    id: 'B3', answer: 'DB와 갈리는 곳은 둘 — 다른 기관이 쓴 상태를 결제가 직접 읽음 · 기록을 몰래 못 고침', title: '왜 블록체인 ② — 중앙 DB와 장부 규칙, 항목별', when: '"구체적으로 무엇이 다른가" · 교수 멘토링 · 기술 심화 질문',
+    id: 'B3', kw: '갈리는 곳은 둘', answer: 'DB와 갈리는 곳은 둘 — 다른 기관이 쓴 상태를 결제가 직접 읽음 · 기록을 몰래 못 고침', title: '왜 블록체인 ② — 중앙 DB와 장부 규칙, 항목별', when: '"구체적으로 무엇이 다른가" · 교수 멘토링 · 기술 심화 질문',
     note: '굵은 줄(폐기 반영)의 오른쪽 칸이 지금 버전의 가장 큰 약점이다. 먼저 말한다.',
     draw(s) {
       // '폐기 반영' 줄 = 메모의 '굵은 줄' — 머리 칸과 구멍 칸(오른쪽)만 옅은 빨강 면·빨강 굵게
@@ -3003,7 +3268,7 @@ const HIDDEN = [
     },
   },
   {
-    id: 'B4', answer: '구청은 폐기, 대구시는 신뢰 목록, 은행은 지급·결제 — 지금은 은행 몫이 큼', title: '누가 어느 칸에 쓰나 — 기관별 권한 지도', when: '"누가 무엇을 쓰나" · "기관 간 견제는 어떻게?" · Q12(현행 업무 조사) · 교수 피드백 (1)(2)',
+    id: 'B4', kw: '지금은 은행 몫이 큼', answer: '구청은 폐기, 대구시는 신뢰 목록, 은행은 지급·결제 — 지금은 은행 몫이 큼', title: '누가 어느 칸에 쓰나 — 기관별 권한 지도', when: '"누가 무엇을 쓰나" · "기관 간 견제는 어떻게?" · Q12(현행 업무 조사) · 교수 피드백 (1)(2)',
     note: () => `주의 셋을 숨기지 않는다. 특히 가맹점 목록 등록이 지금 은행 몫이라는 점(설계 C3 에서 대구시로 — B5), ${RF.ok ? `시험망은 ${RF_MMDD} 보강에서 서구청 관리 계정만 나눴고(키는 운영 키에서 유도) 대구시·은행은 아직 한 계정이라는 점` : '시험망은 세 역할이 한 계정이라는 점'}.`,
     draw(s) {
       // 가운데 장부
@@ -3015,7 +3280,7 @@ const HIDDEN = [
         text(s, lab, { x: 4.8, y: by, w: 3.7, h: 0.55, align: 'center', valign: 'middle', fontSize: 12.5, bold: true, color: C.ink });
       });
       s.addShape('upArrow', { x: 6.5, y: 3.5, w: 0.3, h: 0.42, fill: { color: C.im }, line: { color: C.im, width: 0 } });
-      text(s, '결제할 때마다 조회', { x: 6.85, y: 3.53, w: 1.8, h: 0.36, fontSize: 11.5, color: C.blue, valign: 'middle' });
+      text(s, '결제할 때마다 조회', { x: 6.85, y: 3.53, w: 1.8, h: 0.36, fontSize: BV.caption, color: C.blue, valign: 'middle' }); // 11.5 → 12(캡션 바닥)
       const roles = [
         { x: 0.55, y: 1.7, h: '대구시 (governor 열쇠)', b: '발급기관 등록·정지·해제 · 구청 관리 계정 교체' },
         { x: 0.55, y: 3.0, h: '서구청 (관리 계정)', b: '증명 폐기 · 서명키 교체·폐기' },
@@ -3036,7 +3301,7 @@ const HIDDEN = [
     },
   },
   {
-    id: 'B5', answer: `은행 혼자 재연결로 폐기 우회 — '실패해야 할' 시험 ${BH_XFAIL}개로 고정, 구청 승인 설계(합의 전)`, title: '지금 버전의 구멍 — 은행 혼자 되돌리기와 고칠 설계(팀 확정)', when: 'Q2 "은행이 되돌릴 수 있으면 의미가 있나" · Q43 "영상 ③이 그 구멍인가" · "탈중앙인가" · "폐기는 비가역이라 했는데" · 교수 피드백 (1)(2)',
+    id: 'B5', kw: '은행 혼자 재연결로 폐기 우회', answer: `은행 혼자 재연결로 폐기 우회 — '실패해야 할' 시험 ${BH_XFAIL}개로 고정, 구청 승인 설계(합의 전)`, title: '지금 버전의 구멍 — 은행 혼자 되돌리기와 고칠 설계(팀 확정)', when: 'Q2 "은행이 되돌릴 수 있으면 의미가 있나" · Q43 "영상 ③이 그 구멍인가" · "탈중앙인가" · "폐기는 비가역이라 했는데" · 교수 피드백 (1)(2)',
     note: () => `고친 뒤의 문장('${BH.claim.after_fix}')은 지금 쓰지 않는다 — ${BH.claim.after_fix_condition} 설계와 가스 측정은 docs/presentation/design_bank_hole.json(${BH.meta.decided} 팀 내부 확정 — 구청·은행·대구시와 합의 전, 계약 코드는 아직 그대로). 시험: ${BH.meta.tests.map((t) => t.id).join(' · ')} — strict xfail 이라 지금은 '예상된 실패'로 기록되고, 계약을 고쳐 공격이 거절되면 통과(XPASS)가 실패로 잡혀 표시를 지우게 된다. 영상 ③(0:39.5–1:03.2)은 이 재연결 함수를 썼다 — ${RT.memo()} 말할 때는 Q43 답. 남는 위험: ${BH.changes[0].remaining_risks.slice(0, 2).join(' / ')}. 가스는 로컬 시험 사본(저장소 밖) 기준 추정이라 계약을 고칠 때 다시 잰다.`,
     draw(s) {
       const sc = BH.scenarios.find((x) => x.id === 'A');
@@ -3079,7 +3344,7 @@ const HIDDEN = [
     },
   },
   {
-    id: 'B6', answer: '주장하는 문장은 왼쪽뿐 — 오른쪽은 그 이상 말하지 않는 이유', title: '지금 말할 수 있는 것과 아직 아닌 것', when: '교수 멘토링 시작 · "어디까지 주장하나" · 한계 슬라이드 뒤 추가 질문',
+    id: 'B6', kw: '왼쪽뿐', answer: '주장하는 문장은 왼쪽뿐 — 오른쪽은 그 이상 말하지 않는 이유', title: '지금 말할 수 있는 것과 아직 아닌 것', when: '교수 멘토링 시작 · "어디까지 주장하나" · 한계 슬라이드 뒤 추가 질문',
     note: '왼쪽 문장만 주장한다. 오른쪽은 그렇게 말하지 않는 이유다.',
     draw(s) {
       const rows = [['지금 말하는 문장', '그 이상 말하지 않는 이유'],
@@ -3091,11 +3356,11 @@ const HIDDEN = [
         ['사업 종료 뒤 지급·결제는 자동으로 막히고 장부상 소각은 누구나 실행한다', '원화 반납은 체인 밖이고 시험망에서 실행하지 않았다'],
       ];
       smallTable(s, rows, { fs: 13, hfs: 13, zebra: true, colOpts: { 0: { bold: true, color: C.blue } }, table: { x: 0.55, y: 1.7, w: 12.23, colW: [4.35, 7.88], rowH: 0.66 } });
-      text(s, '근거: 학습자료 1.6 표 · report ch5 표 5-6', { x: 0.55, y: 6.6, w: 12.23, h: 0.28, fontSize: 11, color: C.muted });
+      bSource(s, '근거: 학습자료 1.6 표 · report ch5 표 5-6', { x: 0.55, y: 6.58, w: 12.23, h: 0.3 }); // 11 → 12
     },
   },
   {
-    id: 'B7', answer: '이름·소득·아이 정보는 장부에 없음 — 가명 주소별 금액·가게·시각은 남음', title: '장부 안과 밖, 그리고 남는 가명정보', when: 'Q3 "공개 장부면 누가 어디서 먹었는지 보이지 않나" · 개인정보보호법 · 교수 피드백 (2)',
+    id: 'B7', kw: '장부에 없음', answer: '이름·소득·아이 정보는 장부에 없음 — 가명 주소별 금액·가게·시각은 남음', title: '장부 안과 밖, 그리고 남는 가명정보', when: 'Q3 "공개 장부면 누가 어디서 먹었는지 보이지 않나" · 개인정보보호법 · 교수 피드백 (2)',
     note: "'개인정보가 없다'고 하지 않는다. '직접 식별정보는 없고 가명정보는 남는다'고 말한다.",
     draw(s) {
       box(s, 0.55, 1.7, 5.95, 1.9, '장부 밖', '증명 원문 · 이름·소득·아이 정보 · 구청 발급대장과 가명 번호 비밀키 · 원화 정산 · AI 점수 (시연은 지갑 열쇠를 서버 메모리에 둠)', { fs: 13, fill: C.okSoft, tcolor: C.ok });
@@ -3114,7 +3379,7 @@ const HIDDEN = [
     },
   },
   {
-    id: 'B8', answer: '은행 서버가 6단계를 확인하고, 장부 규칙은 지급·결제 때 넷을 다시 확인', title: '검증 6단계와 장부 규칙이 거절하는 것', when: '교수 피드백 (2) "기술을 이해하나" · "체인이 정확히 무엇을 검증·강제하나" · "선택 공개가 어떻게 가능한가"',
+    id: 'B8', kw: '넷을 다시 확인', answer: '은행 서버가 6단계를 확인하고, 장부 규칙은 지급·결제 때 넷을 다시 확인', title: '검증 6단계와 장부 규칙이 거절하는 것', when: '교수 피드백 (2) "기술을 이해하나" · "체인이 정확히 무엇을 검증·강제하나" · "선택 공개가 어떻게 가능한가"',
     note: "영상 자막의 '다섯 번째 확인'은 ⑤ 폐기 여부다. 장부 두 단계는 읽기만 해서 수수료·기록이 없다.",
     draw(s) {
       const steps = [['발급기관 신뢰 목록', true], ['서명 · 유효기간', false], ['공개 항목이 서명된 원본에 있는가', false], ['제시한 사람이 주인인가 (보유자 키 · nonce · 받는 기관)', false], ['폐기 여부', true], ['요건 (급식 대상 · 대구 거주 · 가명 번호 · 아동 수)', false]];
@@ -3124,8 +3389,8 @@ const HIDDEN = [
         card(s, 0.55, y, 6.3, 0.38);
         circleGlyph(s, 0.65, y + 0.04, 0.3, String(i + 1), on ? C.im : C.muted, C.white, 12);
         text(s, t, { x: 1.05, y, w: 4.6, h: 0.38, fontSize: 12.5, valign: 'middle' });
-        // [장부] = iM 파랑 꽉 찬 칩(흰 글자) · 은행 서버 = 회색 칩(ink 글자)
-        chip(s, 5.8, y + 0.06, 1.0, 0.26, on ? '[장부]' : '은행 서버', on ? C.im : C.gray, on ? C.white : C.ink, { fontSize: 10.5 });
+        // [장부] = 민트 알약(ink 글자 — 본편의 '여기를 보라' 강조색) · 은행 서버 = 회색 알약(ink 글자) — 13pt(예전 10.5)
+        bChip(s, 5.62, y + 0.05, 1.15, 0.28, on ? '[장부]' : '은행 서버', on ? 'mint' : undefined);
       });
       card(s, 0.55, 4.72, 6.3, 1.04, { fill: { color: C.soft }, line: { color: C.soft, width: 0 } });
       text(s, [{ text: '정정  ', options: { bold: true, color: C.accent, fontSize: 13 } }, // 정정 표시는 예전 상자 제목 크기(13pt) 그대로
@@ -3144,7 +3409,7 @@ const HIDDEN = [
     },
   },
   {
-    id: 'B9', answer: '공개 시험망은 누구나 확인하라고 고른 것 — 기관마다 노드와 열쇠가 있어야 DB와 다름', title: '공개 시험망(Amoy)과 대구체인 — 허가형이면 DB와 같은가', when: '"대구체인으로 가면 결국 시청 DB 아닌가" · "왜 Polygon인가" · 실현 가능성',
+    id: 'B9', kw: '기관마다 노드와 열쇠', answer: '공개 시험망은 누구나 확인하라고 고른 것 — 기관마다 노드와 열쇠가 있어야 DB와 다름', title: '공개 시험망(Amoy)과 대구체인 — 허가형이면 DB와 같은가', when: '"대구체인으로 가면 결국 시청 DB 아닌가" · "왜 Polygon인가" · 실현 가능성',
     note: '맺음말: 기관마다 자기 노드와 열쇠를 가져야 블록체인 의미가 남는다. 권한 분리를 먼저 하고, 대구체인 전환은 그 뒤에.',
     draw(s) {
       const rows = [['', 'Polygon Amoy (공개 시험망)', '대구체인 (허가형으로 가정)'],
@@ -3158,7 +3423,8 @@ const HIDDEN = [
     },
   },
   {
-    id: 'B10', answer: RF.ok ? `시험망 ${SUM.tx_count}건 + 보강 ${RF.n}건 — 서구청 계정 분리 · 장부 거절 ${RF.nRev}건 · 정산 1건` : `시험망 기록 ${SUM.tx_count}건은 누구나 조회 가능 — 영상은 별도 회차라 링크를 따로 준비`,
+    id: 'B10', kw: RF.ok ? `시험망 ${SUM.tx_count}건 + 보강 ${RF.n}건` : `시험망 기록 ${SUM.tx_count}건`,
+    answer: RF.ok ? `시험망 ${SUM.tx_count}건 + 보강 ${RF.n}건 — 서구청 계정 분리 · 장부 거절 ${RF.nRev}건 · 정산 1건` : `시험망 기록 ${SUM.tx_count}건은 누구나 조회 가능 — 영상은 별도 회차라 링크를 따로 준비`,
     title: RF.ok ? `시험망 기록 ${SUM.tx_count}건 + 보강 ${RF.n}건과 수수료` : `시험망 기록 ${SUM.tx_count}건과 수수료`,
     when: 'Q11 "정말 체인에 올렸나, 지금 보여 달라" · Q44 정부 지적 셋 · Q24 정산 · Q4 비용 · "재연결 두 번은 무엇인가" · "정지 1건은 누가 했나"',
     note: `질문이 오면 docs/deck/testnet_evidence.md 의 Polygonscan 링크를 연다(끝에 보강 회차 표). 영상 회차 해시 링크는 따로 준비한다(영상 프레임 기준 블록 ${VIDEO_RUN.blocks}). 공개 시험망 허용 목록에 모의 가맹점(정지된 곳 제외)이 결제 가능한 상태로 남아 있다(정지 예정). 기록을 다시 만들려면 CHAIN_MODE=rpc 시연 뒤 scripts/testnet_evidence.py. 표기 정정: '개인정보 검사 15/15' → '이벤트 인자 형식 검사 15/15'.${RF.ok ? ` 보강 회차(scripts/amoy_reinforce.py — docs/deck/testnet_reinforce.json): 키·서명 원문은 기록에 없다. 서구청 관리 계정 키는 운영 키에서 유도했다 — 장부 위 권한(주소)은 나뉘었지만 키 보관은 나뉘지 않았다. 거절 거래는 status 0 으로 블록에 남고 수수료(가스 ${fmt(RF.rev.gas_used)} · ${fmt(RF.sus.gas_used)})가 든다. 계약 소스를 공개하지 않아 Polygonscan 에는 거절 사유 이름 대신 Fail 과 원시 값(선택자 ${RF.rev.revert.selector} · ${RF.sus.revert.selector})이 보일 수 있다 — 열기 전에 말한다. 정지된 가게(${RF.j.merchants.suspended.address.slice(0, 10)}…)는 처음 배포한 서구 목록 밖, 시연 중 등록된 [모의] 가게다. 정상 가게 정산은 ${fmt(RF.stl.amount)}원(정산 대기액 0원이 됨).` : ''}`,
@@ -3202,7 +3468,7 @@ const HIDDEN = [
     },
   },
   {
-    id: 'B11', answer: `결제 한 건 약 ${man(PAY_GAS)} 가스 — 수수료는 은행이 대신 내는 설계(합의 전), 원화 환산·비교는 B20`, title: '가스 실측과 재배포 조건 — 누가 내나', when: '"다시 올리면 얼마나 드나" · Q4 보조(가스 실측·재배포 조건만 — 원화 환산·현행 수수료 비교는 B20)',
+    id: 'B11', kw: `약 ${man(PAY_GAS)} 가스`, answer: `결제 한 건 약 ${man(PAY_GAS)} 가스 — 수수료는 은행이 대신 내는 설계(합의 전), 원화 환산·비교는 B20`, title: '가스 실측과 재배포 조건 — 누가 내나', when: '"다시 올리면 얼마나 드나" · Q4 보조(가스 실측·재배포 조건만 — 원화 환산·현행 수수료 비교는 B20)',
     note: `가스는 기록 수수료의 단위다. 원화 환산과 현행 수수료 비교는 B20(단위 경제성)으로 넘긴다 — 여기서는 가스 실측과 재배포 조건만. POL 값은 B20 과 같은 ${PRICE_DATE} 단가(${GWEI} gwei) 기준.`,
     draw(s) {
       const kp = [
@@ -3211,25 +3477,21 @@ const HIDDEN = [
         [`약 ${POL(SETUP_GAS).toFixed(2)} POL`, `≈ ${Math.round(chainKrw(SETUP_GAS))}원 · 배포·초기 설정 ${(SETUP_GAS / 1e6).toFixed(1)}M 가스\n(사업당 1회)`],
         [`약 ${POL(DAEGU_REG_GAS).toFixed(1)} POL`, `≈ ${fmt(Math.round(chainKrw(DAEGU_REG_GAS)))}원 · 대구 전체 ${DAEGU_SHOPS}곳 등록\n≈ ${(DAEGU_REG_GAS / 1e8).toFixed(2)}억 가스\n(서구 등록 가스에서 단순 외삽)`],
       ];
-      kp.forEach(([big, lab], i) => {
-        const x = 0.55 + i * 4.13;
-        card(s, x, 1.7, 3.97, 1.5);
-        text(s, big, { x: x + 0.25, y: 1.78, w: 3.5, h: 0.6, fontSize: 24, bold: true, color: C.blue });
-        text(s, lab, { x: x + 0.25, y: 2.42, w: 3.6, h: 0.75, fontSize: 13, color: C.ink, lineSpacingMultiple: 1.0 });
-      });
-      text(s, `계산식: 비용 = 가스 × ${GWEI} gwei(기본료 ${D1(GWEI - bizv('K-F06'))} + 우선순위 ${bizv('K-F06')}) × POL ${POL_KRW}원 — ${PRICE_DATE} 스냅샷, B20 과 같은 기준 · 원화 환산과 현행 수수료 비교는 B20`, { x: 0.55, y: 3.3, w: 12.23, h: 0.3, fontSize: 11, color: C.muted });
+      // 큰 숫자 타일 셋(본편 heroNumber 꼴) — 첫 타일(결제 1건 = 한 줄 답이 읽는 값)만 민트 테두리 · 값 28pt(예전 24) · 이름 줄 14pt(예전 13)
+      kp.forEach(([big, lab], i) => bKpi(s, 0.55 + i * 4.13, 1.7, 3.97, 1.5, big, lab, { key: i === 0 }));
+      bSource(s, `계산식: 비용 = 가스 × ${GWEI} gwei(기본료 ${D1(GWEI - bizv('K-F06'))} + 우선순위 ${bizv('K-F06')}) × POL ${POL_KRW}원 — ${PRICE_DATE} 스냅샷, B20 과 같은 기준 · 원화 환산과 현행 수수료 비교는 B20`, { x: 0.55, y: 3.26, w: 12.23, h: 0.44 }); // 11 → 12(두 줄 자리 — 아래 상자 3.72 앞에서 끝)
       box(s, 0.55, 3.72, 6.0, 1.65, '누가 내나', '수수료는 시민이 아니라 집행 금융기관이 대신 낸다 → 운영비는 집행기관 몫. 대신 집행·대납·정산을 맡아 지자체 제휴와 고객 접점을 넓힐 수 있다고 본다(제안요약서의 사업 가설 — 금융기관과 합의 전). 운영료는 운영 은행 컨소시엄이 받고 저희는 기술 공급사로 나눔(배분율 합의 전) — B21.', { fs: 12.5 });
       box(s, 6.75, 3.72, 6.03, 1.65, '정정', `제안요약서의 '결제 약 11만 · 지급 약 20만 가스'는 로컬 값, '등록 가스 85%'는 모의 가맹점 포함 값이다. 시험망 실측은 결제 ${fmt(PAY_GAS)} · 지급 ${fmt(GRANT_GAS)}.`, { fs: 12.5, fill: C.soft, tcolor: C.accent });
       box(s, 0.55, 5.5, 12.23, 1.35, '시험망 재배포', `운영 지갑 ${OPERATOR_POL}, 배포 스크립트는 ${MIN_DEPLOY_POL} POL 미만이면 거부한다 → 시험용 코인을 확보하기 전에는 로컬 시험으로 검증한다(영상은 다시 찍지 않고 정정판으로 고침 — Q39). 원화 환산과 현행 수수료 비교는 B20(단위 경제성)에 있다.`, { fs: 12.5 });
     },
   },
   {
-    id: 'B12', answer: 'AI는 미리 넣어 둔 후보 안에서만 고름 — 최종 자격은 담당 부서가 확인', title: 'AI ① 복지 매칭 — 어떻게 믿을 수 있나', when: 'Q9 "AI가 엉뚱한 복지를 알려 주면" · "사연을 외부 AI에 보내도 되나"',
+    id: 'B12', kw: '후보 안에서만', answer: 'AI는 미리 넣어 둔 후보 안에서만 고름 — 최종 자격은 담당 부서가 확인', title: 'AI ① 복지 매칭 — 어떻게 믿을 수 있나', when: 'Q9 "AI가 엉뚱한 복지를 알려 주면" · "사연을 외부 AI에 보내도 되나"',
     note: '최종 자격은 담당 부서가 확인한다. 사연은 매칭 요청에만 쓰이고 증명 항목·장부에는 들어가지 않는다.',
     draw(s) {
       // 01_match_wallet.png 828 × 2270 → 위쪽 1,448px
       cropImg(s, '01_match_wallet.png', 828, 2270, { x: 0, y: 0, w: 828, h: 1448 }, { x: 0.55, y: 1.7, w: 3.0, h: 4.75 }, { top: true, left: true }); // 아래 캡션과 왼쪽 끝을 맞춤
-      text(s, '시민 지갑 · 지원 찾기 (규칙 기반 화면)', { x: 0.55, y: 6.53, w: 3.0, h: 0.3, fontSize: 11.5, color: C.ink }); // 오른쪽 상자(3.55~) 앞에서 끝
+      bSource(s, '시민 지갑 · 지원 찾기 (규칙 기반 화면)', { x: 0.55, y: 6.5, w: 3.0, h: 0.45 }); // 오른쪽 상자(3.55~) 앞에서 끝 · 11.5 → 12(두 줄 자리)
       const flow = [
         ['규칙으로 후보를 좁힘', '지역 · 생애주기 · 가구 상황'],
         ['Claude가 후보 안에서만 고름', `${MATCH_MODEL}(app/matching.py) · 구조화 출력 — 쉬운 이유와 서비스마다 보여 줄 최소 사실`],
@@ -3250,7 +3512,7 @@ const HIDDEN = [
     },
   },
   {
-    id: 'B13', answer: `가상 가게 ${N_SIM_SHOPS}곳의 한 달을 ${SEEDS}번 새로 만듦 — 설정은 모두 팀의 가정`, title: 'AI ② 가상의 한 달 — 합성 데이터를 만든 방법', when: '교수 피드백 (3) 합성 데이터 · "가짜 데이터를 어떻게 만들었나" · "30개월 데이터인가"',
+    id: 'B13', kw: '모두 팀의 가정', answer: `가상 가게 ${N_SIM_SHOPS}곳의 한 달을 ${SEEDS}번 새로 만듦 — 설정은 모두 팀의 가정`, title: 'AI ② 가상의 한 달 — 합성 데이터를 만든 방법', when: '교수 피드백 (3) 합성 데이터 · "가짜 데이터를 어떻게 만들었나" · "30개월 데이터인가"',
     note: `'가맹점 ${N_SIM_SHOPS}곳'과 '부정 ${FR_ALL}건'은 숫자만 같다. 부정 ${FRAUD_PER_MONTH}곳 × ${SEEDS}번 = ${FR_ALL}건.`,
     draw(s) {
       const rows = [['항목', '설정 (모두 실측이 아닌 팀의 가정 — app/fraud.py)'],
@@ -3279,7 +3541,7 @@ const HIDDEN = [
     },
   },
   {
-    id: 'B14', answer: '부정 셋(카드깡·쪼개기·월말)과 정상 함정 둘을 심음 — 수법은 팀의 가정', title: 'AI ② 심은 수법 3가지와 함정 2곳', when: '교수 피드백 (3) 부정 패턴 · "어떤 부정을 가정했나" · "정상 가게를 잘못 잡지 않나"',
+    id: 'B14', kw: '수법은 팀의 가정', answer: '부정 셋(카드깡·쪼개기·월말)과 정상 함정 둘을 심음 — 수법은 팀의 가정', title: 'AI ② 심은 수법 3가지와 함정 2곳', when: '교수 피드백 (3) 부정 패턴 · "어떤 부정을 가정했나" · "정상 가게를 잘못 잡지 않나"',
     note: '수법은 팀이 가정해 만든 것이다. 실제 적발 사례에서 가져왔다는 근거는 없다고 먼저 말한다.',
     draw(s) {
       const pl = FS.benign_edge_levels;
@@ -3298,7 +3560,7 @@ const HIDDEN = [
     },
   },
   {
-    id: 'B15', answer: `정지 권고는 규칙이 정함(IF 조건을 빼도 ${ABL_N}개 조건 그대로) — 이상 점수는 순위`, title: 'AI ② 판정 방법 — 규칙이 정하고, 이상치 점수는 순위를 정한다', when: 'Q6 "그게 AI인가" · "Isolation Forest를 빼면?" · Q8 책임 · 교수 피드백 (3)',
+    id: 'B15', kw: '규칙이 정함', answer: `정지 권고는 규칙이 정함(IF 조건을 빼도 ${ABL_N}개 조건 그대로) — 이상 점수는 순위`, title: 'AI ② 판정 방법 — 규칙이 정하고, 이상치 점수는 순위를 정한다', when: 'Q6 "그게 AI인가" · "Isolation Forest를 빼면?" · Q8 책임 · 교수 피드백 (3)',
     note: `IF 조건을 뺀 비교(docs/ai/ablation_if.json — scripts/eval_if_ablation.py, 탐지기는 그대로이고 '규칙만' 판은 비교용): 합성 ${ABL_S.conditions}·레드팀 ${ABL_R.conditions}조건 모두 정지 권고·검토 목록이 같다(합성 정지 권고 ${fmt(ABL_S.suspend_tp.current)}/${fmt(ABL_S.positives)} · 오권고 0). 규칙을 채운 가맹점은 모두 이미 IF 상위 ${IF_PCT} 안이었다(최저 백분위 ${ABL_S.rule_eligible_min_anomaly_pct}) — 그래서 IF 조건이 '안전장치'로 걸린 적은 합성 데이터에서 없다. IF 의 몫은 순위: 운영 순서 PR AUC 중앙값 ${f2(ABL_S.ap_median.current)} → IF 를 빼면 ${f2(ABL_S.ap_median.rule_only)}, 숨김 10% ${f2(ABL_AP10[0])} → ${f2(ABL_AP10[1])}(규칙 점수만 ${f2(AM_C10.auc.rule.ap)}과 다른 셈)(차이 구간이 0을 벗어난 조건 ${ABL_S.conditions_ap_diff_ci_excludes_0.length}/${ABL_S.conditions}). 다만 '참고'(IF 상위인데 이유 없음)는 검토 목록에 오르지 않아 그 순위가 지금 운영에 거의 쓰이지 않는다 — 숨김 10%에서 부정 ${ABL_NOTE_FRAUD}곳이 '참고'에 머문다. 모두 합성 데이터 기준(순환 평가). '이유 2개'는 독립된 증거가 아니다.\n개발 이력(물으면): 비율 특징만 쓰면 위장 때 35/120 → 건수 특징 추가 · 인기 분식집이 30번 중 12번 정지 권고 → 규모 보정과 증거 2개 · 정상 검토 월 7.5곳 → 참고 등급 분리 · 8,900원 쪼개기 → 아동 수 특징(B17).`,
     draw(s) {
       const B = (t) => ({ t, o: { bold: true } });
@@ -3325,7 +3587,7 @@ const HIDDEN = [
     },
   },
   {
-    id: 'B16', answer: `숨길수록 놓침 — 10%에서 정지 권고 ${FR_ALL}건 중 ${ST10_REC}건, 모두 월말 몰아 쓰기`, title: 'AI ② 위장 시험 전체 표 — 숨기면 어디까지', when: 'Q5 "120/120은 당연하지 않나" · 교수 피드백 (3) 위장 · "10%에서 28건은 무엇을 잡은 것인가"',
+    id: 'B16', kw: `${FR_ALL}건 중 ${ST10_REC}건`, answer: `숨길수록 놓침 — 10%에서 정지 권고 ${FR_ALL}건 중 ${ST10_REC}건, 모두 월말 몰아 쓰기`, title: 'AI ② 위장 시험 전체 표 — 숨기면 어디까지', when: 'Q5 "120/120은 당연하지 않나" · 교수 피드백 (3) 위장 · "10%에서 28건은 무엇을 잡은 것인가"',
     note: `10%의 ${ST10_REC}건이 모두 월말인 것은 탐지기가 강해서가 아니라 가구마다 잔액을 다 쓰게 한 주입 방식 때문이다.`,
     draw(s) {
       const hdr = ['', ...STRESS_ALL.map((r) => `${Math.round(r.intensity * 100)}%`)];
@@ -3355,14 +3617,14 @@ const HIDDEN = [
       const cc = { align: 'center' };
       text(s, '위장 = 부정 가게마다 정상 가구 40곳을 단골로 붙이고 부정 규모를 줄임(카드깡은 몰림 횟수, 쪼개기·월말은 참여 가구 수)', { x: 0.55, y: 1.72, w: 12.23, h: 0.3, fontSize: 12.5, color: C.ink });
       smallTable(s, rows, { fs: 12, hfs: 12, colOpts: { 1: cc, 2: cc, 3: cc, 4: cc, 5: cc }, table: { x: 0.55, y: 2.08, w: 7.3, colW: [2.3, 1.0, 1.0, 1.0, 1.0, 1.0], rowH: 0.305 } });
-      text(s, `출처: docs/fraud_eval.json(건수) · docs/ai/metrics.json(AUC · PR 무작위 ${f2(AM_C10.prevalence)}) · 시드 ${SEEDS}`, { x: 0.55, y: 5.82, w: 7.3, h: 0.26, fontSize: 10.5, color: C.muted });
+      bSource(s, `출처: docs/fraud_eval.json(건수) · docs/ai/metrics.json(AUC · PR 무작위 ${f2(AM_C10.prevalence)}) · 시드 ${SEEDS}`, { x: 0.55, y: 5.8, w: 7.3, h: 0.26 }); // 10.5 → 12
       box(s, 8.05, 2.08, 4.73, 1.5, '수법별로 보면', `쪼개기가 먼저 무너짐(50%에서 ${stressAt(0.5).by_pattern.split_payment}, 30%에서 ${stressAt(0.3).by_pattern.split_payment}). 카드깡은 20%에서 ${stressAt(0.2).by_pattern.card_cashing}, 10%에서 ${ST10.by_pattern.card_cashing}(검토 목록 ${ST10.by_pattern_flagged_any.card_cashing}). 월말은 10%에서도 ${ST10.by_pattern.month_end_drain} — 주입 방식 때문`, { fs: 13, ls: 1.05 });
       box(s, 8.05, 3.66, 4.73, 2.30, '순환 평가인 이유', `같은 팀이 패턴과 특징을 만듦 · 기본 조건이 쉬움(부정 가게에 정상 손님 0, 정상 음식점 식사 시간 밖 결제 0%) · 문턱을 같은 시드로 맞춰 보류 시드가 없음 · ${FALSE_RECS}/${fmt(NON_FRAUD_EVALS)}의 95% 정확 구간 상한 ${(op(AM_BASE, 'suspend').fpr_ci_exact[1] * 100).toFixed(2)}%(합성 세계 안에서만). 블라인드 레드팀(B25): 특징을 보지 않은 별도 AI 세션이 만든 새 수법은 ${korN(RT_N)} 중 ${korN(RT_HIT)}만 검토 목록`, { fs: 12.5, ls: 1.08, fill: C.soft, tcolor: C.accent });
       box(s, 0.55, 6.08, 12.23, 0.8, null, lines([['의미하는 것 ', '놓치기 시작하는 경계선.   '], ['의미하지 않는 것 ', `실제 부정이 이렇게 섞인다는 뜻(40가구도 가정). '참고'까지 넓히면 ${ST10.fraud_flagged_incl_note}이지만 정상 가게도 월 약 ${(ST10.normal_reviews_per_month + ST10.normal_notes_per_month).toFixed(1)}곳을 봐야 함`]]), { fs: 12, ls: 1.05 });
     },
   },
   {
-    id: 'B17', answer: `8천 원대 쪼개기는 처음 ${EVA_OLD.split_reviewed} → 아동 수로 ${EVA_NEW.split_reviewed} 검토 · 결제 차단은 기각`, title: 'AI ② 피해 가는 수법과 결제 차단을 기각한 이유', when: 'Q7 "기준을 알면 피해 가지 않나" · "왜 장부 규칙으로 막지 않고 AI로 하나" · 교수 피드백 (3)',
+    id: 'B17', kw: `${EVA_OLD.split_reviewed} → 아동 수로 ${EVA_NEW.split_reviewed}`, answer: `8천 원대 쪼개기는 처음 ${EVA_OLD.split_reviewed} → 아동 수로 ${EVA_NEW.split_reviewed} 검토 · 결제 차단은 기각`, title: 'AI ② 피해 가는 수법과 결제 차단을 기각한 이유', when: 'Q7 "기준을 알면 피해 가지 않나" · "왜 장부 규칙으로 막지 않고 AI로 하나" · 교수 피드백 (3)',
     note: '이 수치는 합성 거래 모의 실험이고, 정상 행동 비율은 팀의 가정이다(특히 방문 시각을 독립으로 뽑은 가정에 크게 좌우됨).',
     draw(s) {
       text(s, `맹점: 건수 특징이 ${fmt(PER_PAY)}원 결제를 기준으로 세서, 8,000~8,900원으로 쪼개면 정지 권고·확인 필요가 ${SEEDS}번 중 0번이었다. 추가한 것: 같은 수급자의 15분 안 결제를 '한 자리'로 묶고, 아동 수보다 많은 한도 결제와 '아동 수 × ${fmt(PER_PAY)}원 × 1.2' 초과를 셈(아동 수는 지급 때 이미 공개되는 값).`, { x: 0.55, y: 1.7, w: 12.23, h: 0.78, fontSize: 12.5, color: C.ink, lineSpacingMultiple: 1.1 });
@@ -3376,7 +3638,7 @@ const HIDDEN = [
       rows[1][2] = { t: rows[1][2], o: ANS }; // 한 줄 답이 읽는 칸 — 회피 · 위장 없음의 검토 목록(0 → 30)
       smallTable(s, rows, { fs: 13, hfs: 12.5, colOpts: { 1: { align: 'center' }, 2: { align: 'center' } }, table: { x: 0.55, y: 2.92, w: 6.4, colW: [2.6, 1.9, 1.9], rowH: [0.55, 0.4, 0.4, 0.4, 0.4, 0.4] } });
       must(CHILD.detection.every((r) => r.false_recommendations === 0), '아동 수 실험 모든 조건에서 정상 가게 정지 권고 0');
-      text(s, '모든 조건에서 정상 가게 정지 권고는 0. 출처: docs/exp_children.json', { x: 0.55, y: 5.52, w: 6.4, h: 0.24, fontSize: 11, color: C.muted });
+      bSource(s, '모든 조건에서 정상 가게 정지 권고는 0. 출처: docs/exp_children.json', { x: 0.55, y: 5.52, w: 6.4, h: 0.26 }); // 11 → 12
       const cap = CHILD.cap_policy.filter((r) => r.split_style === 'limit');
       const crow = [['30분 합계 차단 허용치', '정상 결제 거절', '거절 겪는 가구', '막은 쪼개기 금액']];
       cap.forEach((r) => crow.push([`${r.tolerance.toFixed(1)}배`, `${r.legit_payments_rejected_pct}%`, `${r.legit_beneficiaries_hit_pct}%`, `${r.fraud_amount_blocked_pct.split_payment}%`]));
@@ -3390,7 +3652,7 @@ const HIDDEN = [
     },
   },
   {
-    id: 'B18', answer: `실제는 장부 배포·선택 공개·서구 ${SEOGU_SHOPS}곳·사람별 화면 — 본인확인·판정·금액은 시연용`, title: '실제 · 모의 · 미구현, 그리고 아직 확인되지 않은 것', when: '"무엇이 진짜이고 무엇이 시연용인가" · "체인이 멈추면 아이가 밥을 못 먹나" · Q12 · 실현 가능성 · 교수 멘토링',
+    id: 'B18', kw: '본인확인·판정·금액은 시연용', answer: `실제는 장부 배포·선택 공개·서구 ${SEOGU_SHOPS}곳·사람별 화면 — 본인확인·판정·금액은 시연용`, title: '실제 · 모의 · 미구현, 그리고 아직 확인되지 않은 것', when: '"무엇이 진짜이고 무엇이 시연용인가" · "체인이 멈추면 아이가 밥을 못 먹나" · Q12 · 실현 가능성 · 교수 멘토링',
     note: '개선 4단계: 코드 변경 없이(제출본 태그·정오표·기관 문의·법률 검토) → 앱·평가 수정 → 장부 규칙 수정·재배포 → 실데이터. 완료 기준과 재배포 비용은 B5·B11.',
     draw(s) {
       const cols = [
@@ -3430,7 +3692,7 @@ const HIDDEN = [
     },
   },
   {
-    id: 'B19', answer: '증명과 가게 목록만 바꿔 다른 사업으로 — 편의점 편중은 이번 해법 밖', title: '사업화와 넓히기, 그리고 이번에 다루지 않은 것', when: '"사업성은?" · "다른 곳에도 쓸 수 있나" · "편의점 편중은?" · "직접 실행해 볼 수 있나"',
+    id: 'B19', kw: '증명과 가게 목록만 바꿔', answer: '증명과 가게 목록만 바꿔 다른 사업으로 — 편의점 편중은 이번 해법 밖', title: '사업화와 넓히기, 그리고 이번에 다루지 않은 것', when: '"사업성은?" · "다른 곳에도 쓸 수 있나" · "편의점 편중은?" · "직접 실행해 볼 수 있나"',
     note: '지역화폐 연동은 계획이다. 공개 장부의 지급 기록은 별도 과제이고 D마일은 모의 장부로 시연에 연결하지 않았다.',
     draw(s) {
       const ext = [
@@ -3447,7 +3709,7 @@ const HIDDEN = [
         text(s, [{ text: h, options: { bold: true, color: C.blue, fontSize: 13, breakLine: true } }, { text: b, options: { color: C.ink, fontSize: 12.5 } }], { x: 0.75, y, w: 7.0, h: 0.82, fontSize: 12.5, valign: 'middle', lineSpacingMultiple: 1.1 });
       });
       box(s, 8.05, 1.7, 4.73, 2.2, '이번 해법이 직접 다루지 않는 문제', `사용처 편중 — 대구 급식카드 가맹점 ${DAEGU_SHOPS}곳 중 편의점 ${CONV_SHOPS}곳(${CONV_PCT}%, ${SHOP_DATE} 기준). 허용 목록은 같은 공공데이터 목록이라 이 비율을 바꾸지 않는다. 목록 정책은 대구시 몫이다.`, { fs: 14, ls: 1.15, fill: C.soft, tcolor: C.accent });
-      s.addShape('roundRect', { x: 8.05, y: 4.05, w: 4.73, h: 1.85, fill: { color: C.ink }, line: { color: C.ink, width: 0 }, rectRadius: 0.1 });
+      s.addShape('roundRect', { x: 8.05, y: 4.05, w: 4.73, h: 1.85, fill: { color: C.bgDark }, line: { color: C.bgDark, width: 0 }, rectRadius: 0.1 }); // 머리 띠와 같은 어두운 면
       text(s, [
         { text: '# 이 컴퓨터에서 — Python 3.9 이상 · 테스트 코인 불필요', options: { color: C.onDarkMuted, breakLine: true } },
         { text: 'python3 -m venv .venv', options: { color: C.white, breakLine: true } },
@@ -3455,15 +3717,15 @@ const HIDDEN = [
         { text: '.venv/bin/python -m app', options: { color: C.white, breakLine: true } },
         { text: '입구 http://127.0.0.1:8700 → /app · /admin · /pos', options: { color: C.white, breakLine: true } },
         { text: '  (/demo 는 이 컴퓨터에서만)', options: { color: C.onDarkMuted, breakLine: true } },
-        { text: `공개 시연: ${DEMO_HOST || '배포 주소 발표 전 입력'} (B27)`, options: { color: 'F0C9C2' } },
+        { text: `공개 시연: ${DEMO_HOST || '배포 주소 발표 전 입력'} (B27)`, options: { color: C.accentDark } }, // 어두운 면 위 강조색(민트 · IM_STYLE=0 은 예전 F0C9C2)
       ], { x: 8.15, y: 4.1, w: 4.6, h: 1.75, fontSize: 11, fontFace: MONO, lineSpacingMultiple: 1.12, valign: 'middle' });
-      text(s, [{ text: `저장소  ${REPO}`, options: { fontFace: MONO } }, { text: '  (비공개 — 요청 시 접근 권한 제공)', options: { fontFace: KO } }], { x: 0.55, y: 6.55, w: 12.23, h: 0.3, fontSize: 11, color: C.ink }); // 고정폭 11pt — 한 줄에 들어가게 전체 너비 · 단서('비공개')가 있어 12pt 미만은 muted 대신 ink
-      text(s, '근거: 제안요약서 4쪽(사업화 확장) · README.md · 수익 수치는 B20·B21', { x: 8.05, y: 6.0, w: 4.73, h: 0.45, fontSize: 11, color: C.muted });
+      text(s, [{ text: `저장소  ${REPO}`, options: { fontFace: MONO } }, { text: '  (비공개 — 요청 시 접근 권한 제공)', options: { fontFace: KO } }], { x: 0.55, y: 6.55, w: 12.23, h: 0.3, fontSize: BV.caption, color: C.ink }); // 고정폭 12pt(예전 11) — 한 줄에 들어가게 전체 너비 · 단서('비공개')라 ink
+      bSource(s, '근거: 제안요약서 4쪽(사업화 확장) · README.md · 수익 수치는 B20·B21', { x: 8.05, y: 5.98, w: 4.73, h: 0.5 }); // 11 → 12(두 줄)
     },
   },
   // ---- 사업화 보조 B20~B22 — 수치는 docs/business/사업화_수치.json, 출처 URL·원문은 docs/business/출처.md
   {
-    id: 'B20', answer: `결제 1건 ${BD.pay_krw} · 10만 원당 ${PER_100K} — ${BIZ_NOT_COUNTED}`, title: '단위 경제성 — 가스 × 단가 × 시세, 그리고 빠진 것', when: 'Q4 "운영 비용은 얼마이고 누가 내나" · Q13 "카드 수수료보다 싼가" · "가스가 오르면"',
+    id: 'B20', kw: `결제 1건 ${BD.pay_krw}`, answer: `결제 1건 ${BD.pay_krw} · 10만 원당 ${PER_100K} — ${BIZ_NOT_COUNTED}`, title: '단위 경제성 — 가스 × 단가 × 시세, 그리고 빠진 것', when: 'Q4 "운영 비용은 얼마이고 누가 내나" · Q13 "카드 수수료보다 싼가" · "가스가 오르면"',
     note: `모든 원화 값은 ${BD.price_basis} 스냅샷이다. 현행 대구시-신한카드 계약 조건은 비공개(0원일 수 있음)라 '현행보다 싸다'고 말하지 않는다. 체인 비용은 변동비 일부이고 지자체 운영수수료는 인건비·서버·콜센터를 포함한 총액이라 자릿수 참고만. 시연 설정(1회 ${fmt(PER_PAY)}원·월 ${fmt(MONTHLY)}원) 기준 아동 1명·월 ${bizv('DEMO-PER-CHILD-MONTH')}원은 실제 단가(${fmt(bizv('D-F14'))}원)와 분리해 말한다. 아동 ${fmt(bizv('SEOGU-KIDS'))}명은 시연 월 ${fmt(MONTHLY)}원으로 역산한 값이라 지급 횟수 추정에만 쓴다(월 10만~30만 원이면 10만 원당 약 56~62원). 등록 ${bizv('CHAIN-SEOGU-REG-KRW').toFixed(0)}원은 가맹점만이고 배포·발급기관을 더하면 ${BD.setup_one_program}(본편 '사업 하나 더 얹기'). 본편 10번에서 옮긴 각주: 가게 0원 = 가맹점이 내던 카드 수수료 연 약 ${MERCHANT_FEE_SAVED} 원(서구 예산 × 영세 체크카드 ${CARD_FEE_PCT} 가정 — 지자체 절감 아님) · 가스 변동 시 서구 연 ${BD.seogu_chain_range}. 시연 서버 1대(Render)는 ${DEMO_SERVER ? `청구 화면 값 ${DEMO_SERVER.plan} 월 $${DEMO_SERVER.usd_month}(${DEMO_SERVER.checked})` : '청구 화면 값이 아직 없어(docs/presentation/demo_server.json) 금액을 말하지 않는다'} — 운영 서버(규모·이중화·보안 운영) 비용과 다르다.`,
     draw(s) {
       text(s, [
@@ -3514,7 +3776,7 @@ const HIDDEN = [
     },
   },
   {
-    id: 'B21', answer: `급식만으론 수백만 원 · 대구로페이 한 지갑도 인건비가 ${BE_PCT} — 복제가 전제`, title: '시장 · 경쟁·대체재 · 수익 구조 — 그리고 곱셈 구조', when: 'Q4 "사업성은?" · Q42 "착·카드사·정부 개선안이 있는데" · Q48 "1인 팀 운영은" · "시장이 얼마나 큰가" · "다른 곳에도 쓸 수 있나"',
+    id: 'B21', kw: '복제가 전제', answer: `급식만으론 수백만 원 · 대구로페이 한 지갑도 인건비가 ${BE_PCT} — 복제가 전제`, title: '시장 · 경쟁·대체재 · 수익 구조 — 그리고 곱셈 구조', when: 'Q4 "사업성은?" · Q42 "착·카드사·정부 개선안이 있는데" · Q48 "1인 팀 운영은" · "시장이 얼마나 큰가" · "다른 곳에도 쓸 수 있나"',
     note: `운영료율 ${FEE_PCT}는 부산 동백전 2022 재선정 조건(3년 3조6,400억의 0.1%) — 부산은행이 '수익을 내지 않겠다'며 받은 조건이라 운영비(서버·콜센터·인건비) 포함 총수입 기준율이지 이익률이 아니다. 운영대행 범위 ${FEE_RANGE_PCT}·상한 ${FEE_HI_PCT}는 국회예산정책처 2025-11(0%는 가맹점 수수료로 회수 — 택하지 않음). 수익 구조는 ${BX_REV}(예전 '운영사(팀 법인)가 받는' 그림을 바꿈 — business_extra.json). 3인 인건비 ${BX_L.display}(가정)는 대구로페이 한 지갑 운영료의 ${(BE_SHARE * 100).toFixed(1)}% — 0.1%가 운영사 총수입(서버·콜센터·인건비 포함)이라 대구 한 지갑만으론 손익이 안 맞고, 복제(②③)가 전제다. 컨소시엄은 아직 없다(참여·배분 모두 합의 전). 경쟁·대체재 표의 수치는 WebFetch 로 확인한 원문(${BX.checked}) — '착' 지자체 수는 2023년 기사. 표 문구는 줄임(business_extra.json 의 slide 칸) — 원문 칸: ${BX.alternatives.map((a) => `${a.name}: ${a.what} / ${a.vs} → ${a.relation}`).join(' · ')}. 2,207.4억은 보도자료 본문 기준 ’24년(참고2 표 제목은 ’25.1~8 취합). 844.9억의 분모는 자치단체 제출 발행액 18.2조라 17.6조(행안부 자료)와 자료 기준이 다르다. 광주 ${GJ.budget}·${GJ.kids}명·${GJ.shops}곳은 광역시 1곳의 참조 규모이지 대구 수치가 아니다(대구 전체 아동급식 예산·아동 수는 공개 자료에 없음). ${B21_DROPPED()} 대구로페이 체인비는 건당 ${fmt(bizv('ASSUME-DRP-AVG-PAY'))}원·충전 ${fmt(bizv('C-F24-USERS'))}명 × 12회 가정의 상한이고 운영대행 수수료율은 미확인. 매출 = (지자체 수 × 사업 수) × 지급액 × 운영료율 — 운영료율은 내려가는 추세라 앞항(지자체 × 사업)을 늘리는 것이 본질.`,
     draw(s) {
       // 표는 12pt(숨김 보조 기준) — 경쟁·대체재(Q42 근거)를 위에, 시장을 아래에. 줄인 문구는 business_extra.json 의 slide 칸(뜻은 원문 칸과 같음),
@@ -3558,7 +3820,7 @@ const HIDDEN = [
     },
   },
   {
-    id: 'B22', answer: '제안·협의 → 정보화 발주 → 운영대행 3년 협약 → 복제 — 선불·가상자산·개인정보는 법률 검토 전', title: '조달과 규제 — 어떻게 들어가고, 무엇이 결론을 바꾸나', when: 'Q14 "선불전자지급수단 아닌가" · "누가 발주하나" · "은행이 코인을 들고 있어도 되나" · "조례를 바꿔야 하나"',
+    id: 'B22', kw: '법률 검토 전', answer: '제안·협의 → 정보화 발주 → 운영대행 3년 협약 → 복제 — 선불·가상자산·개인정보는 법률 검토 전', title: '조달과 규제 — 어떻게 들어가고, 무엇이 결론을 바꾸나', when: 'Q14 "선불전자지급수단 아닌가" · "누가 발주하나" · "은행이 코인을 들고 있어도 되나" · "조례를 바꿔야 하나"',
     note: '합의된 것은 없다 — iM뱅크·대구시·구청·대구테크노파크 어느 곳과도 제휴·수주·접속 정보가 합의되지 않았고, 대구 급식카드는 2022-11부터 신한카드가 운영 중이며 계약 주기는 비공개다. 조문 호·목 번호는 법률 검토 때 확인한다(가상자산법 제외 목록의 목 번호는 미확인).',
     draw(s) {
       const rows = [['조달 사례 (발주 규모의 자릿수 · 출처)', '규모', '비고'],
@@ -3596,7 +3858,7 @@ const HIDDEN = [
     },
   },
   {
-    id: 'B23', answer: `숨기고 10분의 1: ROC AUC ${f2(lvl(AM_C10).roc)} · PR AUC ${f2(lvl(AM_C10).ap)}(무작위 ${f2(AM_C10.prevalence)}) — 합성 데이터 기준`,
+    id: 'B23', kw: `PR AUC ${f2(lvl(AM_C10).ap)}`, answer: `숨기고 10분의 1: ROC AUC ${f2(lvl(AM_C10).roc)} · PR AUC ${f2(lvl(AM_C10).ap)}(무작위 ${f2(AM_C10.prevalence)}) — 합성 데이터 기준`,
     title: 'AI ③ 표준 지표 — 혼동행렬 · ROC/PR AUC · 95% CI',
     when: 'Q5 "120/120은 당연하지 않나" · Q6 "AI 모델을 빼면" · Q27 "규칙이 성능을 깎나" · Q30 "유병률" · "AUC·혼동행렬은?" · 팀장·교수 피드백(수치 결과)',
     note: () => `숫자는 모두 docs/ai/metrics.json(scripts/eval_metrics.py, 시드 ${AIM.seeds}, 부트스트랩 ${AIM.ci.bootstrap.n}회)에서 읽는다. 기본 조건 AUC ${f2(lvl(AM_BASE).roc)}은 포화라 머리기사로 쓰지 않는다 — 변별력은 위장·회피 조건과 블라인드 레드팀(B25)에 있다. 운영 순서(c) = 등급 + 0.999 × IF 백분위(화면 목록 순서). 정지 권고는 (c) ≥ 3 = 'IF 상위 ${IF_PCT} 그리고 이유 2개 이상(또는 결정적 1개)'이라 AI 점수 곡선 위의 점이 아니다. 숨긴 조건에서 AI 점수만의 PR AUC(${f2(AM_C10.auc.anomaly_pct.ap)})가 운영 순서(${f2(lvl(AM_C10).ap)})보다 높은 것은, 운영 순서가 이유가 붙은 정상 가게(24시 편의점 등)를 먼저 올리기 때문이다 — 정지 권고만 앞에 두고 나머지를 AI 순위로 놓으면 ${f2(DIAG10.ap)}(사후 진단, 운영 규칙 아님 — Q27). 전체 표는 docs/ai/AI_평가.md 4절.\n(화면에서 뺀 단서) 구간: 시드-월 부트스트랩 ${fmt(AIM.ci.bootstrap.n)}회 · 비율이 0이나 1인 칸은 정확 구간 — 기본 오권고율 [0, ${op(AM_BASE, 'suspend').fpr_ci_exact[1].toFixed(4)}] → 대구 ${fmt(DAEGU.merchants)}곳이면 월 최대 약 ${Math.round(DAEGU_SUS_UP)}곳(Q8). 유병률: PR AUC·정밀도는 '한 달 ${SCORED_PER_MONTH}곳 중 ${FRAUD_PER_MONTH}곳' 가정 위의 값 — 1곳이면 위장 10% PR AUC ${f2(PS10['level:ap'].mean)}, 검토 정밀도 ${f2(op(AM_C10, 'review').precision)}→${f2(PS10_AN['precision_at_0.0090'].point)}(해석적, Q30). 그림은 덱 전용(scripts/deck_figures.py — 같은 시드로 다시 돌린 곡선, 범례 값은 metrics.json, ○ = 정지 권고). 혼동행렬 그림은 표의 숫자와 같아 덱에서 뺐다(보고서 docs/ai/fig/confusion_suspend.png · confusion_review.png).`,
@@ -3628,7 +3890,7 @@ const HIDDEN = [
     },
   },
   {
-    id: 'B24', answer: `가짜 데이터는 공식 집계와 나란히 비교 · 외부 공개 사기 데이터 ${X_FAMILIES}종은 방법 점검(다른 도메인)`,
+    id: 'B24', kw: '방법 점검(다른 도메인)', answer: `가짜 데이터는 공식 집계와 나란히 비교 · 외부 공개 사기 데이터 ${X_FAMILIES}종은 방법 점검(다른 도메인)`,
     title: 'AI ④ 데이터 근거 — 공식 집계 보정표 · 외부 공개 사기 데이터',
     when: 'Q25 "외부(캐글 등) 데이터로 검증했나" · Q26 "합성 데이터가 현실과 얼마나 다른가" · 팀장 피드백',
     note: () => `외부 벤치마크는 다른 도메인(거래 단위 카드 사기·송금)이라 우리 성능이 아니고, 공유하는 것은 '강건 z + Isolation Forest 로 순위'라는 단계뿐이다. creditcard 만 실거래(PCA 익명화)이고 Sparkov·PaySim 은 생성기 합성이다. Kaggle 자격 증명은 쓰지 않았고 받은 경로 ${ACQ_N}곳을 다시 받아 sha256 이 모두 같은지 확인했다(docs/ai/external_acquisition.json). BAF(계좌 개설)는 비상업 라이선스(CC BY-NC-SA)라 결과도 개수 집계도 이 덱에 싣지 않고 보고서에만 있다(덱의 '${X_FAMILIES}종'은 BAF 제외 — 보고서는 ${X_FAMILIES_ALL}종). 받은 경로 ${ACQ_N}곳은 ${ACQ_KINDS}. 보정표의 공식 범위는 행마다 다르다 — 건수·집행액은 전국 2025.1~8월(D-F07), 식수 환산은 그것을 대구 2026 단가(D-F14)로 나눈 값, 심야는 전국 2025 조사(D-F08), 미사용은 '24년/'25.1~8월 표기가 섞인 보도자료(D-F06), 편의점 비중만 대구 공공데이터(2022-11-01). 합성 '전체' 열에는 평가용으로 심은 부정이 많이 섞여 있어 정상 결제만으로 비교한다.${(AIC.reference_public || {}).status === 'ok' ? ` 참고(화면에서 뺌): 음식점 점심(11~14시) 매출 비중 서울 상권 ${pct1(AIC.reference_public.highlights_amount['일반음식점'].lunch_11_14.seoul)} · 가짜 ${pct1(AIC.reference_public.highlights_amount['일반음식점'].lunch_11_14.synthetic.default)} — 다른 도시·일반 소비자라 목표 아님.` : ''} 외부 표의 Sparkov 가맹점-월은 ROC 도 금액만보다 낮다(빨간 칸).`,
@@ -3681,7 +3943,7 @@ const HIDDEN = [
     },
   },
   {
-    id: 'B25', answer: `특징을 보지 않은 별도 AI 세션의 새 수법 ${RT_N}종 중 ${RT_HIT}종만 검토 목록 — 둘 다 부록에 드러난 축`,
+    id: 'B25', kw: `${RT_N}종 중 ${RT_HIT}종만`, answer: `특징을 보지 않은 별도 AI 세션의 새 수법 ${RT_N}종 중 ${RT_HIT}종만 검토 목록 — 둘 다 부록에 드러난 축`,
     title: 'AI ⑤ 블라인드 레드팀 라운드 1 — 패턴 설계자가 특징을 보지 않음',
     when: 'Q5 · Q7 "기준을 알면 피해 가지 않나" · Q28 "같은 계열 AI면 블라인드인가" · Q29 "놓친 수법은 어떻게 잡나"',
     note: () => `레드팀 작성자는 탐지기를 만들지 않은 같은 계열 모델(Claude)의 별도 AI 세션이다(사람 팀원 아님). 규약: 부록 A 와 지시문(docs/ai/redteam_prompt.md — 결제 건수 힌트 포함, 한계로 적음)만 받고 FEATURES·detect·덱 B15~B17 을 보지 않는다고 선언 → 패턴 파일 선커밋(${AIR.git.pattern_commit.commit.slice(0, 7)}) → 탐지기 수정 없이 평가 → 결과를 본 뒤 사후 분석(docs/ai/redteam_postmortem.md)과 변형 판정. 블라인드는 선언과 git 순서로만 지켰다. 표의 AUC 는 합성 조건과 같은 모집단 A(판정 대상) — 보류된 양성이 없어 B(전체)로 재면 ROC 가 조금 오른다.`,
@@ -3719,7 +3981,7 @@ const HIDDEN = [
     },
   },
   {
-    id: 'B26', answer: `Claude 생성기 ${L_GEN}개로 지도학습 — 놓친 둘은 합성·근접 분포에서만 검토 목록에`,
+    id: 'B26', kw: '합성·근접 분포에서만', answer: `Claude 생성기 ${L_GEN}개로 지도학습 — 놓친 둘은 합성·근접 분포에서만 검토 목록에`,
     title: 'AI ⑥ Claude API로 만든 라벨 데이터로 지도학습',
     when: 'Q31 "AI를 학습시켰나요?" · Q29 "놓친 수법은 어떻게 잡나" · Q25 "지도학습이 더 높지 않나" · 팀장 요청(API 크레딧으로 학습)',
     note: () => {
@@ -3763,7 +4025,7 @@ const HIDDEN = [
         [{ t: `대조: 무작위 ${L_NEAR.length}개 + 규모 제외(평균)`, o: { color: C.muted } }, ...muted(L_RT.map((id) => L_CLR(L_RNDNV, id)))],
         [`정상 표시 ${fmt(nNeg)}곳 중 (기존 → 하이브리드)`, ...nfp]];
       smallTable(s, rr, { fs: 12, hfs: 12, colOpts: { 1: cc, 2: cc, 3: cc }, table: { x: 0.55, y: 4.18, w: 7.3, colW: [3.4, 1.3, 1.3, 1.3], rowH: [0.5, 0.29, 0.29, 0.29, 0.29, 0.29] } }); // 위 표 아래 끝(≈4.08) · 아래 각주(6.32)와 각각 0.1 띄움
-      text(s, `무작위 PR AUC: 교차검증 ${f3(LH.lofo_ap_random_baseline)} · 레드팀 ${rb} · 계열별 PR AUC: 기존 ${L_RANGE('level_score')} · 부스팅 ${L_RANGE('sup_hgb')} · 하이브리드 = 이유 있는 '확인 필요' 먼저, 그다음 지도 표시(이유 없음) · 구조상 지도 모델은 정지 권고를 만들 수 없음`, { x: 0.55, y: 6.32, w: 7.3, h: 0.6, fontSize: 11.5, color: C.ink, lineSpacingMultiple: 1.0 });
+      text(s, `무작위 PR AUC: 교차검증 ${f3(LH.lofo_ap_random_baseline)} · 레드팀 ${rb} · 계열별 PR AUC: 기존 ${L_RANGE('level_score')} · 부스팅 ${L_RANGE('sup_hgb')} · 하이브리드 = 이유 있는 '확인 필요' 먼저, 그다음 지도 표시(이유 없음) · 구조상 지도 모델은 정지 권고를 만들 수 없음`, { x: 0.55, y: 6.3, w: 7.3, h: 0.64, fontSize: BV.caption, color: C.ink, lineSpacingMultiple: 1.0 }); // 11.5 → 12
       // 오른쪽 — 만든 것 · 한계
       box(s, 8.05, 1.72, 4.73, 2.1, '만든 것', lines([
         `Claude가 탐지기 특징을 보지 않고\n부정 생성기 ${L_GEN}개(${L_FAM}계열) 작성\n— API ${L_CALLS}회 $${L_COST.toFixed(2)}(원장 추정)`, // 줄을 정해 끊어 수와 단위('48개')가 갈리지 않게(같은 글자)
@@ -3779,7 +4041,7 @@ const HIDDEN = [
   },
   // ---- B27 신설 — 직접 써 보기(공개 시연 서버). 순서는 README '시연 순서 — 시민 앱 · 관리자 콘솔 · 가맹점 단말', 규칙은 app/services/public_demo.py
   {
-    id: 'B27', answer: DEMO_URL ? '폰으로 QR → 시민 앱 · 발급 승인과 가게 단말은 질의응답 직후 발표자 노트북' : '배포 뒤엔 폰으로 QR → 시민 앱 — 그 전엔 발표자 노트북에서 세 화면', title: DEMO_URL ? '직접 써 보기 — 공개 시연 서버' : '직접 써 보기 — 공개 시연 서버(배포 준비)',
+    id: 'B27', kw: '폰으로 QR → 시민 앱', answer: DEMO_URL ? '폰으로 QR → 시민 앱 · 발급 승인과 가게 단말은 질의응답 직후 발표자 노트북' : '배포 뒤엔 폰으로 QR → 시민 앱 — 그 전엔 발표자 노트북에서 세 화면', title: DEMO_URL ? '직접 써 보기 — 공개 시연 서버' : '직접 써 보기 — 공개 시연 서버(배포 준비)',
     when: '"지금 써 볼 수 있나" · Q32~Q37 · Q16 라이브 요청 · 질의응답 중 심사위원이 QR로 들어왔을 때',
     note: (ed) => `한 줄 답을 먼저 말한다. ${DEMO_URL ? `QR → ${QR_PAYLOAD}, 화면 주소 ${DEMO_HOST}(입구 — 시민 앱 · 담당자 · 단말 카드). ` : '배포 주소가 아직 없다(이 장의 점선 자리 — 본편에는 자리 표시를 두지 않음) — DEMO_URL 을 넣고 다시 빌드하기 전에는 노트북의 같은 브랜치 로컬 서버로 보여 준다. '}자격 있는 데모 주민은 ${RES_OK_TXT} — ${RES_NO_TXT}라 고르기 전에 말한다. 시민 앱만으로는 흐름이 끝나지 않는다 — 발급 승인(서구청 콘솔)과 결제(가게 단말)는 발표자 노트북의 탭에서 한다(미리 로그인: 관리자 ${PUB.adminH}시간 · 단말 ${PUB.posH}시간). 1인 팀이라 심사위원의 신청은 질의응답이 끝난 직후 승인하고, 대기 신청은 ${PUB.pendingH}시간 뒤 자동 반려된다. 사업 종료·유출 대응 키 교체·과거 키 폐기는 모든 방문자의 증명·지급을 멈추므로 질의응답 중에는 누르지 않는다(${PUB.endResetMin}분 뒤 모든 방문자의 세계가 처음 상태로 — World.reset). 발급기관·가맹점 정지는 ${PUB.restoreMin}분 뒤 저절로 풀린다. 비밀번호·PIN 은 화면에 띄우지 않는다. 본인확인은 모의, 장부는 서버 안 로컬 장부(조회 사이트에 없음 — Q36), 데이터는 합성. 분실 시연은 처음 폰의 본인 확인 화면에 보이는 번호(${RESIDENT_CODE_HINT})를 새 폰의 '다른 폰에서 이어 하기'에 넣는다 — 주민 카드를 다시 고르면 새 가구가 배정돼 옮길 지원금이 없다(app/web/app/app.js · app/services/issuance.py NO_PREVIOUS).`,
     draw(s, ed) {
@@ -3801,7 +4063,7 @@ const HIDDEN = [
       text(s, '1인 팀 — 심사위원의 신청은 질의응답 직후 승인 · 사업 종료·키 교체는 모두에게 영향이라 누르지 않음', { x: 0.55, y: 6.32, w: 7.65, h: 0.55, fontSize: 12.5, color: C.muted, valign: 'middle', lineSpacingMultiple: 1.05 });
       // 오른쪽 — QR(→ /app) · 주소 · 공개 시연 규칙
       const rx = 8.45, rw = 4.33, qd = 2.25; // QR 2.25in(4.33 까지) — 강당 뒤에서도 찍히게
-      text(s, '폰 카메라로 → 시민 앱', { x: rx, y: 1.72, w: rw, h: 0.32, fontSize: 14, bold: true, color: C.blue, align: 'center', valign: 'middle' });
+      text(s, '폰 카메라로 → 시민 앱', { x: rx, y: 1.72, w: rw, h: 0.32, fontSize: 14, bold: true, color: C.ink, align: 'center', valign: 'middle' }); // 11번 QR 카드 제목과 같은 ink(수정 3차)
       demoQr(s, rx + (rw - qd) / 2, 2.08, qd);
       demoAddr(s, rx, 2.08 + qd + 0.05, rw, 0.32, { align: 'center' });
       box(s, rx, 4.8, rw, 2.1, '공개 시연 규칙', lines([
@@ -3842,7 +4104,34 @@ function buildDeck(ed) {
     footer(s, `보조 ${b.id} · ${ed.N + i + 1}`);
     s.addNotes(`[보조 ${b.id} — 숨김, 질의응답·멘토링용] 꺼낼 때: ${b.when}\n\n${typeof b.note === 'function' ? b.note(ed) : b.note}`);
   });
+  if (process.env.KIT_SAMPLE) kitSample(pres); // 리디자인 컴포넌트 견본 두 장(QA 렌더용 — 저장소 덱에는 넣지 않는다)
   return pres;
+}
+// 리디자인 컴포넌트 견본 — KIT_SAMPLE=1 일 때만 덱 끝에 붙는 두 장(어두운 장 · 밝은 장). 본편에 아직 안 쓴 cards3 · bracketLine · imagePanel · dottedGuide · 밝은 변형의 렌더 확인용
+function kitSample(pres) {
+  const d = newSlide(pres); d.hidden = !SHOW_HIDDEN;
+  darkSlide(d);
+  dottedGuide(d, 6.665, 0.0, 0.34);
+  headline2(d, '컴포넌트 견본 — 어두운 장', '세 칸 카드와 [ 구호 ] 와 그림판', { kicker: 'KIT SAMPLE', keyword: '세 칸 카드' });
+  cards3(d, 2.3, 2.5, [
+    { title: '시민 앱', body: '지갑을 만들고\n구청 자격 확인 신청', img: { file: 'apps/app-home.png', pw: 390, ph: 844, crop: { x: 0, y: 0, w: 390, h: 420 } } },
+    { title: '기관 콘솔', body: '발급 신청 검토 · 폐기', key: true },
+    { title: '가게 단말', body: '번호와 금액만' },
+  ], { imgH: 1.2 });
+  bracketLine(d, 5.05, '덜 보여주고, 더 받는다');
+  captionLine(d, ['견본 — 숫자 없음 · 저장소 덱에 넣지 않음'], { align: 'right' });
+  footer(d, 'KIT', true);
+  const l = newSlide(pres); l.hidden = !SHOW_HIDDEN;
+  lightSlide(l);
+  headline2(l, '컴포넌트 견본 — 밝은 장', '낱말 강조는 민트 면 위 ink 글자', { kicker: 'KIT SAMPLE · LIGHT', keyword: '민트 면' });
+  const tw = (G.w - 0.5) / 3;
+  kpiTile(l, G.x, 2.4, tw, 1.7, '0.77', 'PR AUC · 견본', { sub: '밝은 장 KPI' });
+  heroNumber(l, G.x + tw + 0.25, 2.4, tw, 1.7, '4,659', '곳', '큰 숫자 · 견본', { sub: '밝은 장 hero' });
+  statBars(l, G.x + 2 * (tw + 0.25), 2.4, tw, 1.7, [{ label: 'A', value: 3 }, { label: 'B', value: 7, key: true }], { fmt: (v) => `${v}건` });
+  stepChevrons(l, G.x, 4.5, G.w, 0.9, [{ head: '①', body: '하나' }, { head: '②', body: '둘', key: true }, { head: '③', body: '셋' }]);
+  chipDark(l, G.x, 5.6, 2.2, 0.38, '칩 · 기본'); chipDark(l, G.x + 2.4, 5.6, 2.2, 0.38, '칩 · 민트', { tone: 'mint' }); chipDark(l, G.x + 4.8, 5.6, 2.2, 0.38, '칩 · 빨강', { tone: 'red' });
+  captionLine(l, ['견본 — 숫자 없음 · 저장소 덱에 넣지 않음'], { marks: [['견본', { color: THEME.light.red, bold: true }]] });
+  footer(l, 'KIT · LIGHT');
 }
 
 // ---------------------------------------------------------------- 대본 파일
