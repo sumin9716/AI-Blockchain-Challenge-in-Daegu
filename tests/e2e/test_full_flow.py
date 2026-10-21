@@ -111,6 +111,10 @@ def test_full_flow(server, citizen_ctx, admin_ctx, pos_ctx, new_context):
         tid(b_new, "reissue-submit").click()
         expect(tid(b_new, "request-status")).to_contain_text("분실 신고를 접수했습니다")
         expect(tid(b_new, "journey-step-3")).to_contain_text("남은 지원금 이 폰으로 옮기기")
+        b_new.evaluate("location.hash = '#/pay'")                                # 옮기는 중인 새 폰의 결제 화면 — '지원 받기'로 보내지 않는다(다시 신청하면 새 가구)
+        expect(tid(b_new, "pay-no-credential")).to_contain_text("옮기는 중")
+        b_new.get_by_role("link", name="진행 상황 보기").click()                   # ① 화면으로 되돌아간다 — 서구청 승인 뒤 그 화면만 ②로 넘어간다
+        expect(tid(b_new, "request-status")).to_contain_text("분실 신고를 접수했습니다")
 
         # ── 9. 서구청: 재발급 상세 → 본인 확인 → [분실 신고 접수] → 예전 폰 멈춤 → [재발급 승인] → 새 폰으로 옮김 ──
         detail = issuer_open_request(issuer, "이도윤")
@@ -327,3 +331,32 @@ def test_full_flow(server, citizen_ctx, admin_ctx, pos_ctx, new_context):
         expect(tid(b_new, "blocked-reason")).to_contain_text("지원 기간이 끝났습니다", timeout=SLOW)
         tid(aud, "refresh").click()
         expect(tid(aud, "action-log-row").filter(has_text="미사용 잔액 소각")).to_have_count(1)
+
+
+def test_consent_double_tap_still_shows_result(server, citizen_ctx, admin_ctx):
+    """[동의하고 신청] 더블탭 회귀(APP-01): 둘째 탭이 결과 화면을 다시 그려 ③ 결과(프라이버시 문장)를 건너뛰지 않고,
+    지원 신청(POST /api/citizen/applications)은 한 번만 간다. 앞 시험이 사업을 끝냈으므로 시연 세계를 처음 상태로 되돌린 뒤 한다."""
+    a = citizen_ctx()
+    assert a.request.post(server.url + "/api/demo/reset", data={}).ok
+    a.goto(server.url + "/app")
+    posts = []
+    a.context.on("request", lambda r: posts.append(r.url) if r.method == "POST" and r.url.endswith("/api/citizen/applications") else None)
+    citizen_request(a, "R-101")
+    rid = a.request.get(server.url + "/api/citizen/office/me").json()["requests"][0]["request_id"]
+    issuer = admin_ctx("issuer")
+    ok = issuer.request.post(server.url + f"/api/admin/issuer/requests/{rid}/approve", data={})
+    assert ok.ok, ok.text()
+
+    expect(tid(a, "apply-consent")).to_be_visible(timeout=SLOW)   # 승인을 보고 증명을 스스로 받아 ② 로 넘어온다
+    tid(a, "apply-consent").check()
+    tid(a, "apply-submit").dblclick()
+    result = tid(a, "apply-result")
+    expect(result).to_be_visible(timeout=SLOW)
+    expect(result).to_have_attribute("data-result", "granted")
+    expect(result).to_contain_text("지원금 150,000원이 들어왔습니다.")
+    expect(result).to_contain_text("iM뱅크에는 이름·소득을 보내지 않았습니다.")
+    expect(tid(a, "journey-step-3")).to_have_class(re.compile(r"\bdone\b"))
+    assert posts == [server.url + "/api/citizen/applications"], posts
+    tid(a, "result-home").click()
+    expect(tid(a, "home")).to_have_attribute("data-state", "ENROLLED")
+    expect(tid(a, "balance")).to_have_text("150,000원")

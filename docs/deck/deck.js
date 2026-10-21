@@ -88,7 +88,7 @@
       `<div class="addrs"><div><b>CredentialRegistry</b>${esc(s.registry || '—')}</div><div><b>PurposeVoucher</b>${esc(s.voucher || '—')}</div></div></div>`;
     const kpis = `<div id="ev-kpis"><div><b>${num(s.tx_count)}건</b><span>트랜잭션</span></div><div><b>${num(s.total_gas)}</b><span>총 가스</span></div>` +
       `<div><b>${esc(kstDate(s.first_timestamp))}</b><span>${s.first_timestamp && s.last_timestamp && kstDate(s.first_timestamp) !== kstDate(s.last_timestamp) ? '→ ' + esc(kstDate(s.last_timestamp)) + ' ' : ''}KST · 블록 ${num(s.from_block)}–${num(s.to_block)}</span></div>` +
-      `<div><b>${num(s.privacy_passed)}/${num(s.tx_count)}</b><span>개인정보 검사 통과 · 인자는 주소·해시·정수뿐</span></div></div>`;
+      `<div><b>${num(s.privacy_passed)}/${num(s.tx_count)}</b><span>이벤트 인자 형식 검사 · 인자는 주소·해시·정수뿐(개인정보 없음은 주장 안 함)</span></div></div>`;
 
     const tr = rows.map((r, i) => {
       const evs = Object.entries(r.counts || {}).map(([k, v]) => (v > 1 ? `${k}×${v}` : k)).join(', ') || '—';

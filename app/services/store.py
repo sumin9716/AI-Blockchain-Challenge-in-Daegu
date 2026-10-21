@@ -80,3 +80,7 @@ class Store:
                 del self.login_failures[key]
         for key in [k for k in self.rate if k[2] + k[3] <= now]:
             del self.rate[key]
+        # 결제 기록 열람 시각 — 정지 근거로 쓰이는 창(oversight.VIEW_WINDOW 30분)보다 넉넉히 1시간 지난 것은 지운다
+        # (관리자 세션 토큰이 키라 로그인마다 쌓인다; 유효성 판단은 oversight 가 자기 창으로 따로 한다)
+        for key in [k for k, at in self.payment_views.items() if int(at) <= horizon]:
+            del self.payment_views[key]

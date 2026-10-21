@@ -74,6 +74,7 @@
     timers: [],
     pickup: { busy: false, error: null, tried: null },
     applyIntent: false,    // [동의하고 신청]을 눌러 결과 화면에서 신청을 보내야 하는가
+    applying: false,       // 결과 화면이 지금 신청을 보내는 중인가 — 더블탭·hashchange 로 다시 그려져도 ③ 결과를 건너뛰지 않게
     lastApply: null,       // 마지막 지원 신청 결과 {res | error, mode}
     find: { form: { gungu: "서구", ages: "9", tags: new Set(["저소득", "한부모·조손"]),
       story: "아이 아빠가 일하다 다쳐서 수입이 끊겼어요. 아이가 학교 안 가는 날엔 점심을 거를 때가 많습니다." }, result: null },
@@ -112,6 +113,7 @@
     pref(CW_KEY, null);
     S.lastApply = null;
     S.applyIntent = false;
+    S.applying = false;
     S.pay = null;
     S.pickup = { busy: false, error: null, tried: null };
   }
@@ -489,6 +491,15 @@
     return "new";
   }
 
+  /** 공개 시연 서버의 대기 안내 — 누가 승인하는지(발표자가 서구청 역할)와 자동 종료(서버 PENDING_TTL, 분). 비공개 모드면 없다. */
+  function publicPendingNote() {
+    const p = S.program;
+    if (!p || !p.public_demo) return null;
+    return h("p", { class: "help", testid: "public-pending-note" },
+      `공개 시연 서버에서는 서구청 담당자 역할을 발표자(서버 운영자)가 맡아 콘솔에서 승인합니다 — 발표 중이면 질의응답이 끝난 뒤 처리합니다. `
+      + `처리되지 않은 신청은 ${num(p.pending_ttl_minutes)}분 뒤 자동으로 닫힙니다.`);
+  }
+
   function identityLine(me) {
     if (!me) return null;
     return h("p", { class: "identity" },
@@ -634,6 +645,8 @@
       return h("li", null, btn);
     });
     let resume = null;
+    // 새 폰으로 옮기는 중(재발급)인가 — 공개 시연 서버에서 카드를 고르면 빈 가구(새 번호)가 배정돼 예전 지원금과 이어지지 않는다
+    const recovering = pool && (next === "recover" || (!next && journey().mode === "recover"));
     if (pool) {
       // 다른 폰(다른 브라우저)에서 같은 가구로 이어 하기 — 분실·기기 변경 재발급 시연
       const code = h("input", { id: "resident-code", type: "text", testid: "resident-code", maxlength: 20, autocomplete: "off",
@@ -651,14 +664,26 @@
           fill(out, h("p", { class: "banner danger", role: "alert" }, say(e)));
         }
       }));
-      // 새 폰으로 옮기는 중(재발급)이면 처음부터 펼친다 — 카드를 고르면 빈 가구(새 번호)가 배정돼 예전 지원금과 이어지지 않는다
-      const recovering = next === "recover" || (!next && journey().mode === "recover");
+      // 새 폰으로 옮기는 중(재발급)이면 처음부터 펼쳐 카드 목록 위에 둔다 — 분실 시연의 막다른 길(새 가구 배정 → 옮길 지원금 없음)을 막는다
       resume = h("details", { class: "card stack tight", testid: "resident-resume", open: recovering },
-        h("summary", null, "다른 폰에서 이어 하기"),
+        // 분실 시연에서도 이름 '다른 폰에서 이어 하기'는 그대로 둔다 — 서구청 콘솔 안내(admin.js reissue-no-previous)와 발표 메모가 이 이름을 가리킨다
+        h("summary", null, recovering ? "다른 폰에서 이어 하기 — 처음 폰의 번호로 (분실·기기 변경)" : "다른 폰에서 이어 하기"),
         h("div", { class: "field" }, h("label", { for: "resident-code" }, "시연 주민 번호"), code,
-          h("p", { class: "help", id: "resident-code-help" }, "처음 폰의 본인 확인 화면이나 안내에 나온 번호(R-101-007 모양)를 넣으세요.")),
+          h("p", { class: "help", id: "resident-code-help" }, "처음 폰의 본인 확인 화면이나 안내에 나온 번호(R-101-007 모양)를 넣으세요."
+            + (recovering ? " 아래 카드를 고르면 새 가구가 배정돼 옮길 지원금이 없습니다." : ""))),
         go2);
     }
+    const pickHelp = [
+      h("p", { class: "help" }, "시연에 쓸 데모 주민을 고르세요. 고른 주민의 가구 정보로 서구청이 자격을 확인합니다."),
+      pool ? h("p", { class: "help", testid: "resident-pool-note" },
+        "공개 시연 서버라 여러 사람이 함께 씁니다. 같은 주민을 골라도 사람마다 번호가 다른 가구를 배정하므로 서로 막히지 않습니다(주민마다 500가구, 매일 새벽 초기화).") : null,
+    ];
+    const residentList = h("ul", { class: "residents" }, cards);
+    // 재발급 중(공개 시연)에는 카드 목록을 접어 둔다 — 비공개 모드와 평소 경로는 그대로다
+    const picker = recovering
+      ? [h("details", { class: "card stack tight", testid: "resident-new" },
+        h("summary", null, "새 가구로 시작 (분실 시연이 아닐 때)"), pickHelp, residentList)]
+      : [pickHelp, residentList];
     show(ctx, [
       backLink(S.status && S.status.exists ? "#/home" : "#/welcome", S.status && S.status.exists ? "홈" : "처음으로"),
       h("h1", null, "본인 확인 (모의)"),
@@ -667,11 +692,7 @@
         h("p", null, `지금 시연 주민 ${me.resident.display_name}으로 진행 중입니다.`),
         pool ? h("p", { class: "help", testid: "resident-number" }, `시연 주민 번호 ${me.resident.resident_id} — 다른 폰에서 이어 할 때 넣으세요.`) : null,
         h("button", { type: "button", class: "btn primary wide", testid: "verify-continue", onclick: () => go(afterVerify(next)) }, "이대로 계속")) : null,
-      h("p", { class: "help" }, "시연에 쓸 데모 주민을 고르세요. 고른 주민의 가구 정보로 서구청이 자격을 확인합니다."),
-      pool ? h("p", { class: "help", testid: "resident-pool-note" },
-        "공개 시연 서버라 여러 사람이 함께 씁니다. 같은 주민을 골라도 사람마다 번호가 다른 가구를 배정하므로 서로 막히지 않습니다(주민마다 500가구, 매일 새벽 초기화).") : null,
-      h("ul", { class: "residents" }, cards),
-      resume,
+      recovering ? [resume, picker] : [picker, resume],
       out,
     ]);
   }
@@ -745,7 +766,8 @@
             ? "증명 다시 받기를 신청했습니다. 서구청이 확인하면 새 증명을 이 폰에 저장합니다."
             : "다시 받기 신청을 접수했습니다. 서구청이 본인임을 확인하면 새 증명을 보냅니다. 확인 전화를 받을 수 있게 해 주세요(시연).")) : null,
         h("p", { class: "waiting" }, h("span", { class: "spinner", "aria-hidden": "true" }), " 서구청이 확인하고 있습니다."),
-        h("p", { class: "help" }, "승인되면 앱이 스스로 증명을 받아 저장하고 다음 단계로 넘어갑니다. 이 화면을 닫아도 됩니다."));
+        h("p", { class: "help" }, "승인되면 앱이 스스로 증명을 받아 저장하고 다음 단계로 넘어갑니다. 이 화면을 닫아도 됩니다."),
+        publicPendingNote());
       fill(body);
       watchRequest(async (req) => {
         if (!ctx.alive()) return;
@@ -817,6 +839,7 @@
       return go("#/apply/eligibility", true);
     }
     if (snap.overlay) return go("#/home", true);   // 폐기·정지·종료 등은 홈의 상태 띠가 안내한다
+    if (snap.state === "ENROLLED") return go("#/home", true);   // 이미 받았다(③ 결과에서 뒤로 가기) — 홈이 잔액을 보인다
     const mode = modeOf(snap);
     const p = snap.program;
     const required = p.claims.filter((c) => c.need === "required");
@@ -832,7 +855,9 @@
       mode === "recover" ? "동의하고 옮기기" : "동의하고 신청");
     consent.addEventListener("change", () => { submit.disabled = !consent.checked; });
     submit.addEventListener("click", () => {
-      if (!consent.checked) return;
+      // 더블탭 보호: 두 번째 탭은 go() 의 같은 주소 분기로 결과 화면을 즉시 다시 그려 ③ 결과(프라이버시 문장)를 건너뛰게 한다
+      if (!consent.checked || S.applyIntent || S.applying) return;
+      submit.disabled = true;
       S.applyIntent = true;
       go("#/apply/result");
     });
@@ -841,7 +866,8 @@
       backLink("#/home", "홈"),
       h("h1", null, mode === "recover" ? "② 보낼 정보 확인" : "② iM뱅크에 보낼 정보 확인·동의"),
       journeySteps(2, mode),
-      snap.enrolled ? h("p", { class: "banner info" }, "이미 받은 지원금이 있습니다. 새 증명으로 다시 연결합니다.") : null,
+      // 이 지갑에 지급 기록이 있는데 지금 증명과 묶이지 않았다(서명키 교체 뒤 새 증명) — 새로 받는 게 아니라 다시 연결한다
+      snap.view && snap.view.grant && !snap.enrolled ? h("p", { class: "banner info" }, "이미 받은 지원금이 있습니다. 새 증명으로 다시 연결합니다.") : null,
       h("section", { class: "card stack tight", "aria-labelledby": "c-prog" },
         h("h2", { id: "c-prog" }, "1. 지원 내용"),
         h("p", null, programLine(p)),
@@ -920,14 +946,27 @@
     if (!st.exists) return go("#/welcome", true);
     const mode = modeOf(null);
     const head = [backLink("#/home", "홈"), h("h1", null, mode === "recover" ? "③ 남은 지원금 이 폰으로 옮기기" : "③ 지원금 받기")];
+    const progress = () => h("p", { class: "waiting", role: "status", testid: "apply-progress" }, h("span", { class: "spinner", "aria-hidden": "true" }),
+      " iM뱅크가 증명이 진짜인지, 폐기되지 않았는지 확인하고 있습니다.");
     if (S.applyIntent) {
       S.applyIntent = false;
-      show(ctx, [head, journeySteps(3, mode),
-        h("p", { class: "waiting", role: "status", testid: "apply-progress" }, h("span", { class: "spinner", "aria-hidden": "true" }),
-          " iM뱅크가 증명이 진짜인지, 폐기되지 않았는지 확인하고 있습니다.")]);
-      const out = await runApplication();
-      S.lastApply = Object.assign({ mode }, out);
-      if (!ctx.alive()) return;
+      S.applying = true;
+      show(ctx, [head, journeySteps(3, mode), progress()]);
+      try {
+        const out = await runApplication();
+        S.lastApply = Object.assign({ mode }, out);
+      } finally {
+        S.applying = false;
+      }
+      if (!ctx.alive()) {
+        // 보내는 동안 이 화면이 다시 그려졌다(더블탭·hashchange) — 결과를 지금 화면에 다시 그린다
+        if (router.current() === "#/apply/result") router.refresh();
+        return;
+      }
+    } else if (S.applying) {
+      // 앞선 화면이 신청을 보내는 중 — 결과가 오면 그 화면이 다시 그린다. 홈으로 보내 ③ 결과를 건너뛰지 않는다
+      show(ctx, [head, journeySteps(3, mode), progress()]);
+      return;
     }
     if (!S.lastApply) return go("#/home", true);
     const done = !S.lastApply.error && S.lastApply.res && S.lastApply.res.ok;
@@ -1021,6 +1060,7 @@
     const title = mode === "recover" ? "남은 지원금 이 폰으로 옮기기" : mode === "key_rotated" ? "증명 다시 받기" : "아동급식 지원 받기";
     let line = "";
     let action = null;
+    let note = null;
     const req = snap.req;
     if (snap.state === "READY") {
       if (mode === "recover") {
@@ -1041,6 +1081,7 @@
       line = snap.me === null ? "본인 확인 시간이 지났습니다. 다시 확인하면 진행 상황을 볼 수 있습니다."
         : snap.state === "RECOVERING" && snap.j.reportLost ? "분실 신고를 접수했습니다. 서구청이 본인임을 확인하고 있습니다."
           : "서구청이 확인하고 있습니다.";
+      if (snap.me) note = publicPendingNote();
       action = h("a", { class: "btn primary big wide next-action", href: "#/apply/eligibility", testid: "journey-progress" }, "진행 상황 보기");
     } else if (snap.state === "CREDENTIAL_READY") {
       line = S.pickup.error ? "증명을 저장하지 못했습니다. [증명 다시 받기]를 눌러 주세요." : "서구청이 승인했습니다. 증명을 이 폰에 저장하고 있습니다…";
@@ -1063,6 +1104,7 @@
     if (snap.overlay) {
       line = "";
       action = null;
+      note = null;
     }
     const rejected = req && req.status === "rejected" && snap.state === "READY";
     return h("section", { class: "card journey-card stack" },
@@ -1073,6 +1115,7 @@
         h("div", { class: "row" }, h("button", { type: "button", class: "btn ghost", testid: "appeal-info",
           onclick: () => appealSheet(req.decided_at, req.public_reason) }, "이의 신청 안내"))) : null,
       line ? h("p", { class: "journey-line", role: "status" }, line) : null,
+      note,
       action);
   }
 
@@ -1298,7 +1341,7 @@
     const form = h("form", { class: "stack", novalidate: true },
       h("div", { class: "field" }, h("label", { for: "f-gungu" }, "사는 곳"), gungu),
       h("div", { class: "field" }, h("label", { for: "f-ages" }, "아이 나이"), ages,
-        h("p", { class: "help" }, "여러 명이면 쉼표로 나눠 적어 주세요.")),
+        h("p", { class: "help" }, "여러 명이면 쉼표로 나눠 적어 주세요(0~25세, 10명까지).")),
       h("fieldset", { class: "field" }, h("legend", null, "가구 상황"), h("div", { class: "tags" }, tags)),
       h("div", { class: "field" }, h("label", { for: "f-story" }, "상황을 편하게 적어 주세요"), story),
       submit);
@@ -1307,7 +1350,8 @@
       busy(submit, async () => {
         fill(out, h("p", { class: "muted", role: "status" }, h("span", { class: "spinner", "aria-hidden": "true" }), " 찾는 중…"));
         try {
-          const childAges = String(f.ages || "").split(/[,\s]+/).map((x) => parseInt(x, 10)).filter((n) => Number.isFinite(n) && n >= 0 && n < 30);
+          // 서버 상한(app/matching.py Situation — 0~25세 · 10명)과 같게 거른다 — 넘기면 422 라 결과 대신 일반 오류만 보인다
+          const childAges = String(f.ages || "").split(/[,\s]+/).map((x) => parseInt(x, 10)).filter((n) => Number.isFinite(n) && n >= 0 && n <= 25).slice(0, 10);
           S.find.result = await api.post("/api/citizen/match", { gungu: f.gungu, child_ages: childAges, tags: Array.from(f.tags), story: f.story });
           if (!ctx.alive()) return;
           fill(out, findResults(S.find.result));
@@ -1414,6 +1458,18 @@
         h("a", { class: "btn primary wide", href: "#/welcome" }, "처음으로")]);
     }
     if (!S.program) await loadProgram();
+    // 증명이 없으면 결제 번호를 넣어도 '잔액 0원' 거절뿐이다 — 폐기·정지된 증명은 있으므로 그 경로(서버가 사유를 알림)는 그대로
+    const cred = await W.credentials.current().catch(() => null);
+    if (!ctx.alive()) return;
+    if (!cred) {
+      // 새 폰으로 옮기는 중(분실·기기 변경)이면 '지원 받기'로 보내지 않는다 — 데모 주민을 다시 고르면 새 가구가 돼 옮길 지원금이 없어진다
+      const recovering = journey().mode === "recover";
+      return show(ctx, [h("h1", null, "결제"),
+        h("p", { class: "banner info", testid: "pay-no-credential" }, recovering
+          ? "남은 지원금을 이 폰으로 옮기는 중입니다. 서구청이 본인임을 확인하면 옮기고 결제할 수 있습니다."
+          : "아직 지원금을 받지 않았습니다. 홈에서 [아동급식 지원 받기]를 먼저 해 주세요."),
+        h("a", { class: "btn primary wide", href: recovering ? "#/apply/eligibility" : "#/home" }, recovering ? "진행 상황 보기" : "홈으로")]);
+    }
     if (!S.pay || S.pay.phase === "done") S.pay = { phase: "input", code: "", lookup: null, result: null };
     renderPay(ctx);
   }
@@ -1764,6 +1820,9 @@
       h("section", { class: "card stack tight", "aria-labelledby": "set-o" },
         h("h2", { id: "set-o" }, "구청 창구"),
         me ? h("p", null, `시연 주민 ${me.resident.display_name}으로 확인돼 있습니다(모의 본인확인).`) : h("p", { class: "help" }, "본인 확인(모의)을 하지 않았습니다."),
+        // 공개 시연 서버의 가구 번호(R-101-007 모양)만 — 다른 폰에서 이어 할 때 넣는 번호를 설정에서도 찾을 수 있게
+        me && /^R-\d{3}-\d{3}$/.test(me.resident.resident_id)
+          ? h("p", { class: "help", testid: "settings-resident-number" }, `시연 주민 번호 ${me.resident.resident_id} — 다른 폰에서 이어 할 때 넣으세요.`) : null,
         me ? logout : null),
       h("section", { class: "stack tight help-text", "aria-labelledby": "set-h" },
         h("h2", { id: "set-h" }, "도움말"),

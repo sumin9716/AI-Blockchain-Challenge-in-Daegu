@@ -38,6 +38,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 from typing import Callable, Optional
+from urllib.parse import parse_qsl, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -84,6 +85,27 @@ LIMITS = [
     "대구시(governor)와 iM뱅크 집행(operator)은 여전히 같은 계정이다. 이번 보강이 나눈 것은 서구청 폐기 권한뿐이다.",
     "합의 전 설계다. 은행 단독 재연결(rebind) 구멍은 이 보강으로 막히지 않는다 — 계약을 고쳐야 한다.",
 ]
+
+
+def _scrub(text: str, rpc: Optional[str]) -> str:
+    """오류 문장에서 RPC 주소를 호스트만 남기고(redact_url), 주소의 경로 조각·쿼리 값·비밀번호 가운데 키 모양(8자 이상)을 ***로 가린다.
+
+    web3 의 오류 문장은 전체 URL 이 아니라 경로("url: /v2/<키>")만 싣기도 해서 전체 치환만으로는 기록(testnet_reinforce.json)에
+    키가 남을 수 있다. 자르기([:300]) 전에 불러야 잘린 조각에 키가 남지 않는다.
+    """
+    text = str(text)
+    if not rpc:
+        return text
+    rpc = str(rpc)
+    text = text.replace(rpc, redact_url(rpc))
+    parts = urlsplit(rpc)
+    secrets = {seg for seg in parts.path.split("/") if len(seg) >= 8}
+    secrets |= {v for _, v in parse_qsl(parts.query, keep_blank_values=False) if len(v) >= 8}
+    if parts.password:
+        secrets.add(parts.password)
+    for s in sorted(secrets, key=len, reverse=True):
+        text = text.replace(s, "***")
+    return text
 
 
 class Stop(Exception):
@@ -620,11 +642,9 @@ class Reinforce:
             self.rec["stopped"] = {"step": stop.step, "reason": stop.reason, "at": utc_now()}
             self.rec["status"] = self._stopped_status()
             self.say(f"멈춤({stop.step}): {stop.reason}")
-        except Exception as exc:   # RPC 실패 등 — 메시지에 RPC 주소가 섞여도 호스트만 남긴다
-            reason = f"{type(exc).__name__}: {str(exc)[:300]}"
+        except Exception as exc:   # RPC 실패 등 — 메시지에 RPC 주소·키가 섞여도 기록엔 호스트만 남긴다(자르기 전에 가린다)
             rpc = getattr(getattr(self.w3, "provider", None), "endpoint_uri", None)
-            if rpc:
-                reason = reason.replace(str(rpc), redact_url(str(rpc)))
+            reason = f"{type(exc).__name__}: {_scrub(str(exc), rpc)[:300]}"
             last = self.rec["steps"][-1]["key"] if (current == "steps" and self.rec["steps"]) else current
             self.rec["stopped"] = {"step": last, "after_last_recorded": current == "steps", "reason": reason, "at": utc_now()}
             self.rec["status"] = self._stopped_status()

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ast
 import json
+import logging
 import re
 import time
 from dataclasses import dataclass, field
@@ -31,6 +32,7 @@ _REVERT_ERRORS = (ContractCustomError, ContractLogicError, TransactionFailed)
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "contracts" / "build"
+log = logging.getLogger("daegu-wallet")
 
 # 네트워크 프로필. 대구체인은 공개된 RPC·chain id 가 아직 없어 환경변수(DAEGUCHAIN_*)로 채운다 — network_profile() 참고.
 NETWORKS = {
@@ -302,7 +304,12 @@ class Chain:
             return
         try:
             controller = self.registry.functions.issuers(to_bytes32(issuer_kid)).call()[0]
-        except Exception:   # 옛 ABI·일시적 RPC 오류 — 붙는 것을 막을 일은 아니다
+        except Exception as exc:   # 옛 ABI·일시적 RPC 오류 — 붙는 것을 막을 일은 아니지만, 조용히 넘기면 폐기가 왜 안 되는지 알 수 없다
+            # 예외 본문은 적지 않는다 — web3 전송 오류 문구에는 RPC 경로(키가 든 /v2/<KEY>)가 들어간다(RPC_UNREACHABLE 과 같은 규칙)
+            endpoint = getattr(getattr(self.w3, "provider", None), "endpoint_uri", None)
+            log.warning("발급기관 관리 계정을 확인하지 못했습니다(%s · RPC %s) — 운영 계정으로 계속합니다. 신뢰 목록의 관리 계정이 "
+                        "유도 계정이면 폐기·키 교체가 거부될 수 있습니다(issuer_kid=%s)",
+                        type(exc).__name__, redact_url(endpoint) if isinstance(endpoint, str) and endpoint else "-", issuer_kid)
             return
         derived = derived_account(private_key, ISSUER_CONTROLLER_TAG)
         if str(controller).lower() == derived.address.lower():

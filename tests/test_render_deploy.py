@@ -345,6 +345,51 @@ def test_office_login_is_rate_limited_on_public_demo(fresh, monkeypatch):
                                                             json={"resident_id": "R-102"}).status_code == 200
 
 
+def test_eligibility_revoke_flips_only_the_pooled_household(fresh, monkeypatch):
+    """공개 시연의 폐기 → 재신청 → '판정과 다르게 승인' 이야기: 자격 사유 폐기는 번호 붙은 가구(R-101-001)의 모의 판정을
+    '대상 아님 — 폐기 사유'로 바꾼다 — 그 가구만. (회귀: 예전엔 데모 주민 번호 R-101 만 키로 받아 풀 가구의 폐기가 판정을
+    바꾸지 못했는데 API 는 assessment_changed=True 라고 답했다.)"""
+    _settings(monkeypatch, public_demo=True)
+    issuer = Staff(app, "issuer")
+    a = Citizen(app, client=("203.0.113.90", 1))
+    assert a.login("R-101")["resident"]["resident_id"] == "R-101-001"
+    a, _ = enroll(app, "R-101", issuer, a)                                   # 같은 카드를 다시 눌러도 001 을 잇는다
+    idx = a.wallet_view()["grant"]["status_idx"]
+    assert issuer.get("/issuer/ledger").json()["items"][0]["resident_id"] == "R-101-001"
+
+    rv = issuer.post(f"/issuer/ledger/{idx}/revoke", {"category": "eligibility", "public_reason": "가구 소득이 지원 기준을 넘었습니다.",
+                                                      "internal_note": "10월 소득 재조사"})
+    assert rv.status_code == 200 and rv.json()["assessment_changed"] is True, rv.text
+    hit = residents.assessment("R-101-001")
+    assert hit["eligible"] is False and hit["after_revoke"] is True and hit["reasons"] == ["폐기 사유: 가구 소득이 지원 기준을 넘었습니다."]
+    for untouched in ("R-101-002", "R-101"):                                # 다른 가구·카드 자체는 그대로
+        assert residents.assessment(untouched) == {"eligible": True, "children": 1, "reasons": [], "source": residents.SOURCE,
+                                                   "after_revoke": False}
+    assert a.wallet_view()["blocked_reason"] == "CredentialRevoked"
+
+    # 같은 가구가 스스로 다시 신청하면 판정이 '대상 아님 — 폐기 사유' — 승인은 409, 소명 메모가 있어야 판정과 다르게 승인
+    a.login("R-101")
+    rid = a.request_credential(kind="reissue", reason="key_rotated").json()["request"]["request_id"]
+    item = issuer.get(f"/issuer/requests/{rid}").json()["request"]
+    assert item["resident"]["resident_id"] == "R-101-001"
+    assert item["assessment"]["eligible"] is False and item["assessment"]["after_revoke"] is True
+    r = issuer.post(f"/issuer/requests/{rid}/approve")
+    assert r.status_code == 409 and _err(r) == "NOT_ELIGIBLE"
+    ok = issuer.post(f"/issuer/requests/{rid}/approve", {"override_note": "소명 자료(소득 증빙) 확인 — 기준 이내"})
+    assert ok.status_code == 200, ok.text
+    actions = Staff(app, "auditor").get("/audit/actions").json()["items"]
+    assert any(x["action"] == "issuer.approve_after_revoke" and x["target"] == rid for x in actions)
+
+    # 새 방문자는 폐기 판정이 남은 001 을 받지 않고, 002 의 판정은 멀쩡해 바로 승인된다
+    b = Citizen(app, client=("203.0.113.91", 1))
+    assert b.login("R-101")["resident"]["resident_id"] == "R-101-002"
+    rid_b = b.request_credential().json()["request"]["request_id"]
+    assert issuer.get(f"/issuer/requests/{rid_b}").json()["request"]["assessment"]["after_revoke"] is False
+    assert issuer.post(f"/issuer/requests/{rid_b}/approve").status_code == 200
+    # 대장 밖 번호는 조용히 False — 알 수 없는 주민의 판정을 만들지 않는다
+    assert residents.mark_ineligible("R-999-001", "x") is False and residents.mark_ineligible("", "x") is False
+
+
 def test_citizen_sessions_are_capped(fresh, monkeypatch):
     monkeypatch.setattr(sessions, "CITIZEN_SESSION_LIMIT", 3)
     w = main.world
@@ -456,6 +501,7 @@ def test_watcher_resets_when_due(fresh, monkeypatch):
     t = threading.Thread(target=lambda: asyncio.run(go()))
     t.start()
     t.join(30)
+    assert not t.is_alive(), "감시 루프가 30초 안에 끝나지 않았다"
     assert main.world.store.world_id != old and main.world.store.actions[-1]["note"] == "시험 초기화"
 
 
@@ -574,6 +620,7 @@ def test_watcher_runs_due_restores(fresh, monkeypatch):
     t = threading.Thread(target=lambda: asyncio.run(go()))
     t.start()
     t.join(30)
+    assert not t.is_alive(), "감시 루프가 30초 안에 끝나지 않았다"
     assert calls and calls[0] == main.world.store.world_id
 
 

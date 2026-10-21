@@ -15,7 +15,7 @@ from web3.providers.eth_tester import EthereumTesterProvider
 
 import app.config
 from app import sdjwt
-from app.chain import Chain
+from app.chain import ISSUER_CONTROLLER_TAG, Chain, derived_account
 from app.config import Settings
 from app.world import PROGRAM_AUD, REQUIRED, DemoError, MerchantDirectory, World
 
@@ -63,6 +63,14 @@ def test_deploy_record_has_block_metadata_and_new_issuer_format(testnet):
     doc = json.loads(testnet["issuer_file"].read_text(encoding="utf-8"))
     assert set(doc) == {"kid", "private_jwk", "keys", "pseudonym_secret"} and len(doc["keys"]) == 1
 
+    # 유도 계정(derived_account): 같은 키·태그면 항상 같은 계정, 태그가 다르면 다른 계정, str(0x…)·bytes 키는 같은 결과
+    key = testnet["settings"].operator_private_key
+    d1 = derived_account(key, ISSUER_CONTROLLER_TAG)
+    assert d1.address == derived_account(key, ISSUER_CONTROLLER_TAG).address
+    assert d1.address == derived_account(bytes.fromhex(key.removeprefix("0x")), ISSUER_CONTROLLER_TAG).address
+    assert d1.address != derived_account(key, b"other-tag").address
+    assert d1.address != Account.from_key(key).address and Web3.is_checksum_address(d1.address)
+
 
 def test_startup_attaches_with_deploy_block_and_tx_metadata(rpc_world, testnet):
     w = rpc_world
@@ -78,6 +86,28 @@ def test_startup_attaches_with_deploy_block_and_tx_metadata(rpc_world, testnet):
     assert st["chain"]["mode"] == "rpc" and st["adapters"]["chain"]["configured"] is True
     assert st["issuer"]["trusted"] is True
     assert "ledger_balance" in st["wallet"]
+
+
+def test_issuer_controller_lookup_failure_is_logged_not_swallowed(rpc_world, testnet, monkeypatch, caplog):
+    """관리 계정 조회가 실패하면(옛 ABI·RPC 오류) 운영 계정으로 계속하되 경고를 남긴다 — 폐기가 거부될 때 원인을 찾을 수 있게."""
+    from types import SimpleNamespace
+
+    w = rpc_world
+    key = testnet["settings"].operator_private_key
+    before = dict(w.chain.roles)
+
+    def boom(*_a, **_k):   # web3 전송 오류처럼 본문에 RPC 경로(키)가 들어 있다
+        raise ValueError("HTTPSConnectionPool(host='rpc.example', port=443): Max retries exceeded with url: /v2/SECRETKEY123456")
+
+    monkeypatch.setattr(w.chain, "registry", SimpleNamespace(functions=SimpleNamespace(issuers=boom), address=w.chain.registry.address))
+    monkeypatch.setattr(w.chain, "w3", SimpleNamespace(provider=SimpleNamespace(endpoint_uri="https://rpc.example/v2/SECRETKEY123456")))
+    with caplog.at_level("WARNING", logger="daegu-wallet"):
+        w.chain._attach_issuer_controller(key, "daegu-seogu")
+    lines = [r.getMessage() for r in caplog.records if "발급기관 관리 계정을 확인하지 못했습니다" in r.getMessage()]
+    assert len(lines) == 1 and "ValueError" in lines[0] and "daegu-seogu" in lines[0] and "https://rpc.example" in lines[0]
+    assert "SECRETKEY123456" not in lines[0]                                    # RPC 경로의 키는 예외 본문·주소 어느 쪽으로도 남지 않는다
+    assert key.removeprefix("0x") not in lines[0]                               # 운영 키는 로그에 남지 않는다
+    assert w.chain.roles == before                                              # 아무것도 바꾸지 않았다
 
 
 def test_onchain_payments_are_read_in_batches_from_deploy_block(rpc_world, testnet, monkeypatch):

@@ -289,7 +289,8 @@ def test_separate_ledgers_have_separate_budgets(isolated_env, tmp_path, monkeypa
     msgs = FakeMessages(usage=SimpleNamespace(input_tokens=10, output_tokens=10))
     monkeypatch.setattr(llm_client, "_client_factory", lambda **_: fake_client(msgs))
     other = tmp_path / "other.jsonl"
-    llm_client.record_usage("big", "claude-opus-5-5", {"input_tokens": 0, "output_tokens": 1_500_000})  # 기본 원장 $30
+    llm_client.record_usage("big", "claude-opus-5-5",
+                            {"input_tokens": 0, "output_tokens": int(llm_client.budget_usd() / 20 * 1_000_000)})  # 기본 원장을 기본 상한까지
     with pytest.raises(llm_client.BudgetExceeded):
         llm_client.call("x", model="claude-opus-5-5", max_tokens=100, messages=[])
     llm_client.call("x", model="claude-opus-5-5", max_tokens=100, messages=[], ledger=other, budget_usd=1.0)

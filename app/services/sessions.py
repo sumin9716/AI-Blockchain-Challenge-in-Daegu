@@ -45,7 +45,10 @@ MENUS = {
 # 실패 잠금(4.5) — (한도, 창 초, 잠금 초)
 ADMIN_LOCK = (5, 60, 60)
 POS_SHOP_LOCK = (5, 60, 60)
-POS_CLIENT_LOCK = (20, 600, 600)   # PIN 이 모든 가게 공용이라 가게를 바꿔 가며 시도하는 것까지 막는다(L14)
+POS_CLIENT_LOCK = (20, 600, 120)   # PIN 이 모든 가게 공용이라 가게를 바꿔 가며 시도하는 것까지 막는다(L14).
+# 20회 실패 창 10분은 그대로(잠금이 창보다 짧아 풀린 뒤에도 창 안의 실패를 계속 센다 — ratelimit.note_failure), 잠금은 10분 → 2분(판단 기록): 회장 와이파이는 IP 하나라 심사위원·방문자의 PIN 오입력이
+# 발표자 단말 로그인까지 막는다 — 2분이면 발표 흐름을 끊지 않는다. 무차별 대입은 전역 200/10분(ratelimit.check_pos_global)과
+# 가게별 5회/60초 잠금이 계속 늦추고, 공개 시연 PIN 은 6자리 이상이다(__main__ 시작 검사).
 
 KINDS = ("citizen", "admin", "pos")
 DEMO_NOTICE = "시연 주민 {name}으로 진행합니다 — 실제 본인확인은 하지 않았습니다."
@@ -184,7 +187,7 @@ def allowed_shops(world) -> dict:
 
 
 def create_pos(world, shop_id: str, pin: str, client: str) -> dict:
-    """단말 로그인. (클라이언트, 가게) 60초 5회 → 60초, (클라이언트) 10분 20회 → 10분 잠금, 전체 10분 200회 실패
+    """단말 로그인. (클라이언트, 가게) 60초 5회 → 60초, (클라이언트) 10분 20회 → 2분 잠금, 전체 10분 200회 실패
     (ratelimit.check_pos_global). 응답 본문 + "token"."""
     from ..world import MerchantDirectory
 

@@ -2,6 +2,7 @@
 
 단말에는 금액·승인번호·가맹점 쪽 사유만 보인다. 고객 쪽 실패는 결제 요청을 닫지 않는다.
 """
+import dataclasses
 import json
 import time
 
@@ -350,6 +351,18 @@ def test_pos_me_carries_terminal_settings(fresh, monkeypatch):
     assert waiting["status"] == "waiting" and waiting["chain_now"] < waiting["expires_at"] <= waiting["chain_now"] + 180
     monkeypatch.setattr(w, "now", lambda: w.valid_until + 1)
     assert pos.http.get("/api/pos/me").json()["program_ended"] is True
+
+
+def test_pos_shops_tell_whether_default_pin_is_in_use(fresh, monkeypatch):
+    """로그인 전 가게 목록(GET /api/pos/shops)은 기본 PIN(0000) 사용 여부만 알린다 — 단말 화면이 '0000' 힌트를 보일지 정한다.
+    PIN 값 자체는 내지 않는다. 공개 시연 서버는 PIN 이 6자리 이상이라 False → '발표자에게 받으세요'."""
+    w = _w()
+    r = fresh.get("/api/pos/shops", params={"limit": 1})
+    assert r.status_code == 200 and r.json()["dev_pin"] is (w.settings.pos_pin == "0000") and r.json()["items"]
+    assert w.settings.pos_pin not in json.dumps(r.json())
+    monkeypatch.setattr(w, "settings", dataclasses.replace(w.settings, pos_pin="482913"))
+    out = fresh.get("/api/pos/shops", params={"limit": 1}).json()
+    assert out["dev_pin"] is False and "482913" not in json.dumps(out)
 
 
 def test_local_chain_blocks_follow_the_wall_clock(fresh, monkeypatch):

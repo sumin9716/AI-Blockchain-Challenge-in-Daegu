@@ -1,11 +1,20 @@
 from types import SimpleNamespace
 
 import pytest
+from fastapi.testclient import TestClient
 
 from app import llm_client, matching
+from app.main import app
 from app.matching import MatchResult, ServiceMatch, Situation
 
 SITUATION = Situation(gungu="서구", child_ages=[9, 12], tags=["저소득", "한부모·조손"], story="아이들이 점심을 거릅니다")
+BODY = {"gungu": "서구", "child_ages": [9, 12], "tags": ["저소득", "한부모·조손"], "story": "아이들이 점심을 거릅니다"}
+
+
+@pytest.fixture(scope="module")
+def client():
+    with TestClient(app) as c:
+        yield c
 
 
 def test_prefilter_respects_district_and_life_stage():
@@ -83,8 +92,9 @@ def test_budget_exceeded_falls_back_to_rules(monkeypatch):
 
 def test_app_budget_is_separate_from_research_budget(monkeypatch):
     """연구 원장이 연구 예산 상한에 닿아 있어도 앱 매칭은 앱 원장·앱 예산으로 센다."""
-    llm_client.record_usage("redteam_gen:code", "claude-opus-5-5", {"input_tokens": 0, "output_tokens": 1_500_000})  # 연구 원장 $30
-    assert llm_client.ledger_total() >= 30
+    cap = llm_client.budget_usd()
+    llm_client.record_usage("redteam_gen:code", "claude-opus-5-5", {"input_tokens": 0, "output_tokens": int(cap / 20 * 1_000_000)})  # 연구 원장을 연구 예산 상한까지(Opus 5.5 출력 $20/1M)
+    assert llm_client.ledger_total() >= cap
     monkeypatch.setattr(llm_client, "_client_factory", lambda **_: None)
     key = llm_client._reserve(0.5, "matching", llm_client.app_ledger_path(), llm_client.app_budget_usd())
     llm_client._release(0.5, key)
@@ -110,6 +120,33 @@ def test_rule_reason_names_only_what_the_citizen_picked():
     assert "다자녀" not in reason
     other = matching.rule_match([{"servId": "Y", "trgterIndvdlNmArray": "장애인", "lifeNmArray": ""}], situation=s).matches[0]
     assert other.reason == "적어 주신 설명과 사업 내용이 겹칩니다." and "장애인" not in other.reason
+
+
+def test_match_api_rejects_oversized_input(client, monkeypatch):
+    """/api/citizen/match 는 인증 없이 공개돼 있다 — 항목마다 상한(설명 1,000자·아이 10명·태그 12개×20자·구군 20자)을 넘으면 422."""
+    monkeypatch.setenv("MATCHING_ENGINE", "rule")
+    calls = []
+    monkeypatch.setattr(matching, "claude_available", lambda: calls.append(1) or False)   # LLM 경로는 밟지 않는다
+
+    def post(**changes):
+        return client.post("/api/citizen/match", json={**BODY, **changes})
+
+    r = post(story="가" * 1001)
+    assert r.status_code == 422 and "story" in r.text, r.text
+    assert post(child_ages=list(range(11))).status_code == 422
+    assert post(child_ages=[26]).status_code == 422 and post(child_ages=[-1]).status_code == 422
+    assert post(tags=["저소득"] * 13).status_code == 422 and post(tags=["가" * 21]).status_code == 422
+    assert post(gungu="구" * 21).status_code == 422
+    assert not calls                                                           # 422 는 매칭 전에 끝난다
+
+
+def test_match_api_accepts_the_ui_maximum(client, monkeypatch):
+    monkeypatch.setenv("MATCHING_ENGINE", "rule")
+    r = client.post("/api/citizen/match", json={**BODY, "story": "가" * 1000, "child_ages": list(range(10)),
+                                                "tags": ["가" * 20] * 12, "gungu": "구" * 20})
+    assert r.status_code == 200 and r.json()["engine"] == "rule", r.text
+    r = client.post("/api/citizen/match", json=BODY)
+    assert r.status_code == 200 and any(m["serv_id"] == "SAMPLE-001" for m in r.json()["matches"])
 
 
 def test_rule_mode_reason_comes_from_the_situation(monkeypatch):

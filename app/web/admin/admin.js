@@ -748,7 +748,10 @@
     const re = d.reissue;
     const linked = d.linked_previous;
     const needId = !!(re && re.keys_differ) && !r.identity_check;
-    const canStop = pending && r.kind === "reissue" && r.report_lost && !r.previous_stopped;
+    // 이 가구에 이전 증명이 없는 재발급 — 공개 시연 서버에서 카드를 다시 골라 새 가구 번호를 받은 신청(옮길 지원금 없음, 멈출 증명 없음)
+    const noPrevious = !!(re && re.has_previous === false);
+    // 이전 증명이 없으면 멈출 것이 없다 — 분실 신고 단추와 그 본인 확인 칸을 아예 띄우지 않는다(효과 없는 확인을 시키지 않게)
+    const canStop = pending && r.kind === "reissue" && r.report_lost && !r.previous_stopped && !noPrevious;
     const idState = S.idCheck[r.request_id] || (S.idCheck[r.request_id] = { checked: false, method: "전화", detail: "" });
 
     // 본인 확인(지갑 키가 바뀌는 재발급 · 분실 신고 접수에 필요 — D5)
@@ -898,7 +901,13 @@
     }
 
     let reissueNode = null;
-    if (re) {
+    if (re && noPrevious) {
+      reissueNode = h("div", { class: "stack tight" },
+        h("p", { class: "banner warn", testid: "reissue-no-previous" }, pending
+          ? "이 가구에 이전 증명이 없어 옮길 지원금도, 멈출 예전 증명도 없습니다 — 공개 시연 서버에서 카드를 다시 골라 새 가구 번호를 받은 신청일 수 있습니다. "
+            + "시민에게 처음 폰의 번호로 '다른 폰에서 이어 하기'를 안내하세요(승인하면 새 가구로 새로 발급됩니다)."
+          : "이 가구에는 이전 증명이 없었습니다 — 옮긴 지원금이 없습니다."));
+    } else if (re) {
       const prev = re.previous_holder_thumbprint;
       reissueNode = h("div", { class: "stack tight" },
         re.keys_differ
@@ -1432,7 +1441,11 @@
         ],
         okLabel: "분석",
       });
-    }, () => api.post("/api/admin/operator/fraud/scan", {}),
+    }, () => {
+      // 첫 분석은 모의 가맹점을 체인에 등록하느라 수십 초 걸린다 — 멈춘 것처럼 보이지 않게 진행 줄을 먼저 보인다(끝나면 화면을 다시 그린다)
+      fill(intro, loading("분석 중… 처음 한 번은 모의 가맹점 등록 때문에 수십 초 걸릴 수 있습니다."));
+      return api.post("/api/admin/operator/fraud/scan", {});
+    },
     (out) => ({ parts: ["분석했습니다", `정지 권고 ${num((out.counts || {})["정지 권고"])}곳`, `확인 필요 ${num((out.counts || {})["확인 필요"])}곳`,
       out.registered ? `모의 가맹점 ${num(out.registered)}곳 등록` : null] })));
 

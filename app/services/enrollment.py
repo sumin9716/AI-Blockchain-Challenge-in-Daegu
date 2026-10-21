@@ -27,6 +27,7 @@ from ..world import CLAIM_LABELS, PROGRAM_AUD, PROGRAM_ID, REQUIRED, DemoError
 from . import clock, codes, ratelimit
 from .common import checksum
 from .common import tx_view as _tx_view
+from .public_demo import PENDING_TTL
 
 APPLICATION_TTL = 300
 APPLICATIONS_KEPT = 1000
@@ -69,6 +70,8 @@ def program_view(world) -> dict:
         network_name = "로컬 EVM" if s.chain_mode == "local" else profile_for_settings(s)["name"]
         return {
             "world_id": world.store.world_id, "server_time": clock.wall(), "chain_now": now,
+            # 공개 시연 서버인가 · 처리되지 않은 신청이 자동으로 닫히기까지(분) — 시민 앱 대기 화면의 안내(발표자가 서구청 역할로 승인)
+            "public_demo": bool(getattr(s, "public_demo", False)), "pending_ttl_minutes": PENDING_TTL // 60,
             "program": {"id": PROGRAM_ID, "name": s.program_name, "audience": PROGRAM_AUD, "operator": world.operator.name,
                         "issuer": world.issuer.name, "amount_per_child": s.monthly_amount,
                         "amount_basis": "사업 기간 동안 아동 1명당 1회",

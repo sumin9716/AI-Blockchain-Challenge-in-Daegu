@@ -166,6 +166,16 @@ def test_suspend_requires_viewing_payments(fresh):
     state = fresh.get("/api/state").text
     assert "iM뱅크 이담당" not in state and "한도 결제 몰림 확인" not in state
 
+    # 열람 시각 기록은 두 담당자 로그인 몫이 남아 있고, 1시간이 지나면 sweep 이 지운다(근거 창 30분보다 넉넉히)
+    store = _w().store
+    assert {k[1] for k in store.payment_views} == {sid} and len(store.payment_views) == 2
+    # 기록된 시각 기준으로 센다 — 벽시계(clock.wall) 기준이면 열람과 sweep 사이에 초 경계를 넘을 때 흔들린다
+    lo, hi = min(store.payment_views.values()), max(store.payment_views.values())
+    store.sweep(now=lo + 3599)                                                  # horizon = lo − 1 → 둘 다 남는다
+    assert len(store.payment_views) == 2
+    store.sweep(now=hi + 3600)                                                  # horizon = hi → 둘 다 지워진다
+    assert store.payment_views == {}
+
 
 def test_fraud_review_cases_and_appeals_are_recorded(fresh):
     op = Staff(app, "operator")

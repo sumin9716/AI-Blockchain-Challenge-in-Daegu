@@ -180,7 +180,8 @@ const defaultShop = () => {
 
 const act = {
   match: () => run("match", async () => {
-    const ages = S.form.ages.split(/[,\s]+/).map((x) => parseInt(x, 10)).filter((x) => x >= 0 && x < 30);
+    // 서버 상한(app/matching.py Situation — 0~25세 · 10명)과 같게 거른다 — 넘기면 422 라 결과 대신 오류 알림만 보인다(시민 앱 app.js 와 같은 규칙)
+    const ages = S.form.ages.split(/[,\s]+/).map((x) => parseInt(x, 10)).filter((x) => Number.isFinite(x) && x >= 0 && x <= 25).slice(0, 10);
     S.match = await api("/api/match", { gungu: S.form.gungu, child_ages: ages, tags: [...S.form.tags], story: S.form.story });
     const meal = S.match.matches.find((m) => m.service.servNm.includes("급식"));
     if (meal) S.disclose = new Set(meal.required_disclosures.filter((c) => ["child_meal_eligible", "resident_of"].includes(c)));
@@ -383,7 +384,7 @@ function matchPanel() {
         h("button", { type: "button", class: "tag-toggle", "aria-pressed": f.tags.has(t) ? "true" : "false",
           onclick: () => { f.tags.has(t) ? f.tags.delete(t) : f.tags.add(t); render(); } }, t)))),
     h("div", { class: "field" }, h("label", { for: "story" }, "상황을 편하게 적어 주세요"),
-      h("textarea", { id: "story", oninput: (e) => (f.story = e.target.value) }, f.story)),
+      h("textarea", { id: "story", maxlength: 1000, oninput: (e) => (f.story = e.target.value) }, f.story)),
     btn("받을 수 있는 지원 찾기", "match", act.match, "primary wide"));
   if (S.match) panel.append(matchResults());
   return panel;

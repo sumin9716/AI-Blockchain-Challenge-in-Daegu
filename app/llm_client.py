@@ -12,7 +12,7 @@
 - 원장 비용은 '원장 기준 보수적 추정'이다: 팀 규칙대로 캐시 읽기 0.1배(공개 단가보다 클 수 있음), 서버측 폴백이면 usage.iterations 의
   시도별 모델 단가로 합산, 실패한 스트리밍 호출처럼 청구 여부를 알 수 없으면 예약액(최대 비용)을 cost_estimated=true 로 남긴다.
 - 예산 상한: 원장 누적 + 진행 중 호출의 예약액 + 이번 호출의 최대 비용(입력 추정 + max_tokens 전부 출력)이
-  LLM_BUDGET_USD(기본 30)를 넘으면 **호출 전에** BudgetExceeded. 서버측 폴백(betas/fallbacks)이 켜져 있으면 최대 비용을
+  LLM_BUDGET_USD(기본 80 — 앱 원장 상한 5와 합쳐 85)를 넘으면 **호출 전에** BudgetExceeded. 서버측 폴백(betas/fallbacks)이 켜져 있으면 최대 비용을
   (요청 모델·폴백 후보 중 가장 비싼 단가) × 2 로 잡는다 — 거절된 시도와 폴백 시도가 따로 청구되기 때문이다.
 - 테스트 중 차단: pytest 실행 중에는 실제 클라이언트를 만들지 않는다. 테스트는 set_client_factory()/fake_client() 로
   가짜 클라이언트를 넣어야 하고, 실제 원장 파일에도 쓰지 않는다.
@@ -36,7 +36,7 @@ DEFAULT_LEDGER = ROOT / "docs" / "ai" / "llm" / "usage_ledger.jsonl"   # 연구(
 DEFAULT_APP_LEDGER = ROOT / "var" / "llm_usage_app.jsonl"              # 앱(AI 복지 매칭) 원장 — gitignore
 DEFAULT_APP_BUDGET_USD = 5.0
 DEFAULT_BASE_URL = "https://api.anthropic.com"
-DEFAULT_BUDGET_USD = 30.0
+DEFAULT_BUDGET_USD = 80.0   # 연구 원장 상한 — 앱 원장(DEFAULT_APP_BUDGET_USD 5)과 합쳐 크레딧 전체 85달러를 넘지 않게
 
 KEY_ENV = "DAEGU_ANTHROPIC_API_KEY"
 LEGACY_KEY_ENV = "ANTHROPIC_API_KEY"
