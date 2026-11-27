@@ -128,7 +128,7 @@ py -3 -m venv .venv
 
 - 표준 구현체 교차 검증 3개는 `requirements-dev.txt` 를 설치했을 때, 외부 벤치마크 실데이터 1개는 `EXTDATA_DIR` 가 있을 때만 돕니다.
 - E2E 는 Playwright 와 Chromium 이 있을 때만 돌고, 없으면 건너뜁니다. 시험 모듈마다 빈 포트에 서버를 따로 켜고 끝나면 끕니다. WebKit 확인 7개는 WebKit 이 있을 때만 돕니다.
-- `.github/workflows/tests.yml` 이 ubuntu · windows · macOS × Python 3.9 · 3.12(ubuntu 는 3.14 도)에서 같은 시험을 돌리고, ubuntu 에서 브라우저 E2E 와 `contracts/build/` 재컴파일 비교를 돌립니다.
+- CI 설정(`.github/workflows/tests.yml`)은 ubuntu · windows · macOS × Python 3.9 · 3.12(ubuntu 는 3.14 도)에서 같은 시험을, ubuntu 에서 브라우저 E2E 와 `contracts/build/` 재컴파일 비교를 돌립니다. 끝까지 돈 마지막 실행은 2026-10-07 이고, 그 뒤 실행은 GitHub 계정의 Actions 결제 설정 때문에 작업이 시작되지 않았습니다. 위 시험 수치는 로컬 전체 실행 결과입니다.
 - 고치기 전에 읽을 규칙(sha256 으로 고정된 평가 소스, Python 3.9 호환, 생성 구역)은 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)에 있습니다.
 
 ---
