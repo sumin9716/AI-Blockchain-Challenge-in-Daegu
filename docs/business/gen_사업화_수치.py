@@ -296,7 +296,7 @@ b15, b10 = sub('15분판'), sub('10분판')
 B = {}
 for bid, name in [('B20', '숨김 보조 슬라이드 B20'), ('B21', '숨김 보조 슬라이드 B21'), ('B22', '숨김 보조 슬라이드 B22')]:
     blk = sub(name); bl = bullets(blk)
-    def pick(prefix):
+    def pick(prefix, bl=bl):
         for b in bl:
             if b.startswith('**' + prefix): return re.sub(r'^\*\*[^*]+\*\*\s*', '', b)
     B[bid] = collections.OrderedDict(answer=pick('한 줄 답'), title=pick('제목'), when=pick('꺼낼 때'),

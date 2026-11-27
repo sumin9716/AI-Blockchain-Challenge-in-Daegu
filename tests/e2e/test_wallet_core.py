@@ -143,7 +143,7 @@ def test_wallet_survives_reload_with_same_keys(wallet_page):
 def test_private_keys_never_leave_the_wallet(wallet_page):
     """2. 보유자 개인키·감싸기 키는 꺼낼 수 없고, 결제 키는 암호문으로만 있으며, 어떤 공개 함수도 개인키를 돌려주지 않는다."""
     page = wallet_page
-    created = create_wallet(page)
+    create_wallet(page)
     raw = js(page, """async () => {
       const tryExport = async (fmt, key) => { try { await crypto.subtle.exportKey(fmt, key); return "exported"; } catch (e) { return e.name; } };
       const holder = await SelfTest.rawGet("holderKey");

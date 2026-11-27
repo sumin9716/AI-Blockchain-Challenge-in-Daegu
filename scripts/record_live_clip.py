@@ -618,7 +618,7 @@ def windows(rec: Recorder) -> List[Tuple[float, float]]:
         a = rec.marks[s["key"] + ".start"] - PRE
         b = rec.marks[s["key"] + ".end"] + s["hold"]
         out.append((round(a, 3), round(b, 3)))
-    for (a0, b0), (a1, b1) in zip(out, out[1:]):
+    for (_, b0), (a1, _) in zip(out, out[1:]):
         if a1 < b0 - 1e-3:
             raise SystemExit(f"장면 구간이 겹칩니다: {b0:.2f} > {a1:.2f}")
     return out
