@@ -47,7 +47,7 @@ from typing import Dict, List, Optional, Tuple
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "scripts"))
 
-from browser_harness import LocalServer, chromium_path, server_env, strong_secrets  # noqa: E402,F401 — server_env 는 tests/test_live_clip.py 가 쓴다
+from browser_harness import LocalServer, chromium_path, strong_secrets  # noqa: E402
 
 OUT_DEFAULT = REPO / "docs" / "presentation" / "media"
 KST = timezone(timedelta(hours=9))

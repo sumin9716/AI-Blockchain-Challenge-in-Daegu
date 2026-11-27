@@ -17,10 +17,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MEDIA = ROOT / "docs" / "presentation" / "media"
 SCRIPT = ROOT / "scripts" / "record_live_clip.py"
+HARNESS = ROOT / "scripts" / "browser_harness.py"   # 서버 환경 · 임시 비밀번호(record_live_clip.py 가 쓴다)
 
-spec = importlib.util.spec_from_file_location("record_live_clip", SCRIPT)
-clip = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(clip)
+
+def _load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+clip = _load("record_live_clip", SCRIPT)
+harness = _load("browser_harness", HARNESS)
 
 
 def _meta() -> dict:
@@ -161,7 +169,7 @@ def test_record_holds_no_secrets():
 
 
 def test_temporary_credentials_are_strong_and_fresh():
-    a, b = clip.strong_secrets(), clip.strong_secrets()
+    a, b = harness.strong_secrets(), harness.strong_secrets()
     roles = ("issuer", "operator", "city", "auditor")
     assert len({a[r] for r in roles}) == 4
     assert all(len(a[r]) >= 12 and a[r].isalnum() for r in roles)        # 공개 시연 시작 검사(12자 이상·서로 다름)보다 세다
@@ -173,8 +181,8 @@ def test_server_env_is_local_public_demo_without_chain_keys(monkeypatch):
     monkeypatch.setenv("OPERATOR_PRIVATE_KEY", "0x" + "11" * 32)
     monkeypatch.setenv("CHAIN_MODE", "rpc")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-anthropic-fake")
-    sec = clip.strong_secrets()
-    env = clip.server_env(8123, sec)
+    sec = harness.strong_secrets()
+    env = harness.server_env(8123, sec)
     assert env["CHAIN_MODE"] == "local" and env["PUBLIC_DEMO"] == "1" and env["MATCHING_ENGINE"] == "rule"
     assert env["DEMO_API_ENABLED"] == "0" and env["HOST"] == "127.0.0.1" and env["PORT"] == "8123"
     assert env["OPERATOR_PRIVATE_KEY"] == "" and env["RPC_URL"] == ""   # .env 의 시험망 키가 서버로 넘어가지 않는다
