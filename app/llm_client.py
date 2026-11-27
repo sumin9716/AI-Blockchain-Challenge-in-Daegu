@@ -4,7 +4,7 @@
 - 키 읽기: DAEGU_ANTHROPIC_API_KEY (환경 변수 → 저장소 .env 순). allow_legacy=True 일 때만 기존 ANTHROPIC_API_KEY 도 받는다
   (app/matching.py 하위 호환). 읽은 키는 os.environ 에 넣지 않고, 출력·로그·원장·예외 메시지에 쓰지 않는다.
 - 주소 고정: base_url 은 DAEGU_ANTHROPIC_BASE_URL(https 만) 또는 https://api.anthropic.com.
-  ANTHROPIC_BASE_URL(이 컨테이너에서는 Claude Code 자체용 프록시)은 읽지 않는다 — 키를 다른 주소로 보내지 않기 위해서다.
+  ANTHROPIC_BASE_URL 은 읽지 않는다 — 다른 도구가 쓰는 프록시를 가리킬 수 있어, 키를 다른 주소로 보내지 않기 위해서다.
 - 단가표·비용: 모델별 입력/출력 $/1M, 캐시 읽기 0.1배·캐시 쓰기 1.25배, 배치 0.5배.
 - 사용량 원장: 호출마다 docs/ai/llm/usage_ledger.jsonl 에 한 줄(시각·목적·모델·토큰·비용). 키·프롬프트 원문은 넣지 않는다.
   LLM_USAGE_LEDGER 로 경로를 바꿀 수 있다(테스트는 임시 파일). call(ledger=..., budget_usd=...) 로 호출마다 다른 원장·상한을
