@@ -61,7 +61,8 @@ def server_env(port: int, sec: Dict[str, str]) -> dict:
         "PORT": str(port),
         "PUBLIC_HOST": "", "PUBLIC_ORIGIN": "", "RENDER_EXTERNAL_URL": "", "TRUSTED_PROXY": "",
         "SSL_CERTFILE": "", "SSL_KEYFILE": "",
-        # app/config.py 의 .env 읽기는 이미 있는 변수를 건드리지 않으므로, 빈 값으로 덮어 시험망 키·주소와 AI 키를 넘기지 않는다
+        # app/config.py 의 .env 읽기는 이미 있는 변수를 건드리지 않으므로, 빈 값으로 덮어 시험망 키·주소를 넘기지 않는다.
+        # AI 키도 환경으로는 넘기지 않지만 app/llm_client.py 는 .env 를 직접 읽는다 — 외부 AI 호출은 MATCHING_ENGINE=rule 이 막는다
         "OPERATOR_PRIVATE_KEY": "", "RPC_URL": "", "EXPLORER_URL": "",
         "DAEGU_ANTHROPIC_API_KEY": "", "ANTHROPIC_API_KEY": "",
         "ADMIN_PASSWORD_ISSUER": sec["issuer"], "ADMIN_PASSWORD_OPERATOR": sec["operator"],
