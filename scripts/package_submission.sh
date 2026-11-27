@@ -10,8 +10,8 @@
 #   docs/proposal/*.pdf               제안요약서 PDF도 제출물로 따로 올린다
 #   extdata/                          외부 라벨 벤치마크 원본 — 일부는 비상업 라이선스라 재배포하지 않는다
 #   var/                              앱의 Claude 사용량 원장(로컬 실행 기록)
-#   .venv, node_modules, __pycache__, 도구 캐시   받는 쪽에서 다시 만드는 것
-#   docs/proposal/preview, .render.html, docs/ai/llm/patterns/_cand_*, dist, *.log   빌드 중간물
+#   .venv, node_modules, __pycache__, 도구 캐시, IDE 폴더   받는 쪽에서 다시 만드는 것
+#   docs/proposal/preview, .render.html, docs/ai/llm/patterns/_cand_*, 15분판 덱·대본, dist, *.log   빌드 중간물(.gitignore 와 같음)
 # 윈도우에서는 zip 이 없으므로 아래 안내대로 git archive 를 쓴다(커밋된 파일만 들어가 위 비밀·중간물은 자연히 빠진다).
 set -eu
 cd "$(dirname "$0")/.."
@@ -32,9 +32,10 @@ zip -rq "$OUT" . \
   -x ".git/*" -x ".venv/*" -x "dist/*" -x "var/*" -x "extdata/*" \
   -x "*/__pycache__/*" -x "__pycache__/*" -x ".pytest_cache/*" -x ".ruff_cache/*" -x ".mypy_cache/*" \
   -x "*/node_modules/*" -x ".env" -x "deployments/*.issuer.json" \
-  -x ".DS_Store" -x "*/.DS_Store" -x "*.log" \
+  -x ".coverage" -x "htmlcov/*" -x "*.egg-info/*" -x ".idea/*" -x ".vscode/*" \
+  -x ".DS_Store" -x "*/.DS_Store" -x "Thumbs.db" -x "*/Thumbs.db" -x "*.log" \
   -x "docs/proposal/preview/*" -x "docs/proposal/*.pdf" -x "docs/proposal/.render.html" \
-  -x "docs/ai/llm/patterns/_cand_*" -x "docs/forms/*"
+  -x "docs/presentation/*_15분.*" -x "docs/ai/llm/patterns/_cand_*" -x "docs/forms/*"
 echo "만들었습니다: $OUT ($(du -h "$OUT" | cut -f1))"
 unzip -l "$OUT" | tail -1
 if unzip -l "$OUT" | grep -qE '\.env$|issuer\.json|\.venv/|docs/forms/|\.hwpx$| extdata/| var/|node_modules/'; then
