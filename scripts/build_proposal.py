@@ -86,7 +86,7 @@ def main() -> None:
         broken = p.js("[...document.images].filter(i => !i.naturalWidth).map(i => i.getAttribute('src'))")
         fonts = p.js("[...new Set([...document.fonts].filter(f => f.status === 'loaded').map(f => f.family))]")
         if not {"Noto Sans KR", "Noto Serif KR"} <= set(fonts):
-            print("⚠ 웹 글꼴을 받지 못해 시스템 글꼴로 대체됐습니다. 네트워크 확인 후 다시 빌드하세요.")
+            print("경고: 웹 글꼴을 받지 못해 시스템 글꼴로 대체됐습니다. 네트워크 확인 후 다시 빌드하세요.")
         report = p.js("""[...document.querySelectorAll('.page')].map((pg, i) => {
             const folio = pg.querySelector('.folio').getBoundingClientRect();
             let bottom = 0, last = '';
@@ -105,9 +105,9 @@ def main() -> None:
         print("쪽별 여백(쪽 번호까지 px):", [(r["page"], r["gap_px"]) for r in report])
         print("불러온 글꼴:", fonts)
         if broken:
-            print("⚠ 이미지 로드 실패:", broken)
+            print("경고: 이미지 로드 실패:", broken)
         if problems:
-            print("⚠ 넘침:", problems)
+            print("경고: 넘침:", problems)
 
         (DOC / "preview").mkdir(exist_ok=True)
         for i in range(len(report)):
@@ -144,7 +144,7 @@ def main() -> None:
     print(f"PDF {len(reader.pages)}쪽 · {out.stat().st_size // 1024}KB · 과제요약 {n}자 · 팀명 {'입력됨' if args.team else '미입력(노란 칸)'}")
     for must in ("낙인 없는 복지 집행", "제안내용의 목적 및 필요성", "구조 및 기술", "차별성", "기대효과"):
         if must.replace(" ", "") not in body.replace(" ", "").replace("\n", ""):
-            print(f"⚠ PDF 본문에서 '{must}'를 찾지 못했습니다(글꼴 추출 문제일 수 있음).")
+            print(f"경고: PDF 본문에서 '{must}'를 찾지 못했습니다(글꼴 추출 문제일 수 있음).")
     if len(reader.pages) != 5 or problems or broken:
         sys.exit("검사 실패 — 위 경고를 확인하세요.")
     print(f"→ {out}")
