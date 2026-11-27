@@ -2,11 +2,19 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
 .env
-tools/solcjs/node_modules/
+node_modules/
 deployments/*.issuer.json
 dist/
 .DS_Store
+Thumbs.db
+.idea/
+.vscode/
 *.log
 
 # 제안서 빌드 중간물 (scripts/build_proposal.py 로 다시 만든다)
