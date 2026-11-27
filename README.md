@@ -24,7 +24,7 @@
 | 최종보고서(45쪽) | [docs/report/대구증명지갑_최종보고서.pdf](docs/report/대구증명지갑_최종보고서.pdf) |
 | 10분 발표 | [대구증명지갑_발표_10분.pptx](docs/presentation/대구증명지갑_발표_10분.pptx)(시연 영상 포함) · [.pdf](docs/presentation/대구증명지갑_발표_10분.pdf) · [발표대본_10분.md](docs/presentation/발표대본_10분.md) — 구성은 [docs/presentation/README.md](docs/presentation/README.md) |
 | 제안요약서 | [docs/proposal/제안요약서.pdf](docs/proposal/제안요약서.pdf) |
-| 시연 영상 | [시연영상_정정.mp4](docs/presentation/시연영상_정정.mp4)(Polygon Amoy 테스트넷에서 녹화, 3분 21초, 무음 — 자막 정정판) · 제품 클립 [media/live_clip.mp4](docs/presentation/media/live_clip.mp4)(25.7초) |
+| 시연 영상 | [시연영상_정정.mp4](docs/presentation/시연영상_정정.mp4)(Polygon Amoy 테스트넷에서 녹화, 3분 21초, 무음 — 자막·화면 문구 정정판, [video_fixes.json](docs/presentation/video_fixes.json)) · 제품 클립 [media/live_clip.mp4](docs/presentation/media/live_clip.mp4)(25.7초) |
 | 공개 시연 서버 | https://daegu-wallet.onrender.com (`render.yaml`, Render 무료 플랜 — 잠들어 있으면 첫 접속이 느리고, 깨어나면 처음 상태) |
 | Polygon Amoy 배포 | `CredentialRegistry` [`0xC2a1…6344`](https://amoy.polygonscan.com/address/0xC2a1c1Cb0875Bd75F7A9118CDe7e63B393A66344) · `PurposeVoucher` [`0x9dc9…D1d2`](https://amoy.polygonscan.com/address/0x9dc9568c72F8295cD8D09710FF4d7470ad4aD1d2) — 2026-10-01 배포·시연 트랜잭션 15건, 총 가스 24,858,477([docs/deck/testnet_evidence.md](docs/deck/testnet_evidence.md)) |
 | AI 평가 보고서 | [docs/ai/AI_평가.md](docs/ai/AI_평가.md) — 합성 데이터 표준 지표 · 공식 집계 보정 · 블라인드 레드팀 · 외부 벤치마크 |
@@ -32,7 +32,7 @@
 주요 수치:
 
 - AI 부정사용 탐지 — <!-- ai-readme -->표준 지표(합성 데이터 기준, 가맹점-월): 위장 10%에서 운영 순서 ROC AUC 0.969 · PR AUC 0.773, 정상 가맹점 정지 권고는 조건마다 0건 · 블라인드 레드팀(패턴 설계자가 특징을 보지 않음 — 별도 AI 세션) 새 수법 4종 중 2종 검토 대기열(경계 사례 제외 시 3종 중 1종) · 외부 벤치마크(다른 도메인) creditcard ROC AUC 0.941 · PR AUC 0.031 — [docs/ai/AI_평가.md](docs/ai/AI_평가.md)<!-- /ai-readme -->. 합성 데이터 기준이라 실제 부정사용 탐지 성능이 아닙니다.
-- 가맹점 화이트리스트 — 공공데이터 4,659곳 중 대구 서구 259곳을 서버를 켤 때마다 온체인에 등록합니다(`data/snapshots/daegu_mealcard_merchants.json`).
+- 가맹점 화이트리스트 — 공공데이터 4,659곳 중 대구 서구 259곳을 온체인에 등록합니다(로컬 EVM 은 서버를 켤 때마다, `data/snapshots/daegu_mealcard_merchants.json`).
 - 자동 시험 489개(E2E 22개 포함, `pytest --collect-only -q`). Chromium 이 있는 Linux 환경에서 전체를 돌리면 479개 통과 · 8개 건너뜀(WebKit 확인 7 · 외부 데이터 1) · 2개 xfail(아래 '한계'의 은행 단독 권한을 기록한 시험)입니다.
 
 ## 무엇이 실제이고 무엇이 모의인가
@@ -123,7 +123,7 @@ py -3 -m venv .venv
 .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python -m pytest -q                 # 전체 489개
 .venv/bin/python -m playwright install chromium
-.venv/bin/python -m pytest tests/e2e -q       # 실제 브라우저로 세 화면을 누르는 E2E 22개만(약 2분)
+.venv/bin/python -m pytest tests/e2e -q       # 실제 브라우저 E2E 22개만(지갑 코어 · 세 화면 한 바퀴 · /demo)
 ```
 
 - 표준 구현체 교차 검증 3개는 `requirements-dev.txt` 를 설치했을 때, 외부 벤치마크 실데이터 1개는 `EXTDATA_DIR` 가 있을 때만 돕니다.
