@@ -15,7 +15,7 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
         python: ["3.9", "3.12"]
         include:
-          - os: ubuntu-latest        # README 가 검증했다고 적은 3.14 도 한 줄 돌린다
+          - os: ubuntu-latest        # 최신 판(3.14)은 ubuntu 한 줄에서만 확인한다
             python: "3.14"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
