@@ -309,7 +309,7 @@ def reverify_application(world, app: dict, ledger_entry: Optional[dict] = None) 
     try:
         signer = Account.recover_message(encode_defunct(text=address_message(address, nonce)), signature=app.get("address_signature"))
         out["address_signature_ok"] = signer == address
-    except Exception:
+    except Exception:   # 서명이 없거나 형식이 이상하면 복원이 실패한다 — 재검증 실패(False)로 둔다
         pass
     jwk = app.get("holder_jwk")
     try:
