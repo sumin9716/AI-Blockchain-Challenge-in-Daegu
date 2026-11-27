@@ -42,7 +42,7 @@ KEY_ENV = "DAEGU_ANTHROPIC_API_KEY"
 LEGACY_KEY_ENV = "ANTHROPIC_API_KEY"
 BASE_URL_ENV = "DAEGU_ANTHROPIC_BASE_URL"
 
-# 모델별 (입력, 출력) 달러 / 1M 토큰. 앞의 넷은 이번 작업의 기준 단가표, 뒤는 서버측 폴백이 응답할 수 있는 모델의 공개 단가.
+# 모델별 (입력, 출력) 달러 / 1M 토큰. 앞의 넷은 요청 모델로 쓸 수 있는 단가, 뒤의 셋은 서버측 폴백이 응답할 수 있는 모델의 공개 단가.
 PRICES: Dict[str, Tuple[float, float]] = {
     "claude-opus-5-5": (4.00, 20.00),
     "claude-sonnet-5-5": (2.00, 10.00),
