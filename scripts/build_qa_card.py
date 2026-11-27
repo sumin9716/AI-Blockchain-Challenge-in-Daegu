@@ -6,7 +6,7 @@
 
 HTML 은 build_deck.js 가 CORE · RISKS · SCEN · CLOSING · QA_RULES 에서 만든다(손으로 고치지 않는다).
 렌더 전에 쪽(.page)마다 내용이 아래 바닥글과 겹치거나 쪽 밖으로 넘치는지 브라우저에서 재고, 넘치면 멈춘다.
-보조 번호표(.bt)의 칸이 잘리면(…) 멈춘다. PDF 는 임시 파일에 먼저 쓰고, 쪽수가 HTML 의 <meta name="qa-card-pages"> 값과 같을 때만 제자리로 옮긴다(틀리면 예전 PDF 를 그대로 둔다). Playwright Chromium 을 쓴다(설치는 하지 않음 — 실행 파일은 PLAYWRIGHT_CHROMIUM 또는 /opt/pw-browsers/chromium).
+보조 번호표(.bt)의 칸이 잘리면(…) 멈춘다. PDF 는 임시 파일에 먼저 쓰고, 쪽수가 HTML 의 <meta name="qa-card-pages"> 값과 같을 때만 제자리로 옮긴다(틀리면 예전 PDF 를 그대로 둔다). Playwright Chromium 을 쓴다(설치는 하지 않음 — 실행 파일은 PLAYWRIGHT_CHROMIUM, 없으면 Playwright 가 설치한 것).
 """
 from __future__ import annotations
 
@@ -18,16 +18,13 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from browser_harness import chromium_path  # noqa: E402
+
 PRES = ROOT / "docs" / "presentation"
 HTML = PRES / "질의응답_카드.html"
 PDF = PRES / "질의응답_카드.pdf"
-
-def chromium_executable() -> str | None:
-    """tests/e2e/conftest.py 와 같은 순서 — PLAYWRIGHT_CHROMIUM → /opt/pw-browsers/chromium → Playwright 기본값."""
-    for cand in (os.environ.get("PLAYWRIGHT_CHROMIUM"), "/opt/pw-browsers/chromium"):
-        if cand and Path(cand).is_file():
-            return cand
-    return None
 
 
 # 쪽마다: 바닥글(.foot — 있으면)을 뺀 내용의 맨 아래가 바닥글 위(없으면 아래 여백 위)에 있고, 쪽 높이를 넘지 않는지
@@ -64,8 +61,7 @@ def main() -> int:
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as p:
-        exe = chromium_executable()
-        browser = p.chromium.launch(executable_path=exe, headless=True) if exe else p.chromium.launch(headless=True)
+        browser = p.chromium.launch(executable_path=chromium_path(), headless=True)
         page = browser.new_page(viewport={"width": 794, "height": 1123})  # A4 @ 96 dpi
         page.goto(html.as_uri())
         page.emulate_media(media="print")

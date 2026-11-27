@@ -172,11 +172,13 @@ def test_temporary_credentials_are_strong_and_fresh():
 def test_server_env_is_local_public_demo_without_chain_keys(monkeypatch):
     monkeypatch.setenv("OPERATOR_PRIVATE_KEY", "0x" + "11" * 32)
     monkeypatch.setenv("CHAIN_MODE", "rpc")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-anthropic-fake")
     sec = clip.strong_secrets()
     env = clip.server_env(8123, sec)
     assert env["CHAIN_MODE"] == "local" and env["PUBLIC_DEMO"] == "1" and env["MATCHING_ENGINE"] == "rule"
     assert env["DEMO_API_ENABLED"] == "0" and env["HOST"] == "127.0.0.1" and env["PORT"] == "8123"
     assert env["OPERATOR_PRIVATE_KEY"] == "" and env["RPC_URL"] == ""   # .env 의 시험망 키가 서버로 넘어가지 않는다
+    assert env["ANTHROPIC_API_KEY"] == ""                               # 외부 AI 키도 넘기지 않는다
     assert env["ADMIN_PASSWORD_ISSUER"] == sec["issuer"] and env["POS_PIN"] == sec["pin"]
 
 
