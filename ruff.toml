@@ -1,9 +1,9 @@
 # CI 가 Python 3.9 에서도 돌므로 3.9 문법을 기준으로 검사한다.
 target-version = "py39"
 
-# 아래 파일은 docs/ai/*.json 이 sha256 으로 고정한 평가 소스다. 한 줄만 바뀌어도
-# tests/test_ai_report.py · test_if_ablation.py · test_train_supervised.py 가 실패하므로 자동 수정에서 뺀다.
-# 고쳐야 한다면 docs/DEVELOPMENT.md 의 '평가 결과 다시 만들기' 순서를 따른다.
+# 아래 파일은 docs/ai/*.json · docs/ai/llm/*.json 이 sha256 으로 고정한 평가 소스다. 한 줄만 바뀌어도
+# tests/test_ai_report.py 등이 실패하므로 자동 수정에서 뺀다.
+# 고쳐야 한다면 docs/DEVELOPMENT.md 의 'sha256 으로 고정된 평가 소스' 절의 순서를 따른다.
 extend-exclude = [
     "app/fraud.py",
     "scripts/ai_metrics_common.py",

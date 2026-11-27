@@ -44,7 +44,7 @@ AI 평가 결과 JSON(`docs/ai/*.json`, `docs/ai/llm/*.json`)은 자기를 만�
 ### 손으로 고치지 않는 생성 구역
 
 - README 의 `<!-- ai-readme -->…<!-- /ai-readme -->`, ARCHITECTURE 의 `<!-- ai-eval:begin -->…<!-- ai-eval:end -->`, `docs/presentation/심사기준_점검.md` · `docs/presentation/handout/기술요약_1장.html` 의 `ai-…` 구역은 `scripts/render_ai_report.py` 가 씁니다.
-- `docs/presentation/발표대본*.md` · `질의응답_카드.*` 와 덱 PPTX 는 `docs/presentation/build_deck.js` 가 씁니다. `docs/business/사업화_수치.json` · `출처.md` 는 `docs/business/gen_사업화_수치.py` 가 씁니다.
+- `docs/presentation/발표대본*.md` · `질의응답_카드.md` · `.html` 과 덱 PPTX 는 `docs/presentation/build_deck.js` 가, `질의응답_카드.pdf` 는 `scripts/build_qa_card.py` 가 씁니다. `docs/business/사업화_수치.json` · `출처.md` 는 `docs/business/gen_사업화_수치.py` 가 씁니다.
 
 ### docs/ 아래 파일 위치
 
