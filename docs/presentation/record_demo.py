@@ -99,7 +99,7 @@ def caption_text(page) -> dict:
     )
 
 
-def record(base: str, out_dir: Path, chromium: str, tmp: Path) -> tuple[Path, list[dict], float]:
+def record(base: str, out_dir: Path, chromium: str | None, tmp: Path) -> tuple[Path, list[dict], float]:
     timeline: list[dict] = []
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=chromium, args=["--no-sandbox"])
