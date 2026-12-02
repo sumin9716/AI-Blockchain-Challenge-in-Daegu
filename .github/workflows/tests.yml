@@ -14,7 +14,12 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
         python: ["3.9", "3.12"]
+        exclude:
+          - os: ubuntu-latest        # ubuntu-latest(26.04) 러너에는 3.9 가 없어 24.04 에서 돌린다
+            python: "3.9"
         include:
+          - os: ubuntu-24.04
+            python: "3.9"
           - os: ubuntu-latest        # 최신 판(3.14)은 ubuntu 한 줄에서만 확인한다
             python: "3.14"
     runs-on: ${{ matrix.os }}
@@ -22,6 +27,7 @@ jobs:
     env:
       MATCHING_ENGINE: rule          # CI에서는 Claude 키 없이 규칙 기반으로만 돈다
       PYTHONIOENCODING: utf-8
+      PYTHONUTF8: "1"               # 윈도우에서 시험이 띄우는 하위 프로세스의 입출력·파일 기본 인코딩도 UTF-8 로
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

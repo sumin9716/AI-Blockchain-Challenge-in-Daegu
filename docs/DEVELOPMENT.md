@@ -22,7 +22,7 @@ python3 -m venv .venv
 | `ruff check .` | 정적 검사(ruff 는 따로 설치). 설정은 `ruff.toml` — Python 3.9 기준, sha256 고정 소스 제외 |
 | `.venv/bin/python scripts/render_ai_report.py --check` | `docs/ai/AI_평가.md` 와 README·ARCHITECTURE 의 생성 구역이 결과 JSON 과 같은지, 결과를 만든 소스의 sha256 이 지금 파일과 같은지 |
 
-CI(`.github/workflows/tests.yml`)는 ubuntu · windows · macOS × Python 3.9 · 3.12(ubuntu 는 3.14 도)에서 pytest 를, ubuntu 에서 브라우저 E2E 와 컨트랙트 재컴파일 비교를 돌립니다. 2026-10-07 뒤의 실행은 계정의 Actions 결제 설정 때문에 작업이 시작되지 않았으므로, 그동안은 위 명령을 로컬에서 돌려 확인합니다.
+CI(`.github/workflows/tests.yml`)는 ubuntu · windows · macOS × Python 3.9 · 3.12(ubuntu 는 3.14 도)에서 pytest 를, ubuntu 에서 브라우저 E2E 와 컨트랙트 재컴파일 비교를 돌립니다. 밀어 넣기 전에는 위 명령을 로컬에서 돌려 확인합니다.
 
 ## 지킬 규칙
 
