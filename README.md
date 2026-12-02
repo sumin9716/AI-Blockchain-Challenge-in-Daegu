@@ -128,7 +128,7 @@ py -3 -m venv .venv
 
 - 표준 구현체 교차 검증 3개는 `requirements-dev.txt` 를 설치했을 때, 외부 벤치마크 실데이터 1개는 `EXTDATA_DIR` 가 있을 때만 돕니다.
 - E2E 는 Playwright 와 Chromium 이 있을 때만 돌고, 없으면 건너뜁니다. 시험 모듈마다 빈 포트에 서버를 따로 켜고 끝나면 끕니다. WebKit 확인 7개는 WebKit 이 있을 때만 돕니다.
-- CI 설정(`.github/workflows/tests.yml`)은 ubuntu · windows · macOS × Python 3.9 · 3.12(ubuntu 는 3.14 도)에서 같은 시험을, ubuntu 에서 브라우저 E2E 와 `contracts/build/` 재컴파일 비교를 돌립니다. 위 시험 수치는 로컬 전체 실행 결과입니다.
+- CI 설정(`.github/workflows/tests.yml`)은 ubuntu · windows · macOS × Python 3.9 · 3.12(ubuntu 는 3.14 도)에서 같은 시험을, ubuntu 에서 브라우저 E2E 와 `contracts/build/` 재컴파일 비교를 돌립니다. 위 시험 수치는 로컬 전체 실행 결과입니다. 윈도우 작업은 앱·컨트랙트·API 시험은 통과하지만, 연구용 평가 도구의 시험 일부(`tests/test_llm_redteam_gen.py`·`tests/test_train_supervised.py`·`tests/test_eval_external.py`)가 실패합니다: 생성기 격리 실행(`scripts/llm_patterns.py`)이 하위 프로세스에 넘기는 최소 환경과 `scripts/eval_external.py` 의 경로 표기가 윈도우에 맞지 않는데, 두 파일은 평가 결과 JSON 이 sha256 으로 고정하고 있어 평가를 다시 돌릴 때 함께 고칩니다.
 - 고치기 전에 읽을 규칙(sha256 으로 고정된 평가 소스, Python 3.9 호환, 생성 구역)은 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)에 있습니다.
 
 ---

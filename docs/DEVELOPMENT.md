@@ -22,7 +22,7 @@ python3 -m venv .venv
 | `ruff check .` | 정적 검사(ruff 는 따로 설치). 설정은 `ruff.toml` — Python 3.9 기준, sha256 고정 소스 제외 |
 | `.venv/bin/python scripts/render_ai_report.py --check` | `docs/ai/AI_평가.md` 와 README·ARCHITECTURE 의 생성 구역이 결과 JSON 과 같은지, 결과를 만든 소스의 sha256 이 지금 파일과 같은지 |
 
-CI(`.github/workflows/tests.yml`)는 ubuntu · windows · macOS × Python 3.9 · 3.12(ubuntu 는 3.14 도)에서 pytest 를, ubuntu 에서 브라우저 E2E 와 컨트랙트 재컴파일 비교를 돌립니다. 밀어 넣기 전에는 위 명령을 로컬에서 돌려 확인합니다.
+CI(`.github/workflows/tests.yml`)는 ubuntu · windows · macOS × Python 3.9 · 3.12(ubuntu 는 3.14 도)에서 pytest 를, ubuntu 에서 브라우저 E2E 와 컨트랙트 재컴파일 비교를 돌립니다. 밀어 넣기 전에는 위 명령을 로컬에서 돌려 확인합니다. 윈도우 작업은 앱·컨트랙트·API 시험은 통과하지만, 연구용 평가 도구의 시험 일부(`tests/test_llm_redteam_gen.py`·`tests/test_train_supervised.py`·`tests/test_eval_external.py`)가 실패합니다: 생성기 격리 실행(`scripts/llm_patterns.py`)이 하위 프로세스에 넘기는 최소 환경과 `scripts/eval_external.py` 의 경로 표기가 윈도우에 맞지 않는데, 두 파일은 평가 결과 JSON 이 sha256 으로 고정하고 있어 평가를 다시 돌릴 때 함께 고칩니다.
 
 ## 지킬 규칙
 
