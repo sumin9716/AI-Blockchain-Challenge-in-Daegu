@@ -101,7 +101,7 @@ def test_tabular_pipeline_structure_and_ranges(tiny_result):
     pos, neg = int(yt.sum()), int(len(yt) - yt.sum())
     assert res["test"] == {"rows": len(yt), "positives": pos, "positive_rate": round(pos / len(yt), 6)}
     assert set(res["methods"]) == {"robust_z_iforest", "robust_z_rule", "logreg", "amount_only"}
-    for m, v in res["methods"].items():
+    for v in res["methods"].values():
         assert 0 <= v["roc_auc"] <= 1 and 0 <= v["ap"] <= 1
         assert v["roc_auc_ci"][0] - 1e-9 <= v["roc_auc"] <= v["roc_auc_ci"][1] + 1e-9
         assert v["ap_ci"][0] - 1e-9 <= v["ap"] <= v["ap_ci"][1] + 1e-9
@@ -145,7 +145,7 @@ def test_merchant_month_runs_detector_unchanged_on_our_simulation(mm_result):
     assert r["cap_cents"] == LIMIT and t["months"] == 1 and 3 <= t["positives"] <= 4  # 심은 부정 4곳(건수 3건 미만이면 음성)
     assert set(t["methods"]) == {"detector_level", "detector_anomaly_pct", "detector_rule", "logreg", "mean_amount"}
     assert t["methods"]["detector_level"]["roc_auc"] >= 0.9  # 아동 수 없이도 우리 모의 부정은 위로 올린다
-    for op, o in t["operating_points"].items():
+    for o in t["operating_points"].values():
         assert o["tp"] + o["fn"] == t["positives"] and o["fp"] + o["tn"] == t["n"] - t["positives"]
     assert t["operating_points"]["suspend"]["flagged"] <= t["operating_points"]["review"]["flagged"] <= t["operating_points"]["note"]["flagged"]
     assert sum(v["n"] for v in t["flagged_by_fraud_count"].values()) == t["n"]

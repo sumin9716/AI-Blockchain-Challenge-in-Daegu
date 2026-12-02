@@ -3,7 +3,7 @@
 - server       (모듈마다)  `python -m app` 을 빈 포트에 별도 프로세스로 켠다. `.url` · `.stop()` (+ `.port`, `.passwords`, `.pos_pin`, `.log()`)
                            같은 프로세스의 TestClient 시험과 전역 world 가 섞이지 않게, 그리고 모듈끼리 상태(시각 이동·/demo 초기화)를
                            건드리지 않게 시험 모듈마다 따로 켠다. 끝나면 그 프로세스(PID) 하나만 끈다.
-- browser      (세션)      Chromium. PLAYWRIGHT_CHROMIUM → /opt/pw-browsers/chromium → Playwright 기본 경로 순서로 찾는다.
+- browser      (세션)      Chromium. PLAYWRIGHT_CHROMIUM → Playwright 기본 경로 순서로 찾는다.
 - webkit_browser (세션)    WebKit 이 설치돼 있을 때만(없으면 그 시험만 건너뛴다).
 - new_context  (시험마다)  new_context(engine="chromium", **context 옵션) → BrowserContext. page_guard 가 지켜보고 시험 끝에 닫는다.
 - citizen_ctx  (시험마다)  citizen_ctx() → 390×844 · ko-KR · Asia/Seoul · 빈 IndexedDB 의 새 context 한 장의 Page(/app 을 연 상태).
@@ -210,9 +210,8 @@ def _existing(path) -> Optional[str]:
 
 
 def chromium_executable(pw) -> Optional[str]:
-    for cand in (os.environ.get("PLAYWRIGHT_CHROMIUM"), "/opt/pw-browsers/chromium"):
-        if _existing(cand):
-            return cand
+    if _existing(os.environ.get("PLAYWRIGHT_CHROMIUM")):
+        return os.environ["PLAYWRIGHT_CHROMIUM"]
     try:
         return _existing(pw.chromium.executable_path)
     except Exception:   # noqa: BLE001 - 브라우저 정보가 없으면 건너뛴다

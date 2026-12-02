@@ -1,6 +1,6 @@
 # 시민 앱 · 관리자 콘솔 · 가맹점 단말 분리 설계
 
-- 기준: `main` 의 `e80e1a7`(제출본), 작업 브랜치 `claude/citizen-admin-split`, 작성 2026-10-06 · 2판(보안·제품 검토 반영)
+- 기준: `main` 의 `e80e1a7`(제출본), 작성 2026-10-06 · 2판(보안·제품 검토 반영)
 - 대상 독자: 이 설계를 나눠 구현할 작업 꾸러미(9장)와 검토자
 - 이 문서의 코드 위치 인용(`파일:줄`)은 기준 커밋의 줄 번호다.
 - 이 문서의 소유자는 **WP1a 하나**다. 다른 꾸러미가 계약(5장·3.7)을 바꿔야 하면 WP1a 에 변경 요청을 내고 WP1a 가 고친다.
@@ -1464,7 +1464,7 @@ class BrowserWallet:
 ### 8.3 Playwright E2E (`tests/e2e/`)
 
 - **서버**: `tests/e2e/conftest.py` 가 빈 포트를 골라 `subprocess.Popen([sys.executable, "-m", "app"], env={…, "CHAIN_MODE": "local", "MATCHING_ENGINE": "rule", "PORT": …, "ADMIN_PASSWORD_*": "e2e-…", "SERVE_SELFTEST": "1"})` 로 켜고 `/api/citizen/program` 이 응답할 때까지 기다린다(같은 프로세스의 TestClient 시험과 전역 `world` 가 섞이지 않게 별도 프로세스). 시험 모듈마다 서버를 따로 켠다 — `/demo` 확인과 시각 이동이 서로의 상태를 건드리지 않게.
-- **브라우저**: Playwright Chromium(이 환경은 `/opt/pw-browsers/chromium`, 없으면 `PLAYWRIGHT_CHROMIUM` 환경변수). `test_wallet_core` 는 WebKit 이 설치돼 있으면 함께 돌리고(Safari 의 IndexedDB `CryptoKey` 저장 확인), 없으면 그 매개변수만 건너뛴다. `playwright` 모듈이나 브라우저가 없으면 모듈 전체를 건너뛴다(`pytest.importorskip`) — 기존 CI 는 그대로 초록. 마커 `e2e` 는 `conftest.py` 의 `pytest_configure` 에서 등록.
+- **브라우저**: Playwright Chromium(`PLAYWRIGHT_CHROMIUM` 환경변수, 없으면 Playwright 가 설치한 것). `test_wallet_core` 는 WebKit 이 설치돼 있으면 함께 돌리고(Safari 의 IndexedDB `CryptoKey` 저장 확인), 없으면 그 매개변수만 건너뛴다. `playwright` 모듈이나 브라우저가 없으면 모듈 전체를 건너뛴다(`pytest.importorskip`) — 기존 CI 는 그대로 초록. 마커 `e2e` 는 `conftest.py` 의 `pytest_configure` 에서 등록.
 - **공용 픽스처**(WP2 가 `conftest.py` 에 만든다 — 이름·모양이 꾸러미 사이 계약이다):
 
   ```python

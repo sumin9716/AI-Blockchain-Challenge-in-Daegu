@@ -1,4 +1,4 @@
-/* 발표 덱 — app/web/style.css · docs/proposal/제안요약서.html 과 같은 종이·먹 색조.
+/* 발표 덱 — app/web/demo/style.css · docs/proposal/제안요약서.html 과 같은 종이·먹 색조.
    슬라이드는 1920×1080 으로 그리고, 화면 크기에 맞춰 통째로 축소한다(deck.js). */
 :root {
   --paper: #eef1f3;

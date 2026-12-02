@@ -716,7 +716,7 @@ const BIZ_CAVEAT = `${BIZ_NOT_COUNTED} · 은행·대구시와 합의 전 · 선
 const BIZ_ASSUMED = (ed) => `출처 수치에 가정을 얹어 계산한 시나리오(${PRICE_DATE} 단가 스냅샷) · 1회 ${fmt(PER_PAY)}원·월 ${fmt(MONTHLY)}원은 시연 설정(지급 횟수 추정에만 사용, 2026 대구 단가 ${fmt(bizv('D-F14'))}원) · 식과 출처는 보조 B20·B21(${ed.N + 20}·${ed.N + 21}번), 규제는 B22(${ed.N + 22}번)`;
 
 // 저장소 파일에 없는 값 — 출처를 적어 둔다
-const TESTS = 489; // .venv/bin/python -m pytest --collect-only -q (2026-10-16, claude/deploy-render — 446 + 시험망 보강 12 · 은행 단독 구멍 xfail 2 · IF 비교 5 · 제품 클립 9 · 영상 정정판 6 + 자율 개선 1라운드 8(가구 번호 자격 폐기 1 · 매칭 입력 한도 2 · 발급기관 조회 실패 로그 1 · 공개 시연 재발급 이전 증명 없음 1 · 프로그램 안내 1 · 단말 기본 PIN 표시 1 · 동의 두 번 누름 e2e 1) + 2라운드 1(단말 잠금 뒤에도 10분 창 유지). 외부 데이터 1개는 EXTDATA_DIR 가 있을 때만, 교차 검증 3개는 requirements-dev 가 있을 때만 실행)
+const TESTS = 489; // .venv/bin/python -m pytest --collect-only -q (2026-10-16 기준). 외부 데이터 1개는 EXTDATA_DIR 가 있을 때만, 교차 검증 3개는 requirements-dev 가 있을 때만 실행
 const TESTS_E2E = 22; // pytest --collect-only -q tests/e2e — 실제 브라우저(Playwright) 시험: 지갑 코어 자체 점검 18(test_wallet_core — Chromium 11 · WebKit 7) + 세 화면 /app·/admin·/pos 한 바퀴 1 + 동의 두 번 누름 회귀 1(test_full_flow) + /demo 녹화·특수 상태 2(test_demo_and_reset). 브라우저가 없으면 건너뜀
 const TESTS_E2E_WEBKIT = 7; // pytest -rs: 그중 tests/e2e/test_wallet_core.py 의 Safari(WebKit) 확인 7개는 WebKit 이 있을 때만 — 2026-10-16 전체 실행 479 통과 · 8 건너뜀(이 7개 + 외부 데이터 1개) · 2 xfail(은행 단독 구멍)
 const TESTS_E2E_RUN = TESTS_E2E - TESTS_E2E_WEBKIT; // 15 — Chromium 으로 실제로 돈 것(지갑 코어 11 · 세 화면 한 바퀴 1 · 동의 두 번 누름 1 · /demo 2) — '세 화면 15개'라고 하지 않는다
@@ -2291,7 +2291,7 @@ function drawAfter(s, ed) {
   ], { x: 0.8, y: 6.33, w: 11.8, h: 0.55, fontSize: 15, valign: 'middle' });
 }
 DRAW.after15 = (s, ed) => drawAfter(s, ed);
-// 10분판 — 썸네일은 사람별 화면 캡처(docs/screens/apps — 시민 앱 · 가맹점 단말 · 기관 콘솔, 합본 브랜치의 /app · /pos · /admin = 공개 시연 서버와 같은 코드).
+// 10분판 — 썸네일은 사람별 화면 캡처(docs/screens/apps — 시민 앱 · 가맹점 단말 · 기관 콘솔, main 의 /app · /pos · /admin = 공개 시연 서버와 같은 코드).
 // 캡션은 캡처에 실제로 보이는 것만, 14pt 한 줄. 자르기는 캡션이 말하는 부분만 크게(화면 속 글자가 약 8~20pt로 읽히게):
 // ① '2. iM뱅크에 보낼 정보 4가지'와 첫 항목 · ② '결제 승인 8,000원'과 승인번호 줄 · ③ '발급 신청' 제목·설명·'처리할 일' 칸·필터 줄 · ④ 첫 정지 권고 가맹점 상세 — 이름 · '정지 권고' 칩 · 걸린 규칙 2행(이 가맹점 · 같은 업종 중앙값)
 const BA_SHOTS10 = [
@@ -2695,7 +2695,7 @@ const LIMITS15 = [
   { h: 'AI 수치', b: '가짜 데이터, 우리가 낸 문제로 잰 값.\n실제 성능은 아직 모름', fix: '실제 결제 데이터 · 외부인이 낸 문제로 다시 시험' },
   { h: '시연용 · 아직 안 해 본 것', b: '자격 판정·금액은 시연용. 아이 혼자 결제는 설계 전.\n가게 정산·잔액 회수는 시험용 블록체인에서 안 해 봄', fix: '실제 기관 연계 · 장부를 새로 올린 뒤 실행' },
 ];
-// 10분판(리디자인 2026-10) — 합본 브랜치의 사실(지갑 열쇠 보관 · 장부 권한 · 소명 접수 칸 · 공개 시연 서버). 근거: README '무엇이 실제이고 무엇이 모의인가' · ARCHITECTURE L1·L2·L3
+// 10분판(리디자인 2026-10) — main 기준의 사실(지갑 열쇠 보관 · 장부 권한 · 소명 접수 칸 · 공개 시연 서버). 근거: README '무엇이 실제이고 무엇이 모의인가' · ARCHITECTURE L1·L2·L3
 // 칸의 글(b)은 대본·질의응답이 읽는 문장만(①~④ 번호는 Q&A 가 '9번 ②·④'로 가리킨다) · 나머지 단서(영상 ③ 재연결 함수 · 시험망 계정 분리 · 폐기 확인 앱에만 ·
 // 복지 목록 샘플 · 옛 시연 화면 열쇠 · 시험망 정산 날짜 · 공개 서버 로컬 장부·메모리 초기화)는 같은 장 아래 캡션 띠(LIMITS10_CAPTION) — 화면에서 빠진 것은 없다
 // w: 칸 너비(②·④ 는 고칠 방법·본문이 길어 넓게) · fixLines: '고칠 방법' 줄 수(16pt — 칸 아래 점선 위 높이, LibreOffice(Noto Sans CJK · 약 10% 넓음) 렌더 기준으로 센다)
@@ -2934,7 +2934,7 @@ DRAW.biz10 = (s, ed) => {
   must(/발행 계획/.test(biz('C-F24-2026').label), "10번 단서: 대구로페이 2026 은 '발행 계획'(사업화_수치.json C-F24-2026)");
 };
 
-// 사람마다 자기 화면 — 10분판 7번 (B2 완결성). 캡처는 합본 브랜치의 /app · /pos · /admin(docs/screens/apps) = 공개 시연 서버와 같은 코드.
+// 사람마다 자기 화면 — 10분판 7번 (B2 완결성). 캡처는 main 의 /app · /pos · /admin(docs/screens/apps) = 공개 시연 서버와 같은 코드.
 // 캡션은 캡처에 실제로 보이는 것만 14pt 한 줄. QR 은 이 장에 두지 않는다(1.15in 로는 프로젝터에서 안 읽히고, 발표 중간에 폰을 꺼내게 함)
 // — 마무리 장 하나에 크게 두고, 여기는 가게 단말 아래 카드로 가리킨다(주소가 없으면 '직접 시연은 질의응답 때 — 발표 노트북에서').
 // 예외 절차는 README '질의응답용 2차 동선'(분실 재발급 · 소명 접수·정지 해제 · 정산 보류 · 감사 예외 X1~X5)에서

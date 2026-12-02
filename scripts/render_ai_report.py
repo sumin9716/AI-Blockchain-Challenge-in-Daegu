@@ -227,7 +227,7 @@ def provenance(I: Inputs) -> List[str]:
 
 
 def summary(I: Inputs) -> List[str]:
-    M, R, REF = I.M, I.R, I.REF
+    M, R = I.M, I.R
     base, c10 = M["base"], M["camo_10"]
     b_l, c_l = base["auc"]["level"], c10["auc"]["level"]
     a10, r10 = c10["auc"]["anomaly_pct"], c10["auc"]["rule"]
@@ -237,7 +237,6 @@ def summary(I: Inputs) -> List[str]:
     fp_each = sorted({c["operating_points"]["suspend"]["fp"] for c in I.metrics["conditions"]})
     rh = I.redteam["headline"]["redteam_base"]
     ra = rh["auc_population_scored"]
-    rb = rh["auc_population_all"]
     ps = (c10.get("prevalence_sensitivity") or {}).get("subsample", {}).get("k1", {})
     comp = {x["dataset"]: x for x in I.external.get("comparison", [])}
     ext_ok = [k for k, d in I.external["datasets"].items() if d.get("status") == "ok"]
@@ -918,7 +917,7 @@ def section_external(I: Inputs) -> List[str]:
     L += table(["운영점", "걸린 수", "TP", "FP", "FN", "TN", "정밀도", "재현율", "FPR [정확]"], rows, "lrrrrrrrr")
     L.append("")
     rows = []
-    for k, s in mm["sensitivity"].items():
+    for s in mm["sensitivity"].values():
         lv = s["methods"]["detector_level"]
         op = s["operating_points"]["suspend"]
         rows.append([f"{s['label_k']}건 이상", n(s["positives"]), f(s["prevalence"]), f"{f(lv['roc_auc'])} {ci(lv['roc_auc_ci'])}", f"{f(lv['ap'])} {ci(lv['ap_ci'])}", f"{op['tp']} / {op['fp']}"])
@@ -1104,7 +1103,6 @@ def data_map(I: Inputs) -> List[str]:
 
 def metrics_extra(I: Inputs) -> List[str]:
     """4.10 AI 점수 vs 운영 순서(대안 정렬 진단) · 4.11 유병률 민감도 · 4.12 대구 규모 환산."""
-    M = I.M
     L = ["### 4.10 AI 점수 (a) · 규칙 (b) · 운영 순서 (c) — 왜 (c) 가 (a) 보다 낮은 조건이 있나", ""]
     rows = []
     for c in I.metrics["conditions"]:
@@ -1323,7 +1321,6 @@ def handout_block(I: Inputs) -> str:
     c10 = I.M["camo_10"]
     lv, s10 = c10["auc"]["level"], c10["operating_points"]["suspend"]
     h = I.redteam["headline"]["redteam_base"]
-    up = max(c["operating_points"]["suspend"]["fpr_ci_exact"][1] for c in I.metrics["conditions"])
     deck = deck_datasets(I)  # 청중용 한 장도 발표 자료 — 비상업 라이선스(BAF)는 개수 집계에서도 뺀다
     comp = [x for x in I.external.get("comparison", []) if x["dataset"] in deck]
     lower = sum(1 for x in comp if x["supervised"]["ap"] is not None and x["ours"]["ap"] < x["supervised"]["ap"])

@@ -25,19 +25,15 @@ SERVE_SELFTEST=0). 관리자 비밀번호 4개와 단말 PIN 은 실행할 때�
 실행: .venv/bin/python scripts/record_live_clip.py [--out docs/presentation/media] [--keep-raw DIR]
 결과: <out>/live_clip.mp4 · <out>/live_clip_poster.png(첫 장면) · <out>/live_clip.json(장면 시작 시각·자막·원본 구간·배속·화면에서
       읽은 값·해시). 숫자(150,000원·8,000원·142,000원)는 화면에서 읽어 맞는지 확인하고, 다르면 클립을 만들지 않는다.
-필요: playwright(requirements-dev.txt) · Chromium(PLAYWRIGHT_CHROMIUM → /opt/pw-browsers/chromium) · ffmpeg/ffprobe · Noto Sans CJK 글꼴.
+필요: playwright(requirements-dev.txt) · Chromium(PLAYWRIGHT_CHROMIUM, 없으면 `python -m playwright install chromium` 으로 설치한 것) · ffmpeg/ffprobe · Noto Sans CJK 글꼴.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
-import os
 import re
-import secrets
 import shutil
-import socket
-import string
 import subprocess
 import sys
 import tempfile
@@ -49,6 +45,10 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "scripts"))
+
+from browser_harness import LocalServer, chromium_path, strong_secrets  # noqa: E402
+
 OUT_DEFAULT = REPO / "docs" / "presentation" / "media"
 KST = timezone(timedelta(hours=9))
 
@@ -143,103 +143,7 @@ def log(msg: str) -> None:
     print(msg, flush=True)
 
 
-# ── 서버 ────────────────────────────────────────────────────────────
-
-
-def free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
-
-
-def strong_secrets() -> Dict[str, str]:
-    """관리자 비밀번호 4개(20자 · 서로 다름)와 단말 PIN(8자리). 실행마다 새로 만들고 어디에도 남기지 않는다."""
-    alphabet = string.ascii_letters + string.digits
-    while True:
-        out = {role: "".join(secrets.choice(alphabet) for _ in range(20)) for role in ("issuer", "operator", "city", "auditor")}
-        if len(set(out.values())) == 4:
-            break
-    out["pin"] = "".join(secrets.choice(string.digits) for _ in range(8))
-    return out
-
-
-def server_env(port: int, sec: Dict[str, str]) -> dict:
-    env = dict(os.environ)
-    env.update({
-        "CHAIN_MODE": "local",              # 로컬 장부(서버 안 EVM)
-        "MATCHING_ENGINE": "rule",          # 외부 AI 호출 없이
-        "PUBLIC_DEMO": "1",                 # 공개 시연 서버(render.yaml)와 같은 보호 장치
-        "DEMO_API_ENABLED": "0",
-        "SERVE_SELFTEST": "0",
-        "HOST": "127.0.0.1",
-        "PORT": str(port),
-        "PUBLIC_HOST": "", "PUBLIC_ORIGIN": "", "RENDER_EXTERNAL_URL": "", "TRUSTED_PROXY": "",
-        "SSL_CERTFILE": "", "SSL_KEYFILE": "",
-        "OPERATOR_PRIVATE_KEY": "", "RPC_URL": "", "EXPLORER_URL": "",   # .env 의 시험망 키·주소를 넘기지 않는다
-        "ADMIN_PASSWORD_ISSUER": sec["issuer"], "ADMIN_PASSWORD_OPERATOR": sec["operator"],
-        "ADMIN_PASSWORD_CITY": sec["city"], "ADMIN_PASSWORD_AUDITOR": sec["auditor"],
-        "POS_PIN": sec["pin"],
-        "PROGRAM_BUDGET": "30000000",
-        "KB_LEEWAY_SECONDS": "60",
-        "TZ": "Asia/Seoul",
-        "PYTHONUNBUFFERED": "1",
-        "PYTHONIOENCODING": "utf-8",
-    })
-    return env
-
-
-class Server:
-    """`python -m app` 을 빈 포트에 별도 프로세스로 켠다(tests/e2e/conftest.py 와 같은 방식)."""
-
-    def __init__(self, sec: Dict[str, str], log_path: Path, timeout: float = 120.0):
-        self.port = free_port()
-        self.url = f"http://127.0.0.1:{self.port}"
-        self.log_path = log_path
-        with open(log_path, "w", encoding="utf-8") as fh:
-            self.proc = subprocess.Popen([sys.executable, "-m", "app"], cwd=str(REPO), env=server_env(self.port, sec),
-                                         stdout=fh, stderr=subprocess.STDOUT)
-        deadline = time.monotonic() + timeout
-        while True:
-            if self.proc.poll() is not None:
-                raise SystemExit(f"서버가 켜지지 않았습니다(종료 코드 {self.proc.returncode}):\n{self.tail()}")
-            try:
-                self.get_json("/api/citizen/program", timeout=2)
-                return
-            except (urllib.error.URLError, ConnectionError, OSError, ValueError):
-                pass
-            if time.monotonic() > deadline:
-                self.stop()
-                raise SystemExit(f"서버가 {timeout:.0f}초 안에 응답하지 않았습니다:\n{self.tail()}")
-            time.sleep(0.25)
-
-    def tail(self, n: int = 3000) -> str:
-        try:
-            return self.log_path.read_text(encoding="utf-8", errors="replace")[-n:]
-        except OSError:
-            return ""
-
-    def get_json(self, path: str, timeout: float = 10.0):
-        with urllib.request.urlopen(self.url + path, timeout=timeout) as res:   # noqa: S310 - 로컬 서버
-            return json.loads(res.read().decode("utf-8"))
-
-    def stop(self) -> None:
-        if self.proc.poll() is None:
-            self.proc.terminate()
-            try:
-                self.proc.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                self.proc.kill()
-                self.proc.wait(timeout=10)
-
-
 # ── 녹화 ────────────────────────────────────────────────────────────
-
-
-def chromium_path() -> Optional[str]:
-    for cand in (os.environ.get("PLAYWRIGHT_CHROMIUM"), "/opt/pw-browsers/chromium"):
-        if cand and Path(cand).exists():
-            return cand
-    return None
 
 
 class Recorder:
@@ -292,7 +196,7 @@ class Recorder:
         page.on("response", on_response)
 
 
-def record(base: str, sec: Dict[str, str], raw: Path, chromium: str) -> Recorder:
+def record(base: str, sec: Dict[str, str], raw: Path, chromium: Optional[str]) -> Recorder:
     from playwright.sync_api import expect, sync_playwright
 
     rec = Recorder()
@@ -618,7 +522,7 @@ def windows(rec: Recorder) -> List[Tuple[float, float]]:
         a = rec.marks[s["key"] + ".start"] - PRE
         b = rec.marks[s["key"] + ".end"] + s["hold"]
         out.append((round(a, 3), round(b, 3)))
-    for (a0, b0), (a1, b1) in zip(out, out[1:]):
+    for (_, b0), (a1, _) in zip(out, out[1:]):
         if a1 < b0 - 1e-3:
             raise SystemExit(f"장면 구간이 겹칩니다: {b0:.2f} > {a1:.2f}")
     return out
@@ -724,8 +628,6 @@ def main() -> int:
         if not shutil.which(tool):
             raise SystemExit(f"{tool} 이 없습니다.")
     chromium = chromium_path()
-    if not chromium:
-        raise SystemExit("Chromium 을 찾지 못했습니다(PLAYWRIGHT_CHROMIUM 또는 /opt/pw-browsers/chromium).")
     try:
         import playwright  # noqa: F401
     except ImportError:
@@ -743,7 +645,7 @@ def main() -> int:
 
     sec = strong_secrets()
     log("서버를 켭니다 — 로컬 장부 · 공개 시연 설정 · 임시 관리자 비밀번호/단말 PIN(출력하지 않음)")
-    server = Server(sec, work / "server.log")
+    server = LocalServer(sec, work / "server.log")
     try:
         log(f"녹화: {server.url} — 시민 앱 · 서구청 콘솔 · 가맹점 단말")
         rec = record(server.url, sec, raw, chromium)

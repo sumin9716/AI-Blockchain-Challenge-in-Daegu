@@ -391,7 +391,7 @@ function matchPanel() {
 }
 
 function engineChip(m) {
-  return h("span", { class: `chip ${m.engine === "claude" ? "ok" : "warn"}` }, m.engine === "claude" ? "Claude Opus 5" : "규칙 기반");
+  return h("span", { class: `chip ${m.engine === "claude" ? "ok" : "warn"}` }, m.engine === "claude" ? "Claude" : "규칙 기반");
 }
 
 function matchResults() {

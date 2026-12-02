@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -98,7 +99,7 @@ def caption_text(page) -> dict:
     )
 
 
-def record(base: str, out_dir: Path, chromium: str, tmp: Path) -> tuple[Path, list[dict], float]:
+def record(base: str, out_dir: Path, chromium: str | None, tmp: Path) -> tuple[Path, list[dict], float]:
     timeline: list[dict] = []
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=chromium, args=["--no-sandbox"])
@@ -157,7 +158,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default="http://127.0.0.1:8700")
     ap.add_argument("--out", default=str(Path(__file__).resolve().parent))
-    ap.add_argument("--chromium", default="/opt/pw-browsers/chromium")
+    ap.add_argument("--chromium", default=os.environ.get("PLAYWRIGHT_CHROMIUM"),
+                    help="Chromium 실행 파일(기본: PLAYWRIGHT_CHROMIUM, 없으면 Playwright 가 설치한 것)")
     ap.add_argument("--crf", type=int, default=22)
     ap.add_argument("--keep-webm", action="store_true")
     a = ap.parse_args()

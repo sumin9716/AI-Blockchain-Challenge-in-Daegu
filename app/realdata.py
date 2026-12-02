@@ -234,7 +234,10 @@ def load_payments(path: Union[str, Path], mapping: Union[None, str, Path, dict] 
     rows_in = 0
     for i, row in enumerate(rows, 1):
         rows_in += 1
-        get = lambda k: _text(row.get(cols[k])) if k in cols else ""  # noqa: E731 — 매핑된 컬럼만 읽는다
+
+        def get(k: str, row: dict = row) -> str:
+            return _text(row.get(cols[k])) if k in cols else ""  # 매핑된 컬럼만 읽는다
+
         subject = get("subject")
         if not subject:
             dropped["subject"] += 1
@@ -268,7 +271,6 @@ def load_payments(path: Union[str, Path], mapping: Union[None, str, Path, dict] 
         bucket = _child_bucket(get("child_gbn"), gbn_values) if "child_gbn" in cols else None
         if bucket is not None:
             children_raw[benef] = max(children_raw.get(benef, 0), bucket)  # 값이 엇갈리면 큰 쪽 (초과 판정을 보수적으로)
-        del row
 
     payments.sort(key=lambda p: p.ts)
     if payments:

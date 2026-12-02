@@ -1,6 +1,6 @@
 # 발표 덱 (docs/deck)
 
-녹화·발표용 HTML 슬라이드 12장. 서버 없이 `index.html` 을 브라우저에서 열면 됩니다(`file://` 그대로 동작, 외부 의존은 Google Fonts 뿐이고 없으면 시스템 글꼴로 대체).
+본선 전에 만든 녹화·발표용 HTML 슬라이드 12장입니다(본선 최종 발표자료는 [docs/presentation](../presentation/README.md)의 10분판 PPTX). 서버 없이 `index.html` 을 브라우저에서 열면 됩니다(`file://` 그대로 동작, 외부 의존은 Google Fonts 뿐이고 없으면 시스템 글꼴로 대체).
 
 | # | 슬라이드 | 출처 |
 |---|---|---|
@@ -34,7 +34,7 @@ TZ=Asia/Seoul CHROME=<크롬 경로> .venv/bin/python scripts/capture_demo.py   
 .venv/bin/python scripts/testnet_evidence.py --from-results docs/screens/results.json   # → testnet_evidence.js/.md (10번)
 ```
 
-저장소에 들어 있는 `testnet_evidence.js` 는 **마지막 캡처(docs/screens/results.json)의 로컬 EVM 기록**(13건, 사업 종료 소각 포함)이라 슬라이드에도 그렇게 표시됩니다. 배포 전에 다른 방법으로 미리 보려면 `scripts/testnet_evidence.py --local` (프로세스 안 EVM 에서 짧은 시나리오).
+저장소에 들어 있는 `testnet_evidence.js` 는 2026-10-01 Polygon Amoy 테스트넷 실배포·시연 기록(트랜잭션 15건, [testnet_evidence.md](testnet_evidence.md))입니다. `--from-results` 로 다시 만들면 로컬 EVM 기록으로 바뀌고 슬라이드에도 그렇게 표시됩니다. 배포 전에 다른 방법으로 미리 보려면 `scripts/testnet_evidence.py --local` (프로세스 안 EVM 에서 짧은 시나리오).
 
 `capture_demo.py` 는 크롬을 다음 순서로 찾습니다(`CHROME` 환경변수가 우선, `CHROME_CANDIDATES`). 다른 곳에 있으면 실행 파일 경로를 직접 넣습니다.
 

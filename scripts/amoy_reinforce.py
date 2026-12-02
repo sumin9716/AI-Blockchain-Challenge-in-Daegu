@@ -381,7 +381,7 @@ class Reinforce:
             if expect_error and rev["error"] == expect_error:
                 return rev
             what = rev["error"] or type(exc).__name__
-            raise Stop(key, f"미리 돌려 본 결과가 예상과 다릅니다: {what} (예상: {expect_error or '성공'})")
+            raise Stop(key, f"미리 돌려 본 결과가 예상과 다릅니다: {what} (예상: {expect_error or '성공'})") from exc
         if expect_error:
             raise Stop(key, f"미리 돌려 본 결과 거래가 통과합니다(예상: {expect_error} 로 거절) — 의도하지 않은 결제를 막으려 멈춥니다.")
         return None

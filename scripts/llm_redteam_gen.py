@@ -22,7 +22,6 @@
   .venv/bin/python scripts/llm_redteam_gen.py refresh                      # API 없이 generation.json 의 원장 요약·주석만 갱신
 """
 import argparse
-import hashlib
 import importlib.util
 import json
 import os
